@@ -85,4 +85,5 @@ export interface SsgApi {
   progress(): Promise<Progress>
   markExercise(id: string): Promise<Progress>
   markLesson(id: string): Promise<Progress>
+  resetProgress(): Promise<Progress> // clears completed exercises + lessons read
 }
