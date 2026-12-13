@@ -1,5 +1,15 @@
 # HANDOVER: taking SQL Server Guide over on a Windows 11 laptop
 
+> **Update 2026-12-13 (Windows 11, SQL Server 2022 Express, SQL login on `localhost:1433`).** Done: P0 items 1 to 3
+> (app launched and smoke-tested on both engines; `npm run test:mssql` passes 230 of 230; UI connect creates and seeds
+> `SqlGuide`). The only content fix needed was `found-server-instance#3` (hard-coded `SqlGuide.dbo`; the live test now
+> substitutes its own database name). Also done: Claude Code tutor engine answers a hint without leaking the solution;
+> `npm run build:win` produces the installer and the packaged build starts and connects; screenshots are in
+> `docs/screenshots/`. Still open: running the installer end to end, Windows auth / LocalDB (P1 item 4), API-key and
+> Ollama engines, icons, and everything under P2. New small issues seen: the top bar says "AI: not connected" until an
+> engine is picked in Settings even when one is available; the Settings connect form does not prefill the last-used
+> connection.
+
 State at handover: code compiles (`npm run typecheck`), 510 unit/content tests pass on PGlite, `npx electron-vite build` succeeds.
 The app has **never been launched** (the build sandbox had no Electron binary or display) and **no T-SQL has ever run on a real SQL Server**.
 Your job, in order: run it, connect SQL Server, prove the T-SQL content, ship an installer.

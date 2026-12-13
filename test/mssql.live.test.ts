@@ -81,7 +81,9 @@ describe.skipIf(!server)('live SQL Server', () => {
     for (const lesson of LESSONS) {
       for (const [i, ex] of lesson.examples.entries()) {
         it(`${lesson.id} #${i + 1} ${ex.title}`, async () => {
-          const rs = await onEngine('mssql', ex.tsql ?? ex.sql)
+          // Examples that use a three-part name hard-code the app's default database (SqlGuide);
+          // point them at the database this run actually uses.
+          const rs = await onEngine('mssql', (ex.tsql ?? ex.sql).replace(/\bSqlGuide\.dbo\./g, `[${cfg().database}].dbo.`))
           const err = rs.find((r) => r.error)?.error
           expect(err).toBeUndefined()
         })

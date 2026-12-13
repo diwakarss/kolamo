@@ -375,6 +375,11 @@ button.pill:hover {
 .split-main.narrow {
   max-width: 980px;
 }
+/* Collapsing the main sidebar means "give me the room": let lesson/exercise content use the full width. */
+body:has(.sidebar.collapsed) .split-main.narrow,
+body:has(.sidebar.collapsed) .ref-wrap {
+  max-width: none;
+}
 .side-title {
   font-size: 11px;
   letter-spacing: 0.06em;

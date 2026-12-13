@@ -49,7 +49,7 @@ Do not store anything you care about in the system databases, and never run test
         title: 'Fully qualified name',
         sql: `SELECT * FROM public.Customers ORDER BY CustomerID LIMIT 3`,
         tsql: `SELECT TOP (3) * FROM SqlGuide.dbo.Customers ORDER BY CustomerID`,
-        note: 'SQL Server uses database.schema.table; Postgres has schema.table only (one database per connection).'
+        note: 'SQL Server uses database.schema.table; Postgres has schema.table only (one database per connection). If you connected to a database with another name, replace SqlGuide with it.'
       }
     ]
   },

@@ -69,3 +69,8 @@ every lesson example, every exercise/scenario pglite solution runs; scenarios no
 NOT verified: launching the Electron app (UI never rendered), any real SQL Server execution (all `solution.mssql` and `tsql` examples are
 unexecuted T-SQL), `msnodesqlv8`/Windows auth, the AI engines against real services, packaging with electron-builder, the Windows installer.
 See `HANDOVER.md` for the ordered list and how to close each gap.
+
+Update 2026-12-13 (Windows 11, SQL Server 2022 Express): now also verified are launching the app and all tabs on both engines,
+the live SQL Server check (`npm run test:mssql`, 230 of 230), the Claude Code tutor engine, and `npm run build:win` plus a
+start of the packaged build. Still not verified: running the installer itself, `msnodesqlv8`/Windows auth, the API-key and
+Ollama engines, the macOS build. Local SQL Server credentials for the live test live in `.env.local` (gitignored).
