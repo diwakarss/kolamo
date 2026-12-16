@@ -19,6 +19,7 @@ const results = []
   const app = await _electron.launch({ ...(exe ? { executablePath: exe } : {}), args: exe ? ['--no-sandbox', '--disable-gpu'] : ['.', '--no-sandbox', '--disable-gpu'], cwd: root, env: { ...process.env, SSG_USERDATA: tmp, STUDY_FAKE_LLM: '1' }, timeout: 60000 })
   const win = await app.firstWindow()
   const errors = []
+  win.on('dialog', (d) => { d.accept().catch(() => {}) }) // the navigation guard uses window.confirm
   win.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
   win.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()) })
   await win.waitForLoadState('domcontentloaded')
@@ -28,7 +29,7 @@ const results = []
   const shot = async (name) => { await win.screenshot({ path: path.join(SHOTS, `${String(++n).padStart(2, '0')}-${name}.png`) }) }
   const go = async (hash) => { await win.evaluate((h) => { location.hash = h }, hash); await win.waitForTimeout(500) }
   const step = async (name, fn) => {
-    try { await fn(); results.push(['PASS', name]); await shot(name.replace(/\W+/g, '-').toLowerCase()) }
+    try { await fn(); results.push(['PASS', name]); await shot(name.replace(/\W+/g, '-').toLowerCase()).catch(() => {}) }
     catch (e) { results.push(['FAIL', name + ': ' + String(e.message).split('\n')[0]]); await shot('FAIL-' + name.replace(/\W+/g, '-').toLowerCase()).catch(() => {}) }
   }
   const text = () => win.evaluate(() => document.body.innerText)
@@ -118,12 +119,39 @@ const results = []
     })
     if (!r.found || r.lessons !== 3 || r.errors) throw new Error(JSON.stringify(r))
   })
+  await step('window close with a live interview asks first and stays open on "Keep working"', async () => {
+    await go('#/pack/ai-devtools-support/interview')
+    await win.getByRole('button', { name: /Start/ }).first().click()
+    await win.locator('textarea').first().waitFor({ timeout: 8000 })
+    await win.locator('textarea').first().click()
+    const asked = await app.evaluate(({ dialog, BrowserWindow }) => new Promise((resolve) => {
+      let n = 0
+      dialog.showMessageBoxSync = () => { n++; return 1 } // "Keep working"
+      const w = BrowserWindow.getAllWindows()[0]
+      w.close()
+      setTimeout(() => resolve({ asked: n, open: BrowserWindow.getAllWindows().length }), 1500)
+    }))
+    if (asked.asked < 1 || asked.open !== 1) throw new Error('expected a prompt and the window to stay open: ' + JSON.stringify(asked))
+    await go('#/pack/ai-devtools-support/review') // leave the interview so later steps are not guarded
+  })
   await step('settings screen', async () => { await go('#/settings'); await expectText('Appearance') })
   await step('command palette opens', async () => { await win.keyboard.press('Control+K'); await win.waitForTimeout(500) })
 
+  await step('window close with a live interview closes the app on "Close anyway"', async () => {
+    await win.keyboard.press('Escape')
+    await go('#/pack/ai-devtools-support/interview')
+    await win.getByRole('button', { name: /Start/ }).first().click()
+    await win.locator('textarea').first().waitFor({ timeout: 8000 })
+    await win.locator('textarea').first().click()
+    const closed = new Promise((r) => app.process().once('exit', () => r(true)))
+    await app.evaluate(({ dialog, BrowserWindow }) => { dialog.showMessageBoxSync = () => 0; BrowserWindow.getAllWindows()[0].close() })
+    const ended = await Promise.race([closed, new Promise((r) => setTimeout(() => r(false), 8000))])
+    if (!ended) throw new Error('the app did not exit after confirming')
+  })
+
   console.log(results.map((r) => r.join(' ')).join('\n'))
   if (errors.length) console.log('\nRENDERER ERRORS:\n' + [...new Set(errors)].slice(0, 15).join('\n'))
-  await app.close()
+  await app.close().catch(() => {})
   fs.rmSync(tmp, { recursive: true, force: true })
   process.exit(results.some((r) => r[0] === 'FAIL') ? 1 : 0)
 })().catch((e) => { console.error('HARNESS FAIL', e); process.exit(2) })

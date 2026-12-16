@@ -29,6 +29,8 @@ All props are typed; every component accepts `className` unless noted.
 - **Modal** `open`, `onClose`, `title?`, `description?`, `footer?`, `size?: 'sm'|'md'|'lg'`, `locked?` (no Esc/backdrop close). `<Modal open={o} onClose={close} title="Delete?" footer={<Button>OK</Button>}>...</Modal>`
 - **Drawer** `open`, `onClose`, `title?`, `side?: 'right'|'left'`, `width?=440`, `footer?`.
 - **ToastProvider / useToast()** provider is already in App. `const t = useToast(); t.success('Saved', 'detail'); t.error(...); t.info(...); t.toast({title, message?, tone?, duration?, action?: {label,onClick}})`
+- **PageHeader** `eyebrow?`, `title`, `lead?`, `actions?`. The one page header: every top-level page and pack tab uses it so titles, spacing and right-aligned actions line up. Do not write `<h1>` by hand.
+- **Menu** `label`, `items: (MenuItem | 'sep')[]`, `trigger({ open, toggle, ref })`, `align?`. Popover menu with outside-click, Esc and arrow-key handling. Use it instead of ad-hoc popovers.
 - **EmptyState** `icon?`, `title`, `description?`, `action?`, `compact?`, `tone?: 'neutral'|'error'`. Use for empty, error and "connect an AI engine" states.
 - **Skeleton** `width?`, `height?`, `radius?`, `lines?` (stacked text lines). `<Skeleton lines={3}/>`
 - **Tooltip** `content`, `children` (one element), `side?: 'top'|'bottom'|'left'|'right'`, `delay?`.

@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, dialog, ipcMain } from 'electron'
 import { join } from 'node:path'
 import type { SsgApi } from '../shared/ipc'
 import { dbStatus, dbConnectMssql, dbUse, dbReset, runQuery } from './db/registry'
@@ -79,6 +79,15 @@ function createWindow(): void {
     }
   })
   win.on('ready-to-show', () => win.show())
+  // The renderer's navigation guard (unsaved editor changes, a live interview) also blocks window close through
+  // `beforeunload`. Electron would then silently refuse to close, so ask instead.
+  win.webContents.on('will-prevent-unload', (event) => {
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'question', buttons: ['Close anyway', 'Keep working'], defaultId: 1, cancelId: 1, title: APP_NAME,
+      message: 'You have unsaved changes or a mock interview in progress.', detail: 'Close the window anyway?'
+    })
+    if (choice === 0) event.preventDefault() // ignore the page's objection: the window closes
+  })
 
   const devServerUrl = process.env['ELECTRON_RENDERER_URL']
   const isDev = !app.isPackaged
