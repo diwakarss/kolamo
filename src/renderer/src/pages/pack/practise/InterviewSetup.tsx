@@ -5,7 +5,7 @@ import { OPEN_TYPES, pct, scoreTone } from '../../../components/items/itemMeta'
 import { Notice, ScoreRing, useAiReady } from '../../../components/items/shared'
 import { errMsg } from '../../../lib/format'
 import { link, navigate, paths } from '../../../lib/router'
-import { Button, Card, Checkbox, EmptyState, SegmentedControl, Skeleton } from '../../../ui'
+import { Button, Card, Checkbox, EmptyState, PageHeader, SegmentedControl, Skeleton } from '../../../ui'
 import { PERSONAS, personaTitle } from './interviewStore'
 
 const PERSONA_ICON = { recruiter: <MessageCircle size={18} />, technical: <Code2 size={18} />, 'hiring-manager': <Briefcase size={18} /> }
@@ -66,10 +66,7 @@ export function InterviewSetup({ pack, initial }: { pack: Pack; initial?: Interv
   const counts = [3, 5, 8, 10, 15].filter((n) => n <= Math.max(3, max))
   return (
     <div className="page pr-interview">
-      <header className="pr-review-head">
-        <h1 className="pr-h1">Mock interview</h1>
-        <span className="t-small t-muted">One question at a time, with a soft timer. Nothing here blocks you.</span>
-      </header>
+      <PageHeader title="Mock interview" lead="One question at a time, with a soft timer. Nothing here blocks you." />
 
       <section aria-label="Interviewer">
         <h2 className="pr-h2">Who is interviewing you?</h2>

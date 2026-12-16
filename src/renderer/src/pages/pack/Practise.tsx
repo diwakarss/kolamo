@@ -7,7 +7,7 @@ import { onActivatable, useKeys } from '../../components/items/shared'
 import { navigate, paths } from '../../lib/router'
 import { useProgress } from '../../lib/study'
 import { useStudyTimer } from '../../lib/useStudyTimer'
-import { Badge, Button, EmptyState, Input, Kbd, Select, SegmentedControl, Skeleton, Tooltip } from '../../ui'
+import { Badge, Button, EmptyState, Input, Kbd, PageHeader, Select, SegmentedControl, Skeleton, Tooltip } from '../../ui'
 import { DRILL_KEY, START_EVENT, START_KEY } from './practise/commands'
 import { SessionRunner } from './practise/SessionRunner'
 import './practise.css'
@@ -312,17 +312,16 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
 
   return (
     <div className={'pr-board' + (inPane ? ' has-pane' : '')}>
-      <header className="pr-top">
-        <div className="pr-top-title">
-          <h1 className="pr-h1">Practise</h1>
-          <span className="t-small t-muted">{total} items · {states ? Object.values(states).filter((s) => s.attempts > 0).length : 0} attempted</span>
-        </div>
-        <div className="pr-quick" role="group" aria-label="Quick start">
+      <PageHeader
+        className="pr-top"
+        title="Practise"
+        lead={`${total} items · ${states ? Object.values(states).filter((s) => s.attempts > 0).length : 0} attempted`}
+        actions={<div className="pr-quick" role="group" aria-label="Quick start">
           <Tooltip content="Auto-graded questions, unseen and weak first"><span><Button size="sm" variant="primary" icon={<Zap size={14} />} disabled={!available.quick || loading} onClick={() => start('quick')}>10 quick questions</Button></span></Tooltip>
           <Tooltip content={available.weak ? 'Your lowest scoring items' : 'Answer a few items first and your weak spots show up here'}><span><Button size="sm" variant="secondary" icon={<Target size={14} />} disabled={!available.weak || loading} onClick={() => start('weak')}>Weak spots</Button></span></Tooltip>
           <Tooltip content="Explain and diagnose questions"><span><Button size="sm" variant="secondary" icon={<MessageSquareText size={14} />} disabled={!available.open || loading} onClick={() => start('open')}>Open answers</Button></span></Tooltip>
-        </div>
-      </header>
+        </div>}
+      />
 
       <div className="pr-filters" role="search">
         <Input className="pr-search" icon={<Search size={14} />} placeholder="Search titles and tags" aria-label="Search items" value={filters.q} onChange={(e) => set({ q: e.target.value })} />

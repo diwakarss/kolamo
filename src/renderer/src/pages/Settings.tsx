@@ -7,7 +7,7 @@ import { DbConnect } from '../components/DbConnect'
 import { errMsg } from '../lib/format'
 import { saveSettings, useAiStatus, usePacks, useSettings } from '../lib/study'
 import { setThemeMode, type ThemeMode } from '../lib/theme'
-import { Button, Card, Field, Input, SegmentedControl, Skeleton, useToast } from '../ui'
+import { Button, Card, Field, Input, PageHeader, SegmentedControl, Skeleton, useToast } from '../ui'
 
 function Section(props: { icon: JSX.Element; title: string; desc?: string; children: React.ReactNode }): JSX.Element {
   return (
@@ -53,8 +53,7 @@ export function Settings(): JSX.Element {
 
   return (
     <div className="page settings">
-      <h1 className="t-title">Settings</h1>
-      <p className="t-muted settings-lead">Everything here is stored on this computer.</p>
+      <PageHeader title="Settings" lead="Everything here is stored on this computer." />
 
       <Section icon={<Bot size={18} />} title="AI engines" desc="Powers grading, the tutor, mock interviews and Pack Studio. Everything else works without one.">
         <AiConnect ai={ai.data} onAi={ai.set} />

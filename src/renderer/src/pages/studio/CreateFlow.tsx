@@ -4,7 +4,7 @@ import type { PackBrief, PackOutline } from '../../../../shared/pack'
 import { errMsg } from '../../lib/format'
 import { navigate, paths } from '../../lib/router'
 import { hasAiEngine, invalidate, trackJob, useAiStatus, useJob } from '../../lib/study'
-import { Button, Card, Field, Modal, Skeleton, Stepper, Textarea, useToast } from '../../ui'
+import { Button, Card, Field, Modal, PageHeader, Skeleton, Stepper, Textarea, useToast } from '../../ui'
 import { Brief } from './Brief'
 import { ActionBar, AiNeeded, Callout, JobSteps, JobSummaryBar, useElapsed, writeEstimate } from './common'
 import { clearDraft, useDraft } from './draft'
@@ -228,13 +228,7 @@ export function CreateFlow(): JSX.Element {
 
 function StudioHeader(): JSX.Element {
   return (
-    <div className="st-head">
-      <div>
-        <p className="t-eyebrow">Pack Studio</p>
-        <h1 className="t-title">New pack</h1>
-        <p className="t-muted st-lead">Describe what you want to learn. The AI drafts an outline you can edit, then writes the lessons and practice. You stay in control of every step.</p>
-      </div>
-    </div>
+    <PageHeader eyebrow="Pack Studio" title="New pack" lead="Describe what you want to learn. The AI drafts an outline you can edit, then writes the lessons and practice. You stay in control of every step." />
   )
 }
 

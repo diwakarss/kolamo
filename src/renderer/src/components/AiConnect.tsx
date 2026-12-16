@@ -37,7 +37,7 @@ export function AiConnect(props: { ai: AiStatus | null; onAi: (s: AiStatus) => v
   return (
     <div className="card">
       <h2>
-        <Bot size={18} /> AI tutor engine
+        <Bot size={18} /> AI engine
       </h2>
       {!ai && (
         <div className="state-row">
@@ -90,7 +90,7 @@ export function AiConnect(props: { ai: AiStatus | null; onAi: (s: AiStatus) => v
             </button>
           </div>
         </label>
-        <div className="hint-text">Used for tutor requests when the Anthropic engine is selected.</div>
+        <div className="hint-text">Used for grading, the tutor, mock interviews and Pack Studio when the Anthropic engine is selected.</div>
       </form>
       {saved && <div className="banner ok">API key saved.</div>}
       {error && (

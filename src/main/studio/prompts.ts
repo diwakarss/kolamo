@@ -2,6 +2,7 @@
 // Every builder returns { system, user }. Fetched page text and the learner's pasted material are wrapped
 // in <<< >>> delimiters and declared untrusted.
 import type { Depth, ItemType, OutlineModule, PackBrief, PackGoal, PackLesson } from '../../shared/pack'
+import { PACK_ICON_NAMES } from '../../shared/icons'
 import { untrusted } from '../study/llm'
 
 export type GenItemType = Exclude<ItemType, 'sql'>
@@ -200,7 +201,7 @@ Order modules so each builds on the previous. Lesson titles must be specific (no
 ${sourcesBlock(sources, `${brief.topic} ${brief.emphasis}`, 14000, brief.material.slice(0, 12000))}
 
 RETURN this JSON:
-{"title": string, "subtitle": string, "description": "2-3 sentences", "icon": "a lucide-react icon name such as BookOpen, Cpu, Database, Wrench, Network", "accent": "#rrggbb, a calm mid-tone colour",
+{"title": string, "subtitle": string, "description": "2-3 sentences", "icon": "one of: ${PACK_ICON_NAMES.join(', ')}", "accent": "#rrggbb, a calm mid-tone colour",
  "modules":[{"id":"short-slug","title":string,"summary":"1-2 sentences","lessons":[{"title":string,"summary":"what it teaches","minutes":number}],
    "itemPlan":{"recall":number,"mcq":number,"explain":number,"diagnose":number,"sequence":number}}]}`
   return { system: SYSTEM('You design the structure of a pack: modules, lessons and how much practice each module needs.'), user }

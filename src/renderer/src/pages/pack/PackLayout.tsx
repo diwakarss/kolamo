@@ -1,10 +1,9 @@
 import { AlertTriangle, BookOpen, ClipboardList, Database, GraduationCap, LayoutDashboard, Mic, NotebookPen, PenLine, RotateCcw, Table2 } from 'lucide-react'
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { navigate, paths, type PackTab } from '../../lib/router'
 import { usePack, usePacks } from '../../lib/study'
 import { Badge, Button, EmptyState, Skeleton, Tabs, type TabItem } from '../../ui'
-import { Edit } from './Edit'
 import { Interview } from './Interview'
 import { Learn } from './Learn'
 import { Notes } from './Notes'
@@ -13,7 +12,12 @@ import { Practise } from './Practise'
 import { Reference } from './Reference'
 import { Review } from './Review'
 import { usePackPractiseCommands } from './practise/commands'
-import { Sandbox } from './Sandbox'
+const Edit = lazy(() => import('./Edit').then((m) => ({ default: m.Edit })))
+const Sandbox = lazy(() => import('./Sandbox').then((m) => ({ default: m.Sandbox })))
+
+function PageSkeleton(): JSX.Element {
+  return <div className="page"><div className="u-stack-lg"><Skeleton height={34} width="46%" /><Skeleton lines={4} /><Skeleton height={140} radius={12} /></div></div>
+}
 
 /** Loads one pack and renders the tab bar plus the active tab. Route: #/pack/:packId/:tab?/:rest... */
 export function PackLayout(props: { packId: string; tab: PackTab; rest: string[]; query: Record<string, string> }): JSX.Element {
@@ -82,7 +86,7 @@ export function PackLayout(props: { packId: string; tab: PackTab; rest: string[]
         {p.manifest.origin === 'builtin' && <Badge icon={<GraduationCap size={11} />}>Built-in · read-only</Badge>}
       </div>
       <div className={'pack-body' + (fullBleed ? ' is-bleed' : '')}>
-        <ErrorBoundary resetKey={`${packId}/${tab}/${rest.join('/')}`}>{body}</ErrorBoundary>
+        <ErrorBoundary resetKey={`${packId}/${tab}/${rest.join('/')}`}><Suspense fallback={<PageSkeleton />}>{body}</Suspense></ErrorBoundary>
       </div>
     </div>
   )

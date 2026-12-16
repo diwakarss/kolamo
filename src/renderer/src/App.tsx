@@ -1,4 +1,4 @@
-import { Home, Moon, PanelRight, RotateCcw, Settings as SettingsIcon, Sparkles, Sun } from 'lucide-react'
+import { Compass, Home, Moon, PanelRight, RotateCcw, Settings as SettingsIcon, Sparkles, Sun } from 'lucide-react'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { APP_NAME } from '../../shared/pack'
 import { AppBar } from './components/AppBar'
@@ -17,9 +17,13 @@ import { TutorContextProvider, useTutorCommands } from './lib/tutorContext'
 import { Library } from './pages/Library'
 import { PackLayout } from './pages/pack/PackLayout'
 import { Settings } from './pages/Settings'
-import { Studio } from './pages/studio/Studio'
-import { EmptyState, ToastProvider } from './ui'
+import { Button, EmptyState, Skeleton, ToastProvider } from './ui'
 
+function PageSkeleton(): JSX.Element {
+  return <div className="page"><div className="u-stack-lg"><Skeleton height={34} width="46%" /><Skeleton lines={4} /><Skeleton height={140} radius={12} /></div></div>
+}
+
+const Studio = lazy(() => import('./pages/studio/Studio').then((m) => ({ default: m.Studio })))
 const DevKit = import.meta.env.VITE_WEB_PREVIEW ? lazy(() => import('./pages/DevKit')) : null
 
 const RAIL_KEY = 'payirchi.rail.collapsed'
@@ -139,12 +143,12 @@ function Shell(): JSX.Element {
       case 'settings':
         return <Settings />
       case 'studio':
-        return <Studio packId={route.packId} />
+        return <Suspense fallback={<PageSkeleton />}><Studio packId={route.packId} /></Suspense>
       case 'pack':
         return <PackLayout packId={route.packId as string} tab={route.tab ?? 'overview'} rest={route.rest} query={route.query} />
       default:
         if (DevKit && route.path === '/_kit') return <Suspense fallback={null}><DevKit /></Suspense>
-        return <EmptyState title="Page not found" description="That address does not match anything in the app." />
+        return <div className="page"><EmptyState icon={<Compass size={22} />} title="Page not found" description="That address does not match anything in the app." action={<Button variant="primary" onClick={() => navigate(paths.library())}>Back to Library</Button>} /></div>
     }
   }, [route.path, JSON.stringify(route.query)]) // eslint-disable-line react-hooks/exhaustive-deps
 

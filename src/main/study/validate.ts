@@ -1,4 +1,5 @@
 // OWNER: CORE. Pack validation: strict whole-pack checks plus lenient fragment validators for model output.
+import { PACK_ICON_NAMES } from '../../shared/icons'
 import type {
   CheatEntry, Difficulty, ItemType, OutlineModule, Pack, PackItem, PackLesson, PackOutline, RubricPoint, SourceRef, ValidationIssue
 } from '../../shared/pack'
@@ -516,7 +517,7 @@ export function validateOutline(outline: unknown): { ok: PackOutline | null; iss
       title,
       subtitle: str(outline.subtitle),
       description: str(outline.description),
-      icon: str(outline.icon) || 'BookOpen',
+      icon: (PACK_ICON_NAMES as readonly string[]).includes(str(outline.icon)) ? str(outline.icon) : 'BookOpen',
       accent: str(outline.accent) || '#4f7cff',
       modules
     },

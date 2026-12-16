@@ -130,7 +130,7 @@ export function SequenceRunner({ item, submit }: { item: SequenceItem; submit: (
                   <IconButton size="sm" icon={<ArrowDown size={14} />} label="Move down" disabled={pos === arr.length - 1} onClick={() => move(pos, pos + 1, true)} tabIndex={-1} />
                 </span>
               )}
-              {done && step !== pos && <span className="ir-step-tag">Belongs at {step + 1}</span>}
+              {done && !right && <span className="ir-step-tag">{step === pos ? 'In place, but the steps around it are not' : `Belongs at ${step + 1}`}</span>}
             </li>
           )
         })}

@@ -4,7 +4,7 @@ import type { CheatEntry, Pack } from '../../../../shared/pack'
 import { copyText } from '../../lib/format'
 import { navigate, paths } from '../../lib/router'
 import { useStudyTimer } from '../../lib/useStudyTimer'
-import { Button, EmptyState, Input, Kbd, MarkdownView } from '../../ui'
+import { Button, EmptyState, Input, Kbd, MarkdownView, PageHeader } from '../../ui'
 import { isTypingTarget } from './learn/util'
 import { usePackCommands } from './learn/usePackCommands'
 import './learn.css'
@@ -86,13 +86,7 @@ export function Reference({ pack }: { pack: Pack }): JSX.Element {
   return (
     <div className="lc lc-ref">
       <div className="ref-wrap">
-        <div className="ref-head">
-          <div>
-            <p className="t-eyebrow">Reference</p>
-            <h1 className="t-title">{m.title}</h1>
-          </div>
-          <Button icon={<Printer size={15} />} onClick={() => window.print()} className="ref-print-btn">Print / save as PDF</Button>
-        </div>
+        <PageHeader className="ref-head" title="Reference" lead={`Short definitions and examples for ${m.title}.`} actions={<Button icon={<Printer size={15} />} onClick={() => window.print()} className="ref-print-btn">Print / save as PDF</Button>} />
 
         <div className="ref-tools">
           <div className="ref-search">

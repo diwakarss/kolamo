@@ -1,18 +1,18 @@
 import { Bot, Flag, SkipForward } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import type { AnswerPayload, GradeOutcome, ItemState, Pack, PackItem } from '../../../../shared/pack'
 import '../../pages/pack/practise.css'
 import { link, paths } from '../../lib/router'
 import { invalidateProgress, useProgress } from '../../lib/study'
 import { useTutorContext } from '../../lib/tutorContext'
-import { Badge, Button, EmptyState, Tag } from '../../ui'
+import { Badge, Button, EmptyState, Skeleton, Tag } from '../../ui'
 import { openTutor } from '../../lib/tutorContext'
 import { DIFF_LABEL, TYPE_LABEL, itemPrompt, pct } from './itemMeta'
 import { McqRunner } from './McqRunner'
 import { OpenRunner } from './OpenRunner'
 import { RecallRunner } from './RecallRunner'
 import { SequenceRunner } from './SequenceRunner'
-import { SqlRunner } from './SqlRunner'
+const SqlRunner = lazy(() => import('./SqlRunner').then((m) => ({ default: m.SqlRunner })))
 
 export interface ItemRunnerProps {
   pack: Pack
@@ -84,7 +84,7 @@ function Runner({ pack, item, onDone, onSkip }: ItemRunnerProps): JSX.Element {
     case 'diagnose': body = <OpenRunner item={item} submit={submit} onFollowUp={followUp} />; break
     case 'sql':
       body = pack.manifest.capabilities.includes('sql')
-        ? <SqlRunner item={item} submit={submit} />
+        ? <Suspense fallback={<Skeleton height={180} radius={10} />}><SqlRunner item={item} submit={submit} /></Suspense>
         : <EmptyState compact tone="error" title="This item needs the SQL sandbox" description="The pack does not declare the sql capability, so this item cannot be run." />
       break
     default:

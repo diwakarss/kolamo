@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { cx } from './cx'
 
-export interface MenuAction {
+export interface MenuItem {
   id: string
   label: string
   icon?: ReactNode
@@ -10,8 +11,17 @@ export interface MenuAction {
   onSelect: () => void
 }
 
-/** Small popover menu (the ui kit has none). Closes on outside click, Esc and selection. */
-export function ActionMenu({ trigger, actions, label }: { trigger: (p: { open: boolean; toggle: () => void; ref: React.RefObject<HTMLButtonElement> }) => ReactNode; actions: (MenuAction | 'sep')[]; label: string }): JSX.Element {
+export interface MenuProps {
+  /** Accessible name of the menu. */
+  label: string
+  items: (MenuItem | 'sep')[]
+  /** Renders the trigger; attach `ref` to the button so focus returns to it. */
+  trigger: (p: { open: boolean; toggle: () => void; ref: React.RefObject<HTMLButtonElement> }) => ReactNode
+  align?: 'left' | 'right'
+}
+
+/** Popover menu. Closes on outside click, Esc and selection; arrow keys move between items. */
+export function Menu({ trigger, items, label, align = 'right' }: MenuProps): JSX.Element {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const btn = useRef<HTMLButtonElement>(null)
@@ -25,6 +35,12 @@ export function ActionMenu({ trigger, actions, label }: { trigger: (p: { open: b
         e.stopPropagation()
         setOpen(false)
         btn.current?.focus()
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const els = [...(root.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])]
+        if (!els.length) return
+        e.preventDefault()
+        const i = els.indexOf(document.activeElement as HTMLButtonElement)
+        els[(i + (e.key === 'ArrowDown' ? 1 : -1) + els.length) % els.length].focus()
       }
     }
     document.addEventListener('mousedown', onDown)
@@ -35,20 +51,20 @@ export function ActionMenu({ trigger, actions, label }: { trigger: (p: { open: b
     }
   }, [open])
   return (
-    <div className="lc-menu" ref={root}>
+    <div className="ui-menu" ref={root}>
       {trigger({ open, toggle: () => setOpen((o) => !o), ref: btn })}
       {open && (
-        <div className="lc-menu-pop" role="menu" aria-label={label}>
-          {actions.map((a, i) =>
+        <div className={cx('ui-menu-pop', align === 'left' && 'is-left')} role="menu" aria-label={label}>
+          {items.map((a, i) =>
             a === 'sep' ? (
-              <div key={`sep${i}`} className="lc-menu-sep" role="separator" />
+              <div key={`sep${i}`} className="ui-menu-sep" role="separator" />
             ) : (
               <button
                 key={a.id}
                 type="button"
                 role="menuitem"
                 disabled={a.disabled}
-                className={'lc-menu-item' + (a.danger ? ' is-danger' : '')}
+                className={cx('ui-menu-item', a.danger && 'is-danger')}
                 onClick={() => {
                   setOpen(false)
                   a.onSelect()

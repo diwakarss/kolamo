@@ -85,8 +85,6 @@
 .palette-foot span { display: inline-flex; align-items: center; gap: 6px; }
 
 /* ───── Library ───── */
-.library-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-5); }
-.library-head .t-eyebrow { margin: 0 0 6px; }
 .today { display: grid; grid-template-columns: 1fr 1.25fr 1fr auto; gap: 0; align-items: center; padding: var(--s-4) var(--s-5); margin-bottom: var(--s-7); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: var(--shadow-1); }
 .today-cell { display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-5); border-right: 1px solid var(--border); min-width: 0; }
 .today-cell:first-child { padding-left: 0; }
@@ -128,8 +126,6 @@
 .pack-card-open svg { transition: transform var(--t-fast) var(--ease); }
 
 /* ───── Settings ───── */
-.settings .t-title { margin-bottom: 4px; }
-.settings-lead { margin: 0 0 var(--s-6); }
 .settings-section { display: grid; grid-template-columns: 220px 1fr; gap: var(--s-6); padding: var(--s-6) 0; border-top: 1px solid var(--border); }
 .settings-section-head { display: flex; gap: var(--s-3); align-items: flex-start; }
 .settings-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
@@ -144,7 +140,8 @@
 .pack-layout { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .pack-tabbar { display: flex; align-items: flex-end; gap: var(--s-3); padding: 0 var(--s-5); background: color-mix(in srgb, var(--bg) 88%, var(--surface)); border-bottom: 1px solid var(--border); flex-shrink: 0; }
 .pack-tabbar .ui-tabs { border-bottom: 0; }
-.pack-tabbar > .ui-badge { margin-bottom: 10px; }
+.pack-tabbar > .ui-badge { margin-bottom: 10px; flex-shrink: 0; }
+@media (max-width: 1180px) { .pack-tabbar > .ui-badge { display: none; } } /* the tabs need the room */
 .pack-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .pack-body > * { flex-shrink: 0; }
 .pack-body.is-bleed { overflow: hidden; }

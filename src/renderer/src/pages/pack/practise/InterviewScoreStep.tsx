@@ -3,7 +3,7 @@ import type { InterviewSession, Pack, PointVerdict, RubricPoint } from '../../..
 import { Notice, SelfCheck } from '../../../components/items/shared'
 import { errMsg } from '../../../lib/format'
 import { invalidateProgress } from '../../../lib/study'
-import { Bar, Button, MarkdownView } from '../../../ui'
+import { Bar, Button, MarkdownView, PageHeader } from '../../../ui'
 import { loadSelf, saveSelf, type SelfScores } from './interviewStore'
 
 const FOLLOW_RUBRIC: RubricPoint[] = [{ point: 'Answered the follow-up directly, with a concrete example', weight: 2 }, { point: 'Stayed on the point without rambling', weight: 1 }]
@@ -52,10 +52,7 @@ export function InterviewScoreStep(props: { pack: Pack; session: InterviewSessio
 
   return (
     <div className="page pr-interview iv-scorestep">
-      <header className="pr-review-head">
-        <h1 className="pr-h1">Score your answers</h1>
-        <span className="t-small t-muted">No AI engine graded this interview, so you mark yourself against the rubric. Be strict: it is practice for the real thing.</span>
-      </header>
+      <PageHeader eyebrow="Mock interview" title="Score your answers" lead="No AI engine graded this interview, so you mark yourself against the rubric. Be strict: it is practice for the real thing." />
       <div className="u-row"><span className="t-small t-muted">Answer {i + 1} of {todo.length}</span><div className="u-grow"><Bar value={i / todo.length} height={5} label="Scoring progress" /></div></div>
       <div className="iv-card">
         <div className="t-eyebrow">{t.isFollowUp ? 'Follow-up question' : 'Question'}</div>

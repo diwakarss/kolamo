@@ -1,71 +1,60 @@
-# SQL Server Guide: project guide for Claude Code
+# Payirchi: project guide for Claude Code
 
 ## Purpose
-Local-first desktop trainer for intermediate-to-expert T-SQL, aimed at a support engineer preparing for a technical
-assessment. Practise against a realistic ERP-style dataset, either on a real SQL Server (via `mssql`) or on an embedded
-Postgres (PGlite) stand-in that needs no install. Contents: 50 lessons in 10 modules, 60 graded exercises, 16 support
-scenarios, a T-SQL vs Postgres cheat sheet, SVG diagrams and an AI tutor. Sibling of `takshashila-pgp-guide`
-(same stack and patterns; do not copy its branding).
+Local-first desktop study app. Everything you learn is a **pack** (modules, lessons, a reference sheet, graded practice items). Packs are built in, imported, written by hand in the editor, or drafted by an AI engine in **Pack Studio**. The learner reads, practises, reviews on a spaced schedule and rehearses with mock interviews. The product spec is `docs/PRODUCT.md`; the pack file format is `docs/PACK-FORMAT.md`.
+
+The repository, `package.json` name and data folder are still `sql-server-guide` because the app began as a T-SQL trainer. That trainer is now the built-in `sql-server` pack (it keeps the PGlite / SQL Server sandbox and the 76 graded SQL items). The display name is `APP_NAME` in `src/shared/pack.ts`.
 
 ## Stack
-Electron 33, electron-vite 2, React 18 + TypeScript (strict), CodeMirror 6 (`@uiw/react-codemirror`, `@codemirror/lang-sql`),
-`mssql` 11 (tedious; optional native `msnodesqlv8` for Windows auth), `@electric-sql/pglite` 0.2.x, vitest 2.
-Package is `"type": "module"`; the preload is emitted as CommonJS (`out/preload/index.cjs`) because sandboxed preloads must be CJS.
+Electron 33, electron-vite 2, React 18 + TypeScript (strict), CodeMirror 6, `mssql` 11, `@electric-sql/pglite` 0.2.x, mermaid (lazy), react-markdown, vitest 2. `"type": "module"`; the preload is emitted as CommonJS (`out/preload/index.cjs`).
 
 ## Layout
-- `src/shared/ipc.ts`: the main/renderer contract (types + `SsgApi`). Channel name is `ssg:<method>`.
-- `src/main/index.ts`: window, IPC registration, startup (PGlite persisted in `userData/pgdata`).
-- `src/main/db/`: `schema.ts` (DDL + seed rendered per dialect), `pglite.ts`, `mssql.ts`, `registry.ts` (active engine, `runQuery`, value normalisation).
-- `src/main/corpus/`: `lessons.ts`, `exercises.ts`, `scenarios.ts`, `cheatsheet.ts` (all content is code, typed against ipc.ts).
-- `src/main/services/`: `grader.ts`, `tutor.ts`, `store.ts` (JSON files in userData: settings, saved queries, progress).
-- `src/main/engine/`: AI adapters (`agentCli.ts`, `apiAnthropic.ts`, `ollama.ts`), `registry.ts`, `resolve.ts`, `proc.ts`.
-- `src/preload/index.ts`: builds `window.ssg`; `src/preload/index.d.ts` is the single `Window.ssg` declaration.
-- `src/renderer/src/`: `App.tsx`, `tabs/` (Learn, Playground, Exercises, Scenarios, Reference, Settings), `components/`, `components/diagrams/`, `lib/`.
-- `test/`: vitest (node env). `scripts/`, `build/`, `docs/CONTRACTS.md`, `HANDOVER.md`.
+- `src/shared/pack.ts`: **the contract**: pack data model, `StudyApi` (channel `study:<method>`, job events on `study:job`), `APP_NAME`. `src/shared/sequence.ts`: sequence scoring shared by grader, mock and UI. `src/shared/icons.ts`: allowed pack icon names. `src/shared/ipc.ts`: the older SQL sandbox contract (`window.ssg`, channel `ssg:<method>`).
+- `src/main/index.ts`: window, IPC registration, startup. `src/main/userData.ts`: pins the data folder (see "User data" below).
+- `src/main/study/`: `packStore.ts` (read/write/import/export), `validate.ts`, `progress.ts` (SM-2 scheduling, daily stats, legacy import), `grading.ts`, `interview.ts`, `tutor.ts`, `notes.ts`, `settings.ts`, `legacySqlPack.ts` (builds the `sql-server` pack from the old corpus), `llm.ts` (the single seam for every AI call, timeouts, test injection), `fakeLlm.ts` (test only), `ipc.ts` (every `StudyApi` method, TypeScript-enforced), `paths.ts`, `events.ts`.
+- `src/main/studio/`: Pack Studio: `prompts.ts`, `generator.ts`, `jobs.ts` (one job at a time, cancellable), `fetchSources.ts` (SSRF-guarded fetching), `json.ts`.
+- `src/main/engine/`: AI adapters (`agentCli.ts` Claude Code CLI, `apiAnthropic.ts`, `ollama.ts`) and `registry.ts`. `src/main/db/`, `services/grader.ts`, `corpus/`: the SQL sandbox and legacy content.
+- `src/renderer/src/`: `App.tsx` (shell, shortcuts), `pages/` (`Library`, `Settings`, `pack/*` tabs, `pack/edit/*`, `pack/learn/*`, `pack/practise/*`, `studio/*`), `components/` (items runners, tutor panel, palette, jobs tray), `ui/` (the design kit, see `ui/README.md`), `lib/` (router, study data hooks, tutor context, commands), `mock/` (in-memory `StudyApi` for `npm run dev:web`).
+- `resources/packs/`: built-in packs shipped via `extraResources`. `content-build/`: editable sources of `ai-devtools-support`, NOT shipped (`electron-builder.yml` `files` does not include it); `node scripts/merge-content.mjs` rebuilds the shipped pack from it and `test/study-core-merged-pack.test.ts` validates the result.
+- `test/`: vitest (node). `scripts/`: `merge-content.mjs`, `smoke-electron.cjs`, `screenshots.cjs`.
 
 ## Commands
 ```
-npm install                # ELECTRON_SKIP_BINARY_DOWNLOAD=1 is fine for non-GUI work
-npm run dev                # electron-vite dev (needs the Electron binary)
-npm run typecheck          # tsc for node + web projects (strict, noUnused*)
-npm test                   # vitest run (live SQL Server tests auto-skip)
-npm run test:mssql         # live SQL Server check, needs SSG_MSSQL_* env vars (see HANDOVER.md)
-npx electron-vite build    # production bundles into out/
-npm run build:win | build:mac   # installers into dist-installers/
+npm install
+npm run dev            # Electron + hot reload
+npm run dev:web        # browser preview with the mock (?empty ?onboard ?noai)
+npm run build:web      # static preview into out/web
+npm run typecheck      # node + web projects, strict
+npm test               # vitest run
+npx electron-vite build
+npm run build:win | build:mac
 ```
+Headless real-app checks (not in `npm test`; need `npm i --no-save playwright-core`, `xvfb-run` on Linux): `npx electron-vite build && xvfb-run -a node scripts/smoke-electron.cjs <shots-dir>` runs the real Electron app with `STUDY_FAKE_LLM=1` and a throwaway `SSG_USERDATA`.
 
-## Conventions
-- TypeScript strict, no `any` shortcuts to silence driver typings; prefer fixing types.
-- SQL identifiers are unquoted PascalCase everywhere (Postgres folds to lowercase; the grader compares column names case-insensitively).
-- Every exercise/scenario has `solution.pglite` and `solution.mssql`; every lesson example has a portable `sql` and, when SQL Server differs, `tsql`.
-- Dates: seed "today" is 2026-12-01 (hard-coded in content, not `GETDATE()`), so results are deterministic.
-- Main-process modules do not import Electron at top level where avoidable (store.ts loads it lazily) so they stay testable in plain Node.
-- No git operations from agents unless the user asks; commits are made by the human.
+## Conventions and rules that matter
+- **Contract changes** touch all of: `src/shared/pack.ts`, `src/main/study/ipc.ts` (typed so a missing handler fails the build), `src/preload/index.ts`, `src/renderer/src/mock/study.ts`, `test/study-ipc.test.ts` (hand-written method list) and `docs/PRODUCT.md`/`docs/CONTRACTS.md`. `test/contract-parity.test.ts` fails if the mock, preload and real handlers disagree on the method set or on result shapes.
+- **Every AI call goes through `getLlm()`** (`study/llm.ts`) with a timeout: 180 s for grading, interviews and tutor (`GRADE_TIMEOUT_MS`), 600 s for Pack Studio generation (`GENERATE_TIMEOUT_MS`). Tests inject a fake with `setLlmForTests`. Anything from a learner, a fetched page or pasted material is wrapped with `untrusted()` and treated as data.
+- **Never record a grade that did not happen.** When AI grading fails, `answer()` returns an outcome with `error` set and does NOT record progress; the learner then self-scores and that is recorded.
+- **Sequence answers**: `order[k]` is the original step index the learner placed at position `k`; `shownOrder` is informational. Documented on `AnswerPayload`; scoring in `src/shared/sequence.ts`.
+- **Navigation**: hash router in `lib/router.ts`. `parseRoute` exposes `route.query`. `useNavigationGuard(when, message)` confirms before ANY in-app navigation or window close (used by the pack editor for unsaved changes and by a live interview). Do not hand-roll click interception.
+- **Tutor**: `openTutor(prefill?)` / `closeTutor()` from `lib/tutorContext`; pages declare context with `useTutorContext`.
+- **UI kit first**: use `PageHeader` for every page title, `Menu` for popovers, `Modal`/`Drawer`/`Tabs`/`EmptyState` etc. from `src/renderer/src/ui`. UI copy is sentence case, British spelling ("practise" as the verb, "practice" as the noun, "colour").
+- **Layout that depends on available width** uses container queries (the tutor panel takes 372 px from the page), not only viewport media queries.
+- Main-process modules avoid importing Electron at top level so they run in plain Node tests (`paths.ts`, `store.ts` and `packStore.ts` load it lazily).
+- Built-in packs are read-only everywhere (`READONLY_MESSAGE`); lesson `verified` flags on them are a userData overlay.
+- Dates in the SQL corpus are fixed (seed "today" is 2026-12-01) so results are deterministic.
 
-## Frozen-contract rule
-`src/shared/ipc.ts` and `docs/CONTRACTS.md` are the contract between main, preload and renderer. Do not change them casually.
-If you must extend `SsgApi`, change all four places in one commit: `ipc.ts`, the `register(...)` call in `src/main/index.ts`,
-the `call(...)` entry in `src/preload/index.ts`, and the renderer caller. (`resetProgress` was added this way.) TypeScript
-will fail the build if the preload or the handler map is missing a method.
+## User data (do not move it)
+`userData` is pinned to `<appData>/sql-server-guide` in `src/main/index.ts` via `src/main/userData.ts`, regardless of `package.json` name or `productName`. The learner's real progress (`progress.json`, `settings.json`, `pgdata/`) and the new data (`packs/`, `progress/`, `interviews/`, `private/`, `stats.json`) live there. `test/study-userdata.test.ts` guards this and the legacy progress import (`progress.ts` `migrateLegacy`: completed exercises and read lessons become sql-server pack progress the first time that pack's progress is loaded). A rename must migrate the folder first; see `HANDOVER.md`.
+
+## Testing map
+- `test/study-core-*.test.ts`: pack store, validation, progress, legacy adapter, merged AI pack. `test/study-ai-*.test.ts`: grading, interviews, tutor, generator, jobs, JSON extraction (these mock the store with in-memory fakes).
+- `test/study-e2e.test.ts`: drives the REAL services through the same handlers `ipc.ts` registers; only the LLM, `fetch` and Electron dialogs are faked.
+- `test/contract-parity.test.ts`, `test/study-ipc.test.ts`, `test/study-userdata.test.ts`, `test/icons.test.ts`, `test/pack-format-doc.test.ts`.
+- Legacy SQL: `test/content.test.ts`, `grader.test.ts`, `schema.test.ts`, `store.test.ts`, `pglite-persist.test.ts`; `mssql.live.test.ts` skips without `SSG_MSSQL_*`.
 
 ## How grading works
-`grade(exerciseId, sql)` in `src/main/services/grader.ts`: rejects anything that is not a single SELECT/WITH (no DML/DDL/INTO/EXEC,
-no GO), runs the user's SQL and the canonical `solution[activeDialect]` on the active engine, then `compareResults`: same column
-count (names not compared, only reported), same row count, rows matched as a multiset with numeric tolerance 0.005, order checked
-only when `orderMatters`. `QueryResult` values are normalised in `registry.ts` (dates to ISO strings, bigint/decimal to numbers).
-
-## How the AI engines work
-`engine/registry.ts` lists three adapters. The user's chosen one (settings `activeAi`) is used and never silently replaced by a paid one;
-if none is chosen the first available is used.
-1. `agent-cli:claude`: spawns the `claude` CLI in print mode (`claude -p`), prompt on stdin, neutral cwd. Uses the user's Claude subscription. Binary resolved via Settings override, `SSG_CLAUDE_BIN`, PATH, then well-known dirs (GUI apps do not inherit shell PATH).
-2. `api:anthropic`: `fetch` to the Messages API with a key stored encrypted via Electron `safeStorage` (falls back to `plain:` when no keyring). Model constant is `ANTHROPIC_MODEL` in `engine/apiAnthropic.ts`.
-3. `local:ollama`: `http://127.0.0.1:11434`, model chosen from RAM unless `localModel` is set.
-`services/tutor.ts` builds the system prompt (schema, dialect note, "do not reveal graded solutions") and attaches lesson/exercise/SQL/error context.
+`answer(packId, itemId, payload)` in `study/grading.ts`: recall (self grade), mcq (partial credit for multi-answer), sequence (longest in-order run), explain/diagnose (rubric verdicts by the AI, or the learner's `selfScore`), sql (legacy `services/grader.ts`: single SELECT/WITH only, result sets compared with numeric tolerance 0.005, order only when `orderMatters`). Pass mark is 0.7. Progress is recorded in `progress.ts` (`recordOutcome`).
 
 ## What was and was not verified
-Verified (Linux sandbox, no Electron binary, no SQL Server): `npm install`, `npm run typecheck`, `npm test` (PGlite content tests:
-every lesson example, every exercise/scenario pglite solution runs; scenarios non-empty; schema anomalies hold; persistence reopen),
-`npx electron-vite build`, static scan of all T-SQL strings for Postgres-only syntax.
-NOT verified: launching the Electron app (UI never rendered), any real SQL Server execution (all `solution.mssql` and `tsql` examples are
-unexecuted T-SQL), `msnodesqlv8`/Windows auth, the AI engines against real services, packaging with electron-builder, the Windows installer.
-See `HANDOVER.md` for the ordered list and how to close each gap.
+See `HANDOVER.md` section "What was verified here and what was not".

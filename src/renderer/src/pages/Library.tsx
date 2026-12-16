@@ -5,7 +5,7 @@ import { errMsg } from '../lib/format'
 import { PackIcon } from '../lib/icons'
 import { link, navigate, paths } from '../lib/router'
 import { invalidate, useJobs, usePacks, useStats } from '../lib/study'
-import { Badge, Bar, Button, Card, EmptyState, Ring, Skeleton, Tag, useToast } from '../ui'
+import { Badge, Bar, Button, Card, EmptyState, PageHeader, Ring, Skeleton, Tag, useToast } from '../ui'
 
 function greeting(): string {
   const h = new Date().getHours()
@@ -160,16 +160,11 @@ export function Library(): JSX.Element {
 
   return (
     <div className="page-wide library">
-      <div className="library-head">
-        <div>
-          <p className="t-eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-          <h1 className="t-title">{greeting()}.</h1>
-        </div>
-        <div className="u-row">
-          <Button icon={<Download size={15} />} onClick={() => void doImport()} loading={importing}>Import</Button>
-          <Button variant="primary" icon={<Plus size={15} />} onClick={() => navigate(paths.studio())}>New pack</Button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+        title={`${greeting()}.`}
+        actions={<><Button icon={<Download size={15} />} onClick={() => void doImport()} loading={importing}>Import</Button><Button variant="primary" icon={<Plus size={15} />} onClick={() => navigate(paths.studio())}>New pack</Button></>}
+      />
 
       <TodayStrip packs={packs.data} />
 

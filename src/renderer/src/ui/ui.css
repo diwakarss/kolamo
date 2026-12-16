@@ -104,7 +104,8 @@
 @keyframes ui-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 /* ───────── Tabs ───────── */
-.ui-tabs { display: flex; gap: var(--s-1); border-bottom: 1px solid var(--border); overflow-x: auto; }
+.ui-tabs { display: flex; gap: var(--s-1); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; } /* the active underline overhangs by 1px; hide the scrollbar it would otherwise cause */
+.ui-tabs::-webkit-scrollbar { display: none; }
 .ui-tab {
   position: relative; display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 var(--s-3);
   border: 0; background: none; color: var(--muted); font-size: var(--fs-base); font-weight: 560; cursor: pointer; white-space: nowrap;
@@ -309,3 +310,24 @@
 .ui-source-ext { color: var(--faint); }
 .ui-sources-empty { padding: 8px 10px; border-radius: var(--r-sm); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-sm); font-weight: 520; }
 .ui-modal:focus, .ui-modal:focus-visible { outline: none; }
+
+/* Page header */
+.ui-pagehead { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-5); flex-wrap: wrap; }
+.ui-pagehead-text { min-width: 0; }
+.ui-pagehead .t-eyebrow { margin: 0 0 6px; }
+.ui-pagehead .t-title { margin: 0; }
+.ui-pagehead-lead { margin: 6px 0 0; max-width: 62ch; line-height: 1.5; font-size: var(--fs-base); }
+.ui-pagehead-actions { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+
+/* Menu */
+.ui-menu { position: relative; display: inline-flex; }
+.ui-menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 230px; padding: 5px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-md); box-shadow: var(--shadow-3); }
+.ui-menu-pop.is-left { right: auto; left: 0; }
+.ui-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px; border: 0; background: none; border-radius: var(--r-sm); color: var(--text); font: inherit; font-size: var(--fs-base); text-align: left; cursor: pointer; }
+.ui-menu-item svg { color: var(--muted); flex-shrink: 0; }
+.ui-menu-item span { flex: 1; }
+.ui-menu-item em { font-style: normal; font-size: var(--fs-xs); color: var(--faint); }
+.ui-menu-item:hover:not(:disabled), .ui-menu-item:focus-visible { background: var(--surface-2); outline: none; }
+.ui-menu-item.is-danger, .ui-menu-item.is-danger svg { color: var(--danger); }
+.ui-menu-item:disabled { opacity: 0.5; cursor: default; }
+.ui-menu-sep { height: 1px; margin: 4px 6px; background: var(--border); }

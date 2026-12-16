@@ -2,7 +2,7 @@ import { AlertTriangle, Check, Eye, Loader2, Lock, NotebookPen, PenLine } from '
 import { useState } from 'react'
 import type { Pack } from '../../../../shared/pack'
 import { useStudyTimer } from '../../lib/useStudyTimer'
-import { Button, EmptyState, MarkdownView, SegmentedControl, Skeleton, Textarea } from '../../ui'
+import { Button, EmptyState, MarkdownView, PageHeader, SegmentedControl, Skeleton, Textarea } from '../../ui'
 import { Stories } from './learn/Stories'
 import { useNotes, type SaveState } from './learn/useNotes'
 import { usePackCommands } from './learn/usePackCommands'
@@ -27,13 +27,7 @@ export function Notes({ pack }: { pack: Pack }): JSX.Element {
   return (
     <div className="lc lc-notes">
       <div className="nt-wrap">
-        <div className="nt-head">
-          <div>
-            <p className="t-eyebrow">Private workspace</p>
-            <h1 className="t-title">Notes and stories</h1>
-          </div>
-          <SegmentedControl value={tab} onChange={setTab} ariaLabel="Notes sections" options={[{ value: 'notes', label: 'Notes' }, { value: 'stories', label: `My stories${n.doc && n.doc.stories.length ? ` (${n.doc.stories.length})` : ''}` }]} />
-        </div>
+        <PageHeader className="nt-head" eyebrow="Private workspace" title="Notes and stories" actions={<SegmentedControl value={tab} onChange={setTab} ariaLabel="Notes sections" options={[{ value: 'notes', label: 'Notes' }, { value: 'stories', label: `My stories${n.doc && n.doc.stories.length ? ` (${n.doc.stories.length})` : ''}` }]} />} />
         <div className="nt-privacy" role="note">
           <Lock size={15} />
           <p><b>This stays on this computer.</b> Your notes and stories are stored outside the pack, are never sent anywhere, and are not included when you export or share it.</p>

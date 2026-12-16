@@ -4,8 +4,7 @@ import type { Pack } from '../../../../../shared/pack'
 import { errMsg } from '../../../lib/format'
 import { navigate, paths } from '../../../lib/router'
 import { invalidate, invalidatePack, invalidateProgress } from '../../../lib/study'
-import { Button, Field, IconButton, Input, Modal, useToast } from '../../../ui'
-import { ActionMenu } from './ActionMenu'
+import { Button, Field, IconButton, Input, Menu, Modal, useToast } from '../../../ui'
 
 /** Export / duplicate / extend / edit / reset / delete for one pack, with confirm modals for the destructive ones. */
 export function PackActions({ pack }: { pack: Pack }): JSX.Element {
@@ -67,14 +66,14 @@ export function PackActions({ pack }: { pack: Pack }): JSX.Element {
 
   return (
     <>
-      <ActionMenu
+      <Menu
         label="Pack actions"
         trigger={({ toggle, open, ref }) => (
           <span ref={ref as never} style={{ display: 'inline-flex' }}>
             <IconButton icon={<MoreHorizontal size={17} />} label="Pack actions" variant="secondary" active={open} onClick={toggle} aria-haspopup="menu" aria-expanded={open} />
           </span>
         )}
-        actions={[
+        items={[
           { id: 'ext', label: 'Extend with AI', icon: <Sparkles size={15} />, onSelect: () => navigate(paths.studio(m.id)) },
           ...(builtin ? [] : [{ id: 'edit', label: 'Edit pack', icon: <PenLine size={15} />, onSelect: () => navigate(paths.pack(m.id, 'edit')) }]),
           { id: 'dup', label: 'Duplicate', icon: <Copy size={15} />, hint: builtin ? 'editable copy' : undefined, onSelect: () => void doDuplicate() },

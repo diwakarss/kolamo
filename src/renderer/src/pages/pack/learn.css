@@ -8,16 +8,6 @@
 .lc-keyhint .ui-kbd { margin: 0 1px; }
 
 /* pop-over menu */
-.lc-menu { position: relative; display: inline-flex; }
-.lc-menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 230px; padding: 5px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-md); box-shadow: var(--shadow-3); }
-.lc-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px; border: 0; background: none; border-radius: var(--r-sm); color: var(--text); font: inherit; font-size: var(--fs-base); text-align: left; cursor: pointer; }
-.lc-menu-item svg { color: var(--muted); flex-shrink: 0; }
-.lc-menu-item span { flex: 1; }
-.lc-menu-item em { font-style: normal; font-size: var(--fs-xs); color: var(--faint); }
-.lc-menu-item:hover:not(:disabled), .lc-menu-item:focus-visible { background: var(--surface-2); outline: none; }
-.lc-menu-item.is-danger, .lc-menu-item.is-danger svg { color: var(--danger); }
-.lc-menu-item:disabled { opacity: 0.5; cursor: default; }
-.lc-menu-sep { height: 1px; margin: 4px 6px; background: var(--border); }
 
 /* ───────── Overview ───────── */
 .lc-ov { width: 100%; max-width: 1120px; margin: 0 auto; padding: var(--s-6) var(--s-6) var(--s-8); }
@@ -28,7 +18,7 @@
 .ov-hero-top { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-4); }
 .ov-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--r-md); background: color-mix(in srgb, var(--pack-accent) 14%, var(--surface)); color: var(--pack-accent); }
 .ov-badges { display: flex; gap: var(--s-2); flex-wrap: wrap; }
-.ov-title { margin: 0; font-size: var(--fs-3xl); line-height: 1.15; font-weight: 700; letter-spacing: -0.025em; }
+.ov-title { margin: 0; font-size: var(--fs-3xl); line-height: 1.15; font-weight: 700; letter-spacing: -0.025em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .ov-sub { margin: var(--s-2) 0 0; font-size: var(--fs-lg); color: var(--text-2); }
 .ov-desc { margin: var(--s-3) 0 0; max-width: 62ch; color: var(--muted); line-height: 1.55; font-size: var(--fs-md); }
 .ov-cta { display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; margin-top: var(--s-5); }
@@ -42,7 +32,13 @@
 
 .ov-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--s-6); align-items: start; }
 .ov-side { display: flex; flex-direction: column; gap: var(--s-4); }
-.ov-modules { overflow: hidden; }
+.ov-modules { overflow: hidden; container-type: inline-size; }
+@container (max-width: 620px) {
+  .ov-mod { grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-3) var(--s-4); }
+  .ov-mod > :first-child { grid-column: 1 / -1; }
+  .ov-mod-bar { grid-column: 1; }
+  .ov-mod-actions { grid-column: 2; }
+}
 .ov-mod { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; gap: var(--s-5); align-items: center; padding: var(--s-4) var(--s-5); }
 .ov-mod + .ov-mod { border-top: 1px solid var(--border); }
 .ov-mod:hover { background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
@@ -140,9 +136,6 @@
 /* ───────── Reference ───────── */
 .lc-ref { padding: var(--s-6) var(--s-6) var(--s-8); }
 .ref-wrap { max-width: 960px; margin: 0 auto; }
-.ref-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-5); }
-.ref-head .t-eyebrow { margin: 0 0 4px; }
-.ref-head h1 { margin: 0; }
 .ref-tools { position: sticky; top: 0; z-index: 10; padding: var(--s-3) 0; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(6px); display: flex; flex-direction: column; gap: var(--s-3); border-bottom: 1px solid var(--border); }
 .ref-chips, .st-filter { display: flex; flex-wrap: wrap; gap: 6px; }
 .ref-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font: inherit; font-size: var(--fs-sm); font-weight: 540; cursor: pointer; }
@@ -170,9 +163,6 @@
 /* ───────── Notes ───────── */
 .lc-notes { padding: var(--s-6) var(--s-6) var(--s-8); }
 .nt-wrap { max-width: 1080px; margin: 0 auto; }
-.nt-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-4); }
-.nt-head .t-eyebrow { margin: 0 0 4px; }
-.nt-head h1 { margin: 0; }
 .nt-privacy { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4); margin-bottom: var(--s-5); border-radius: var(--r-md); background: var(--info-soft); color: var(--text-2); font-size: var(--fs-sm); line-height: 1.5; }
 .nt-privacy svg { margin-top: 2px; color: var(--info); flex-shrink: 0; }
 .nt-privacy p { margin: 0; }

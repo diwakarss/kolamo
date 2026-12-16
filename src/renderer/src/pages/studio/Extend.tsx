@@ -5,7 +5,7 @@ import { errMsg } from '../../lib/format'
 import { PackIcon } from '../../lib/icons'
 import { link, navigate, paths } from '../../lib/router'
 import { hasAiEngine, invalidate, trackJob, useAiStatus, useJob, useJobs, usePack } from '../../lib/study'
-import { Badge, Button, Card, EmptyState, Field, Input, Select, Skeleton, Textarea, useToast } from '../../ui'
+import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Skeleton, Textarea, useToast } from '../../ui'
 import { AiNeeded, Callout, ITEM_TYPES, JobStateBadge, JobSteps, JobSummaryBar, NumberStepper, plural, useElapsed, type GenItemType } from './common'
 
 /** One job, shown inline under the form that started it. */
@@ -76,13 +76,7 @@ export function Extend({ packId }: { packId: string }): JSX.Element {
   const m = p.manifest
   return (
     <div className="st-wrap" style={{ ['--pack-accent' as string]: m.accent }}>
-      <div className="st-head">
-        <div>
-          <p className="t-eyebrow">Pack Studio</p>
-          <h1 className="t-title">Extend a pack</h1>
-          <p className="t-muted st-lead">Add to this pack, improve its practice, or re-check its sources. Each action runs in the background and changes only what you ask for.</p>
-        </div>
-      </div>
+      <PageHeader eyebrow="Pack Studio" title="Extend a pack" lead="Add to this pack, improve its practice, or re-check its sources. Each action runs in the background and changes only what you ask for." />
 
       <Card padding="md" className="st-packbar">
         <span className="pack-card-icon" style={{ ['--pack-accent' as string]: m.accent }}><PackIcon name={m.icon} size={20} /></span>

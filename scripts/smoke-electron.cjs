@@ -14,7 +14,9 @@ const results = []
 
 ;(async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'payirchi-smoke-'))
-  const app = await _electron.launch({ args: ['.', '--no-sandbox', '--disable-gpu'], cwd: root, env: { ...process.env, SSG_USERDATA: tmp, STUDY_FAKE_LLM: '1' }, timeout: 60000 })
+  // SMOKE_EXECUTABLE=/path/to/unpacked/app runs a packaged build (electron-builder --dir) instead of the sources.
+  const exe = process.env.SMOKE_EXECUTABLE
+  const app = await _electron.launch({ ...(exe ? { executablePath: exe } : {}), args: exe ? ['--no-sandbox', '--disable-gpu'] : ['.', '--no-sandbox', '--disable-gpu'], cwd: root, env: { ...process.env, SSG_USERDATA: tmp, STUDY_FAKE_LLM: '1' }, timeout: 60000 })
   const win = await app.firstWindow()
   const errors = []
   win.on('pageerror', (e) => errors.push('pageerror: ' + e.message))

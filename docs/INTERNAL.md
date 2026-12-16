@@ -56,9 +56,11 @@ export function loadAppSettings(): AppSettings
 `grade(exerciseId, sql)` grades a legacy SQL exercise. The `sql-server` builtin pack keeps the legacy exercise and scenario ids as item ids, so AI's `answer()` for a `sql` item calls it with the item id and maps `pass` to score 1 or 0.
 
 ## engine/registry.ts (existing)
-`complete(system, user)` runs the active AI engine and throws when none is available. `aiStatus()` reports availability. AI wraps these behind `study/llm.ts`:
+`complete(system, user, timeoutMs?)` runs the active AI engine and throws when none is available. `aiStatus()` reports availability. AI wraps these behind `study/llm.ts`:
 ```ts
-export interface Llm { available(): Promise<boolean>; complete(system: string, user: string): Promise<string> }
+export interface Llm { available(): Promise<boolean>; complete(system: string, user: string, timeoutMs?: number): Promise<string> }
+export const GRADE_TIMEOUT_MS = 180_000     // grading, interview, tutor (the default)
+export const GENERATE_TIMEOUT_MS = 600_000  // Pack Studio generation calls
 export function getLlm(): Llm
 export function setLlmForTests(llm: Llm | null): void
 ```

@@ -7,7 +7,7 @@ import { errMsg } from '../../lib/format'
 import { navigate, paths } from '../../lib/router'
 import { invalidate, useProgress } from '../../lib/study'
 import { useStudyTimer } from '../../lib/useStudyTimer'
-import { Badge, Button, Card, EmptyState, Kbd, Skeleton } from '../../ui'
+import { Badge, Button, Card, EmptyState, Kbd, PageHeader, Skeleton } from '../../ui'
 import { REVIEW_AUTOSTART_KEY, START_EVENT } from './practise/commands'
 import { SessionRunner, type SessionSummaryInfo } from './practise/SessionRunner'
 import './practise.css'
@@ -166,10 +166,7 @@ export function Review({ pack }: { pack: Pack }): JSX.Element {
 
   return (
     <div className="page pr-review">
-      <header className="pr-review-head">
-        <h1 className="pr-h1">Review</h1>
-        <span className="t-small t-muted">Spaced repetition over everything you have answered.</span>
-      </header>
+      <PageHeader title="Review" lead="Spaced repetition over everything you have answered." />
       {due.length > 0 ? (
         <Card padding="lg" className="pr-review-hero" accent="var(--pack-accent)">
           <div className="pr-review-count"><span>{due.length}</span> {due.length === 1 ? 'item is' : 'items are'} due</div>

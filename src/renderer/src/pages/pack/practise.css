@@ -178,10 +178,10 @@
 .pr-h2 { margin: 0 0 var(--s-3); font-size: var(--fs-lg); font-weight: 630; display: flex; align-items: center; gap: 8px; }
 .pr-h2-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-3); }
 .pr-h2-row .pr-h2 { margin: 0; }
-.pr-top { display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; }
-.pr-top-title { display: flex; align-items: baseline; gap: var(--s-3); }
-.pr-top-title .pr-h1 { font-size: var(--fs-xl); }
-.pr-quick { margin-left: auto; display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.pr-top.ui-pagehead { margin-bottom: 0; align-items: center; }
+.pr-top .t-title { font-size: var(--fs-xl); }
+.pr-top .ui-pagehead-lead { margin: 2px 0 0; }
+.pr-quick { display: flex; gap: var(--s-2); flex-wrap: wrap; }
 .pr-filters { display: flex; gap: var(--s-2); flex-wrap: wrap; align-items: center; }
 .pr-filters .pr-search { flex: 1 1 220px; min-width: 180px; max-width: 320px; }
 .pr-filters .ui-select { flex: 0 1 auto; }
@@ -213,13 +213,15 @@
 .pr-nextbar { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow-2); position: sticky; bottom: var(--s-4); z-index: 2; flex-shrink: 0; }
 .pr-pane > .pr-nextbar, .pr-board .pr-session > .pr-nextbar { position: static; margin: var(--s-2) 0 var(--s-4); }
 .pr-nextbar .ui-btn .ui-kbd { margin-left: 4px; }
-@media (max-width: 1199px) {
+/* Layout follows the board's own width (not the window) so opening the tutor panel switches to the single-pane layout. */
+.pack-body > .pr-board { container-type: inline-size; container-name: prb; }
+@container prb (max-width: 1060px) {
   .pr-split { grid-template-columns: minmax(0, 1fr); }
   .pr-board.has-pane .pr-list-pane, .pr-board.has-pane .pr-filters, .pr-board.has-pane .pr-statusrow, .pr-board.has-pane .pr-top { display: none; }
   .pr-board:not(.has-pane) .pr-pane { display: none; }
   .pr-back { display: inline-flex; }
 }
-@media (min-width: 1200px) { .pr-board .pr-session, .pr-board .pr-summary { max-width: 880px; } }
+@container prb (min-width: 1061px) { .pr-session, .pr-summary { max-width: 880px; } }
 .pr-pane > .pr-session { flex: 1; min-height: 0; }
 .pr-pane > .pr-summary { overflow-y: auto; padding-bottom: var(--s-4); }
 .pr-board .pr-session-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 2px var(--s-4); scrollbar-gutter: stable; }
@@ -245,7 +247,6 @@
 
 /* ───────── review ───────── */
 .pr-review, .pr-interview { display: flex; flex-direction: column; gap: var(--s-5); }
-.pr-review-head { display: flex; flex-direction: column; gap: 2px; }
 .pr-review-hero { display: flex; flex-direction: column; gap: var(--s-3); }
 .pr-review-hero.is-clear { padding: var(--s-5); }
 .pr-review-count { font-size: var(--fs-lg); color: var(--text-2); }

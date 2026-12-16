@@ -1,4 +1,5 @@
 # Unsigned installers for personal use. No publish / auto-update section on purpose.
+# appId and the package.json name stay as they were: they decide the install identity and the userData folder (see HANDOVER.md).
 appId: com.diwakar.sql-server-guide
 productName: Payirchi
 directories:
@@ -20,19 +21,20 @@ files:
   - node_modules/**
   - "!node_modules/.cache/**"
   - "!**/*.map"
+  - "!out/web/**" # the browser preview build is not part of the app
 
 mac:
   category: public.app-category.education
   target:
     - target: dmg
       arch: [arm64]
-  artifactName: SQL-Server-Guide-${version}-mac-${arch}.${ext}
+  artifactName: Payirchi-${version}-mac-${arch}.${ext}
 
 win:
   target:
     - target: nsis
       arch: [x64]
-  artifactName: SQL-Server-Guide-${version}-win-${arch}.${ext}
+  artifactName: Payirchi-${version}-win-${arch}.${ext}
 
 nsis:
   oneClick: true

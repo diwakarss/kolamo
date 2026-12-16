@@ -1,0 +1,125 @@
+# Pack format (`.studypack.json`)
+
+A pack is the unit of study in Payirchi: lessons, a reference sheet and graded practice items. Packs you export from the app, and packs you write by hand or have a tool generate, are one JSON file with this shape. Import it with **Library, Import**. The app validates it first and tells you what is wrong in plain words.
+
+The TypeScript source of truth is [`src/shared/pack.ts`](../src/shared/pack.ts); the strict checks are in [`src/main/study/validate.ts`](../src/main/study/validate.ts). This page is the human version.
+
+```jsonc
+{
+  "manifest": { /* PackManifest */ },
+  "lessons":  [ /* PackLesson[] */ ],
+  "items":    [ /* PackItem[] */ ],
+  "cheatsheet": [ /* CheatEntry[] */ ]
+}
+```
+
+A pack file never contains progress, private notes, stories or interview history. Those stay on the learner's computer and are not exported. When you import a file, its `id` is made unique (`my-pack`, `my-pack-2`, ...), its `origin` becomes `imported`, and it can then be edited in the Pack editor.
+
+## Rules that apply everywhere
+
+- **Ids** (`manifest.id`, module ids, lesson ids) are lowercase slugs: letters, digits and single hyphens (`reverse-proxies`). Item ids may also contain underscores. Ids must be unique inside the pack.
+- **Text fields ending in `Md`** are GitHub-flavoured Markdown. A fenced block with the language `mermaid` is drawn as a diagram. Tables, code fences and lists work.
+- **Difficulty** is one of `basic`, `intermediate`, `advanced`, `expert`.
+- **Dates** are ISO 8601 strings.
+
+## manifest
+
+| Field | Type | Notes |
+|---|---|---|
+| `schema` | number | Always `1`. A higher number is refused ("newer than this app understands"). |
+| `id` | slug | Becomes the folder name. |
+| `title`, `subtitle`, `description` | string | Title is required; the others may be empty (a warning). |
+| `goal` | `interview` \| `skill` \| `exam` \| `general` | Steers which item types Pack Studio writes and how the pack is described. |
+| `origin` | `builtin` \| `generated` \| `imported` \| `manual` | Set by the app. Write `manual` in files you create. |
+| `capabilities` | `[]` or `["sql"]` | `"sql"` adds the SQL sandbox tab and allows `sql` items. See "SQL packs". |
+| `accent` | CSS colour | Used for the pack card and progress ring, e.g. `#4f7cff`. |
+| `icon` | string | One of the icon names listed in [`src/shared/icons.ts`](../src/shared/icons.ts) (`BookOpen`, `Database`, `Cpu`, ...). Anything else shows `BookOpen`. |
+| `createdAt`, `updatedAt` | ISO string | |
+| `version` | number | Bumped by the app on every edit. |
+| `brief` | object, optional | The Pack Studio brief the pack was generated from. |
+| `modules` | `{ id, title, summary, order }[]` | Ordered, `order` strictly ascending. Every lesson and item points at one. |
+
+## lessons
+
+```json
+{
+  "id": "what-a-reverse-proxy-does",
+  "moduleId": "basics",
+  "order": 1,
+  "title": "What a reverse proxy does",
+  "minutes": 7,
+  "difficulty": "basic",
+  "bodyMd": "## The idea\n\nA reverse proxy sits in front of ...",
+  "keyPoints": ["It terminates TLS", "It routes by host and path", "It hides the backends"],
+  "sources": [{ "title": "NGINX docs", "url": "https://nginx.org/en/docs/", "reachable": null }],
+  "verified": false
+}
+```
+
+- `order` is the position inside its module.
+- `keyPoints` are 3 to 6 one-line takeaways. They are shown in a summary box and used for review.
+- `sources` lists where the facts come from. An empty list shows an "unsourced" badge. `reachable` is `null` (never checked), `true` or `false`; the app sets it when it checks links.
+- `verified` says a person has checked the lesson. Lessons written by AI start as `false` and show an "Unverified" badge until the learner ticks "I've checked this".
+- A body under about 120 words produces a warning.
+
+## items
+
+Every item has: `id`, `moduleId`, optional `lessonId` (must exist), `difficulty`, `tags` (list), `title` (short label for lists), and a `type`.
+
+### recall (flash card)
+`promptMd`, `answerMd`. The learner reveals the answer and grades themselves: again, hard, good, easy.
+
+### mcq (multiple choice)
+`promptMd`, `choices` (at least 2 strings), `correct` (list of indexes into `choices`, one or more), `explainMd`. Auto-graded. With several correct indexes the learner must pick all of them; partial picks earn partial credit.
+
+### explain (open question, AI graded)
+`promptMd`, `rubric` (list of `{ "point": "...", "weight": 2 }`, 3 to 7 points, weights are relative and positive), `modelAnswerMd`, `followUps` (list of probing questions), `personal` (true when the answer depends on the learner's own experience: then structure and specificity are graded, not facts). Without an AI engine the learner marks themselves against the rubric. These items feed mock interviews.
+
+### diagnose (read an artifact and say what is wrong)
+`artifact` (`{ "kind": "log"|"error"|"ticket"|"code"|"config"|"output", "language": "optional", "text": "..." }`), `questionMd`, `expectedFindings` (rubric points), `askFor` (further information a good engineer would request), `modelAnswerMd`. Graded like `explain`.
+
+### sequence (put steps in order)
+`promptMd`, `steps` (at least 3 strings, stored **in the correct order**; the app shuffles them for the learner), `explainMd`. Score is the share of steps that sit in a correct relative order (longest in-order run divided by the number of steps), so one misplaced step costs one step, not several. See `AnswerPayload` in `pack.ts` for the exact answer shape.
+
+### sql (SQL exercise; only in packs with the `sql` capability)
+`kind` (`exercise` or `scenario`), `promptMd`, `hint`, `solution` (`{ "pglite": "...", "mssql": "..." }`), `orderMatters` (boolean), `explainMd`. The learner's query runs in the sandbox and its result is compared with the result of the solution. Only the built-in SQL pack's exercises have a grader behind them today; a `sql` item in an imported pack falls back to self-checking.
+
+## cheatsheet
+
+```json
+{ "section": "Headers", "term": "X-Forwarded-For", "meaningMd": "The original client address, appended by each proxy.", "example": "X-Forwarded-For: 203.0.113.7" }
+```
+`example` is optional. Entries are grouped by `section` and searchable.
+
+## What the app checks on import
+
+Errors stop the import: broken JSON, missing manifest, a newer `schema`, an invalid id, a lesson or item pointing at a module or lesson that does not exist, duplicate ids, an `mcq` with no valid correct answer, fewer than 3 `sequence` steps, a `sql` item without the `sql` capability. Warnings do not stop it: empty description, very short lessons, lessons without sources, modules with no lessons or items, two items with the same prompt. You can re-run the check any time from **Edit, Validate pack**.
+
+## A minimal valid pack
+
+```json
+{
+  "manifest": {
+    "schema": 1, "id": "tiny", "title": "Tiny pack", "subtitle": "", "description": "One lesson, one card.",
+    "goal": "general", "origin": "manual", "capabilities": [], "accent": "#4f7cff", "icon": "BookOpen",
+    "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z", "version": 1,
+    "modules": [{ "id": "start", "title": "Start", "summary": "", "order": 1 }]
+  },
+  "lessons": [{
+    "id": "hello", "moduleId": "start", "order": 1, "title": "Hello", "minutes": 2, "difficulty": "basic",
+    "bodyMd": "Say hello.", "keyPoints": ["Hello"], "sources": [], "verified": true
+  }],
+  "items": [{
+    "id": "hello-card", "type": "recall", "moduleId": "start", "lessonId": "hello", "difficulty": "basic",
+    "tags": [], "title": "Greeting", "promptMd": "What do you say?", "answerMd": "Hello."
+  }],
+  "cheatsheet": []
+}
+```
+It imports cleanly (a short lesson body only produces a warning).
+
+## Built-in packs and where they come from
+
+- `resources/packs/ai-devtools-support/` ships with the app (same four files: `pack.json`, `lessons.json`, `items.json`, `cheatsheet.json`). It is generated from `content-build/` by `node scripts/merge-content.mjs`; edit the sources there, not the merged files.
+- The `sql-server` pack is built in code from the original SQL corpus (`src/main/corpus/`) by `src/main/study/legacySqlPack.ts`.
+- Built-in packs are read-only. **Duplicate** one to get an editable copy.
