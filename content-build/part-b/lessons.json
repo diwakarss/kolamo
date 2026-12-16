@@ -1,0 +1,631 @@
+[
+  {
+    "id": "build-pipeline",
+    "moduleId": "how-software-is-built",
+    "order": 1,
+    "title": "From source to executable: the four stages",
+    "minutes": 8,
+    "difficulty": "basic",
+    "bodyMd": "When a customer says \"the build failed\", the first job is to say *which stage* failed. A C++ build is not one step. It is four, and each stage fails in its own way, with its own kind of message. GCC's documentation states that the compiler driver can run up to four stages, \"always in that order\": preprocessing, compilation proper, assembly, and linking.\n\n```mermaid\nflowchart LR\n  A[source .cpp + headers] -->|preprocess -E| B[expanded source .ii]\n  B -->|compile -S| C[assembly .s]\n  C -->|assemble -c| D[object file .o]\n  D -->|link| E[executable or .so]\n  L[libraries .a / .so] --> E\n```\n\n## The four stages on a real file\n\n```cpp\n// hi.cpp\n#include <iostream>\nint main() { std::cout << \"hi\\n\"; }\n```\n\n```\ng++ -E hi.cpp            # stage 1 only: print preprocessed source\ng++ -S hi.cpp -o hi.s    # stop after compilation proper: assembly text\ng++ -c hi.cpp -o hi.o    # stop after assembling: object file\ng++ hi.o -o hi           # link: produce the executable\n```\n\nFlag by flag: `-E` stops after preprocessing and prints the result to the terminal; `-S` stops after compilation proper and writes assembly; `-c` compiles and assembles but does not link; `-o` names the output file (without it, the executable is called `a.out`).\n\n1. **Preprocessing** handles lines starting with `#`. `#include <iostream>` is replaced by the entire text of that header. On the machine used to write this lesson, the 2-line `hi.cpp` became about 36,000 lines after `-E`. Failures here are usually \"file not found\" for a header.\n2. **Compilation proper** checks the C++ rules and turns each source file into assembly. Errors such as \"was not declared in this scope\" come from here.\n3. **Assembly** turns the assembly text into machine code in an object file (`hi.o`, 1.9 KB in our run). Failures here are rare; they usually mean a broken compiler install.\n4. **Linking** joins object files and libraries into one executable. It does not read C++ at all. It matches names. Errors such as \"undefined reference\" come from here.\n\n## Why the stage matters for support\n\n| Symptom in the log | Stage | First question |\n|---|---|---|\n| `fatal error: foo.h: No such file or directory` | preprocess | Which `-I` paths were given? |\n| `error: 'x' was not declared in this scope` | compile | Is the header included? |\n| `undefined reference to ...` | link | Which library or object file defines it? |\n| `error while loading shared libraries` | not the build: *load* time | Where is the `.so` at run time? |\n\nThe last row matters. A program can build cleanly and still fail when launched, because shared libraries are located again each time the program starts. So there are really five places to look: preprocess, compile, assemble, link, and load.\n\n## Compile each file once\n\nA project has many `.cpp` files. Each is compiled to its own `.o` file, then one link step joins them. That is why build tools (covered later) only recompile files that changed. It is also why a link error can appear even though every compile succeeded: each file was fine alone, but a name one file needs was never defined in the others.\n\n## File extensions drive behavior\n\nGCC chooses what to do from the file suffix: `.cpp`, `.cc` are C++ source that needs preprocessing; `.s` is assembly; an unrecognized suffix is treated as an object file and passed to the linker. The `-x language` option overrides this. A customer who names a file `main.txt` will get a surprising linker message, because the driver treated the text file as an object file.\n\n## Practice\n\nTake any customer log and mark each line with one of the five stages before reading further. Lines starting with a filename and line number (`main.cpp:8:9:`) are almost always compile stage. Lines starting with `/usr/bin/ld:` are the linker.\n",
+    "keyPoints": [
+      "A build is four stages: preprocess, compile, assemble, link; loading happens later at each launch.",
+      "-E, -S and -c stop the driver after preprocessing, compilation and assembly.",
+      "Each .cpp file is compiled separately into its own object file.",
+      "Compile errors carry file and line; linker errors name symbols and come from ld.",
+      "First decide which stage failed, then ask for the matching evidence."
+    ],
+    "sources": [
+      {
+        "title": "GCC: Options Controlling the Kind of Output / Overall Options",
+        "url": "https://gcc.gnu.org/onlinedocs/gcc/Overall-Options.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "learncpp.com: Introduction to the compiler, linker and libraries",
+        "url": "https://www.learncpp.com/cpp-tutorial/introduction-to-the-compiler-linker-and-libraries/",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Beginner's Guide to Linkers (lurklurk.org)",
+        "url": "https://www.lurklurk.org/linkers/linkers.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "objects-symbols-libraries",
+    "moduleId": "how-software-is-built",
+    "order": 2,
+    "title": "Object files, symbols, and static vs shared libraries",
+    "minutes": 9,
+    "difficulty": "intermediate",
+    "bodyMd": "An object file is compiled code that is not yet a program. Where a source file uses a function defined somewhere else, the compiler leaves a named placeholder. The linker's job is to match each placeholder to a definition. That is the whole idea behind the error text you will read most often: `undefined reference`.\n\n## Two files, one function\n\n```cpp\n// mathutil.h  - a declaration: \"square exists somewhere\"\nint square(int x);\n\n// util.cpp    - the definition: the actual code\nint square(int x) { return x * x; }\n\n// main.cpp    - uses it\n#include <iostream>\n#include \"mathutil.h\"\nint main() { std::cout << square(7) << \"\\n\"; }\n```\n\nA header normally holds declarations. A `.cpp` file holds definitions. The compiler is satisfied by the declaration alone, so `main.cpp` compiles into `main.o` with a placeholder for `square`. You can see placeholders with `nm`, which lists the symbols in an object file:\n\n```\n$ g++ -c util.cpp && g++ -c main.cpp\n$ nm util.o\n0000000000000000 T _Z6squarei\n$ nm main.o | grep square\n                 U _Z6squarei\n```\n\n`T` means \"defined here, in the code section\". `U` means \"undefined here: someone else must provide it\". The linker pairs every `U` with a `T`.\n\n## Name mangling\n\nC++ allows two functions with the same name but different parameters (overloading), so the object file cannot store just `square`. The compiler encodes the parameter types into the symbol: `_Z6squarei` means \"function named `square` (6 letters), taking `i`, an int\". This is name mangling. The filter `c++filt` (or `nm -C`) turns it back: `square(int)`. When a linker error shows a mangled name, demangle it before reading it.\n\nA library compiled as C exports plain `square`, not `_Z6squarei`. Wrapping a declaration in `extern \"C\" { ... }` tells the C++ compiler to use the unmangled name. A missing `extern \"C\"` is a classic reason for \"undefined reference\" against a C library. The lurklurk linker article notes the same: a C++-looking signature in the error message usually points to that.\n\n## Static and shared libraries\n\n```mermaid\nflowchart TB\n  subgraph Static\n    S1[main.o] --> S3[app: contains copy of util code]\n    S2[libutil.a] --> S3\n  end\n  subgraph Shared\n    D1[main.o] --> D3[app: records need for libutil.so]\n    D3 -. at launch: loader finds .-> D2[libutil.so]\n  end\n```\n\n- A **static library** (`libname.a` on Linux) is an archive of object files. The linker copies in only the objects it needs. The result is one self-contained file.\n- A **shared library** (`libname.so` on Linux, `.dll` on Windows, `.dylib` on macOS) is not copied in. The executable records \"I need libname.so\" and the runtime loader (`ld.so` on Linux) finds it each time the program starts. Many programs share one copy in memory, and a library can be updated without relinking. The cost: the library must be present, and the right version, on the machine that *runs* the program.\n\nThe `ldd` command lists the shared libraries an executable asks for and shows `not found` for any the loader cannot locate.\n\n## Order and duplicates\n\nLibraries are searched left to right, and only for names still undefined at that point. GCC's documentation shows `foo.o -lz bar.o`: if `bar.o` needs something from `z`, it may not be loaded. Put libraries after the files that use them.\n\nA symbol may be defined only once. Link the same `.cpp` file in twice and you get `multiple definition of 'square(int)'`. The usual causes are a function *defined* (not just declared) in a header included by two `.cpp` files, or the same file listed twice.\n\n## Support takeaway\n\nFor any link failure, ask three things: which symbol (demangled), which object or library is supposed to define it, and was that library actually on the link command.\n",
+    "keyPoints": [
+      "An object file holds code plus placeholders for names defined elsewhere; the linker matches them.",
+      "nm shows T (defined) and U (undefined) symbols; c++filt demangles C++ names.",
+      "extern \"C\" disables mangling so C and C++ code can link.",
+      "Static libraries are copied in; shared libraries are found by the loader at every start.",
+      "Library order matters: put libraries after the objects that need them."
+    ],
+    "sources": [
+      {
+        "title": "Beginner's Guide to Linkers (lurklurk.org)",
+        "url": "https://www.lurklurk.org/linkers/linkers.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "GCC: Options for Linking",
+        "url": "https://gcc.gnu.org/onlinedocs/gcc/Link-Options.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "learncpp.com: Introduction to the compiler, linker and libraries",
+        "url": "https://www.learncpp.com/cpp-tutorial/introduction-to-the-compiler-linker-and-libraries/",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "search-paths-and-loader",
+    "moduleId": "how-software-is-built",
+    "order": 3,
+    "title": "Search paths, the loader, and environment scripts",
+    "minutes": 9,
+    "difficulty": "intermediate",
+    "bodyMd": "Most \"it worked on my machine\" tickets come down to *where* a file is found. The preprocessor looks for headers in one set of folders, the linker looks for libraries in another set, and the loader looks for shared libraries again at run time in a third. Three searches, three sets of settings.\n\n## Headers versus libraries\n\nA **header** (`.h`, `.hpp`) is text that tells the compiler what exists. A **library** (`.a`, `.so`) is compiled code that provides it. Installing a package may give you both, in different folders: for example headers under `/opt/vendor/include` and libraries under `/opt/vendor/lib`. Having one without the other gives different failures: a missing header stops the compile; a missing library stops the link.\n\n## Compile time: `-I`\n\n```\ng++ -I/opt/vendor/include -c main.cpp\n```\n\n`-I dir` adds `dir` to the list searched for header files. For `#include \"file.h\"` GCC checks the including file's own folder first, then `-I` folders left to right, then the standard system folders (the order is documented on GCC's Directory Options page). A failure looks like:\n\n```\nmain.cpp:1:10: fatal error: vendor.h: No such file or directory\n```\n\n## Link time: `-L` and `-l`\n\n```\ng++ main.o -L/opt/vendor/lib -lvendor -o app\n```\n\n- `-l vendor` means \"search for a library named `vendor`\", i.e. a file `libvendor.so` or `libvendor.a`. The `lib` prefix and the extension are added for you. Writing `-llibvendor` is a common mistake.\n- `-L dir` adds `dir` to the folders searched for `-l` libraries.\n\nIf the file is not found, the linker says so with the name you gave:\n\n```\n/usr/bin/ld: cannot find -lvendor: No such file or directory\n```\n\n## Run time: the loader\n\nLinking against a shared library does not copy it in. When you launch the program, the loader searches again. If it cannot find a library the program needs:\n\n```\n./app: error while loading shared libraries: libvendor.so: cannot open shared object file: No such file or directory\n```\n\nThis is the same file the linker found a minute ago, but the loader does not remember `-L`. Fixes:\n\n1. Set `LD_LIBRARY_PATH` to include the library folder (a colon-separated list, read at launch): `export LD_LIBRARY_PATH=/opt/vendor/lib:$LD_LIBRARY_PATH`.\n2. Bake a search path into the executable at link time with an rpath: `g++ main.o -L/opt/vendor/lib -lvendor -Wl,-rpath,/opt/vendor/lib -o app`. (`-Wl,option` passes `option` to the linker.)\n3. Install the library in a standard system folder.\n\nCheck with `ldd ./app`. Any line ending in `not found` is the culprit.\n\n## Environment scripts\n\nVendor toolkits usually ship a script that sets these variables for you. Intel's oneAPI documentation describes `setvars.sh` (default location `/opt/intel/oneapi/setvars.sh` for a system-wide install), run with `source`, not executed:\n\n```\nsource /opt/intel/oneapi/setvars.sh\n```\n\nAccording to that page, the changes apply only to the current terminal session. A script, a cron job, or a new SSH session that never ran the setup will not have the variables. \"It works in my terminal but not under the scheduler\" almost always means this. Intel's page also says that running it a second time in the same session is skipped with a warning unless `--force` is given.\n\n```mermaid\nflowchart TD\n  F[Failure message] --> Q1{\"fatal error: x.h: No such file\"}\n  Q1 -->|yes| H[Header search: check -I]\n  Q1 -->|no| Q2{\"cannot find -lx\"}\n  Q2 -->|yes| L[Link search: check -L and file name libx.so/.a]\n  Q2 -->|no| Q3{\"error while loading shared libraries\"}\n  Q3 -->|yes| R[Loader search: check LD_LIBRARY_PATH, rpath, ldd]\n```\n\n## Ask the customer for\n\nThe exact compile and link command lines, the output of `echo $LD_LIBRARY_PATH`, the output of `ldd ./app`, and how the failing run is launched (interactive shell, script, service).\n",
+    "keyPoints": [
+      "Headers, link-time libraries and run-time libraries are searched separately (-I, -L/-l, loader).",
+      "The loader ignores -L; use LD_LIBRARY_PATH, an rpath or a system install.",
+      "ldd shows which shared libraries are \"not found\".",
+      "Environment scripts such as setvars.sh affect only the shell that sourced them.",
+      "Works in a terminal but not in cron usually means the environment was not set."
+    ],
+    "sources": [
+      {
+        "title": "GCC: Options for Directory Search",
+        "url": "https://gcc.gnu.org/onlinedocs/gcc/Directory-Options.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "GCC: Options for Linking",
+        "url": "https://gcc.gnu.org/onlinedocs/gcc/Link-Options.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel: Use the setvars and oneapi-vars Scripts with Linux",
+        "url": "https://www.intel.com/content/www/us/en/docs/oneapi/programming-guide/2025-1/use-the-setvars-and-oneapi-vars-scripts-with-linux.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "build-types-and-systems",
+    "moduleId": "how-software-is-built",
+    "order": 4,
+    "title": "Debug vs release, ABI, and build systems",
+    "minutes": 9,
+    "difficulty": "intermediate",
+    "bodyMd": "Two customers can compile the same source and get programs that differ ten-fold in speed, or that one can debug and the other cannot. The difference is the flags, and the flags usually live in a build system. This lesson covers the flags that change the result, the ABI trap, and what make and CMake do.\n\n## Optimization levels\n\nGCC describes the `-O` options like this:\n\n- `-O0`: reduce compilation time and make debugging produce the expected results. This is the default.\n- `-O1`: try to reduce code size and execution time without taking much compile time.\n- `-O2`: \"optimize even more\"; nearly all optimizations that do not trade space for speed.\n- `-O3`: everything in `-O2` plus more aggressive inlining and loop transformations.\n- `-Os`: optimize for size. `-Og`: optimize while keeping the debugging experience in mind.\n\nPlus `-g`, which adds debug information (file and line tables) so a debugger can show `seg.cpp:5` instead of raw addresses. `-g` does not slow the program by itself; `-O0` does. Clang accepts the same flag names.\n\nA real measurement from a simple loop that adds up 20 million doubles ten times (machine: 4-vCPU Xeon, g++ 13.3):\n\n```\ng++ -O0 bench.cpp -o b   -> time=0.752s\ng++ -O2 bench.cpp -o b   -> time=0.282s\ng++ -O3 bench.cpp -o b   -> time=0.307s\n```\n\n`-O0` is 2.7 times slower than `-O2`. `-O3` was not faster here. \"Higher is faster\" is not a law; this loop is limited by memory speed rather than instructions. A \"debug build\" in a customer's report often means `-O0 -g`, and a benchmark taken from one is meaningless.\n\n## Debug versus release\n\n| | Debug | Release |\n|---|---|---|\n| Typical flags | `-O0 -g` | `-O2` or `-O3` (often `-DNDEBUG`) |\n| Speed | slow | fast |\n| Crash reports | readable stack with line numbers | frames merged or reordered |\n| Use | development | what you ship |\n\n`-DNDEBUG` defines a macro `NDEBUG` that switches off `assert()` checks. A bug that only appears in release is often a sign of undefined behavior in the code, but it can also be a compiler bug, which is why the compiler team asks for both builds.\n\n## ABI: why versions must match\n\nThe **ABI** (application binary interface) is the agreement about how compiled code is laid out in memory and how functions are called. Two object files can only be linked reliably if they agree. A library built by one compiler version and used by a program built with another can break when the C++ standard library changed its internals. Typical signs: link errors mentioning odd types, or crashes at the first call into the library. Rule: ask for the compiler version and standard library version used for *both* sides.\n\n## Build systems at concept level\n\nA build system remembers which files depend on which and rebuilds only what changed.\n\n- **make** reads a `Makefile` of rules: \"to make `util.o`, run this command; it depends on `util.cpp`\".\n- **CMake** does not build directly. It reads `CMakeLists.txt` and *generates* files for a build tool (Makefiles, Ninja, Visual Studio). The CMake tutorial says the root file should begin with:\n\n```cmake\ncmake_minimum_required(VERSION 3.23)\nproject(Tutorial)\nadd_executable(Tutorial Tutorial.cxx)\n```\n\n```\ncmake -B build            # configure: write build files into ./build\ncmake --build build       # run the underlying tool\n```\n\n```mermaid\nflowchart LR\n  CL[CMakeLists.txt] -->|cmake -B build: configure| BF[build files: Makefile / Ninja]\n  BF -->|cmake --build build| CC[compiler + linker commands]\n  CC --> EXE[executable]\n```\n\nCMake documentation calls in-source builds bad practice; builds go in a separate folder. For support, the useful habit is: if the customer uses CMake, ask for the build directory's `CMakeCache.txt` (it stores the chosen compiler and flags) and the full output of `cmake --build build --verbose`, which prints the real compiler command lines.\n",
+    "keyPoints": [
+      "-O0 is the default and slow; -O2 is a common release level; -g adds debug information.",
+      "Never compare benchmarks from builds with different flags or a debug build.",
+      "ABI mismatches between compiler or library versions cause crashes or odd link errors.",
+      "make runs rules; CMake generates files for a build tool.",
+      "Ask for the verbose build output to see the real compiler command lines."
+    ],
+    "sources": [
+      {
+        "title": "GCC: Options That Control Optimization",
+        "url": "https://gcc.gnu.org/onlinedocs/gcc/Optimize-Options.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "CMake Tutorial: Getting Started with CMake",
+        "url": "https://cmake.org/cmake/help/latest/guide/tutorial/Getting%20Started%20with%20CMake.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "compile-errors",
+    "moduleId": "reading-failures",
+    "order": 1,
+    "title": "Reading compiler errors",
+    "minutes": 8,
+    "difficulty": "basic",
+    "bodyMd": "Compiler output looks overwhelming, but it follows a strict format. Read it the same way every time and most of the noise disappears.\n\n## Anatomy of a message\n\n```\nc1.cpp: In function 'int main()':\nc1.cpp:8:9: error: 'totl' was not declared in this scope; did you mean 'total'?\n    8 |         totl += x;\n      |         ^~~~\n      |         total\n```\n\n- `c1.cpp:8:9:` is file, line, column.\n- `error:` means the compiler refused to produce an object file. A `warning:` means it did produce one, but something looks suspicious. Warnings you ask for with `-Wall` (warn about commonly questionable constructs). Warnings are not harmless in support: a warning about an uninitialized variable can be the real cause of a crash that happens later.\n- The text after it is the rule that was broken, followed by the source line and a caret under the spot.\n\nClang says the same thing in its own words, which is useful when two compilers disagree:\n\n```\nc1.cpp:8:9: error: use of undeclared identifier 'totl'; did you mean 'total'?\n```\n\n## The first error is the one that matters\n\nAfter the first real error, the compiler guesses how to continue, and the guesses produce further errors that are consequences, not causes. Here is a real cascade from a tiny file:\n\n```cpp\n#include <iostream>\nint main() {\n    int count = \"three\";\n    std::cout << count << \"\\n\"\n    return 0;\n}\n```\n\n```\nc2.cpp:3:17: error: invalid conversion from 'const char*' to 'int' [-fpermissive]\n    3 |     int count = \"three\";\nc2.cpp:4:31: error: expected ';' before 'return'\n    4 |     std::cout << count << \"\\n\"\n```\n\nTwo independent mistakes appear (a bad assignment and a missing semicolon), but in a larger file one missing semicolon can generate dozens of lines. The method: fix or diagnose only the *first* error, rebuild, and read again. When writing to a customer, quote the first error and ignore the rest of the cascade.\n\n## Three errors you will see weekly\n\n**1. Undeclared identifier.** A name was used before the compiler had seen it: a typo (`totl`), a variable out of scope, or a missing header.\n\n**2. Missing include.** The most helpful case, because GCC says it outright:\n\n```\ninc.cpp:2:10: error: 'vector' is not a member of 'std'\n    2 |     std::vector<int> v;\ninc.cpp:2:10: note: 'std::vector' is defined in header '<vector>'; did you forget to '#include <vector>'?\n```\n\nFollow-on lines (`expected primary-expression`, `'v' was not declared`) are consequences. A program may compile on one compiler version and fail on another because a header that used to pull in `<vector>` indirectly no longer does. That is a frequent \"works with the old compiler\" ticket, and the fix is on the customer's side: add the include.\n\n**3. Type mismatch.** `int count = \"three\";` stores text in a number. The message names both types (`const char*` to `int`).\n\n## Errors that are not the customer's code\n\n- `fatal error: x.h: No such file or directory`: header search path; see the previous module.\n- `internal compiler error` (ICE): the compiler itself crashed. This is the one case to escalate to the compiler team immediately, with the preprocessed source (`g++ -E`) and the exact command line.\n- A language-standard message such as \"requires `-std=c++17`\": the customer compiled a newer-language feature with an older setting. The flag `-std=c++17` selects the language version.\n\n## What to request\n\nThe full compiler output from the first error (not a screenshot of the last page), the exact command line, the compiler version (`g++ --version`), and the `-std=` value used. Ask for the output saved to a file: `g++ ... 2> build.log`, where `2>` redirects the error stream.\n",
+    "keyPoints": [
+      "Read file:line:column, the word error or warning, then the rule text.",
+      "The first error matters; later ones are often consequences.",
+      "Undeclared identifier, missing include and type mismatch cover most beginner errors.",
+      "A missing header from an upgraded standard library is a customer-side portability issue.",
+      "Internal compiler error is the one to escalate immediately."
+    ],
+    "sources": [
+      {
+        "title": "learncpp.com: Introduction to the compiler, linker and libraries",
+        "url": "https://www.learncpp.com/cpp-tutorial/introduction-to-the-compiler-linker-and-libraries/",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "GCC: Options Controlling the Kind of Output / Overall Options",
+        "url": "https://gcc.gnu.org/onlinedocs/gcc/Overall-Options.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "link-and-load-errors",
+    "moduleId": "reading-failures",
+    "order": 2,
+    "title": "Reading linker and loader errors",
+    "minutes": 9,
+    "difficulty": "intermediate",
+    "bodyMd": "Link and load errors are shorter than compile errors and easier to act on, once you know what each phrase means. They never mention source lines, because the linker works on names, not on C++.\n\n## Undefined reference\n\n```\n$ g++ -std=c++17 main.cpp -o app\n/usr/bin/ld: /tmp/ccJw06gH.o: in function `main':\nmain.cpp:(.text+0xe): undefined reference to `square(int)'\ncollect2: error: ld returned 1 exit status\n```\n\nRead it piece by piece. `/usr/bin/ld` is the linker. `/tmp/ccJw06gH.o` is a temporary object file the compiler made from `main.cpp`. `in function main` says who needs the missing name. `undefined reference to square(int)` is the missing name, already demangled. `collect2: ld returned 1 exit status` is just the driver saying the linker failed; it carries no information.\n\nHere the command named only `main.cpp`. The file with the definition, `util.cpp`, was never compiled or linked. Fix: add it (`g++ main.cpp util.cpp -o app`) or link the library that contains it.\n\nCommon causes: a source file missing from the command, a library missing or listed *before* the objects that need it, a function declared but never written, a C library used without `extern \"C\"`, and a library built with a different compiler or C++ standard version (the symbol exists but its mangled name differs).\n\n## Multiple definition\n\n```\n/usr/bin/ld: util2.o: in function `square(int)':\nutil.cpp:(.text+0x0): multiple definition of `square(int)'; util.o:util.cpp:(.text+0x0): first defined here\ncollect2: error: ld returned 1 exit status\n```\n\nThe same function appears in two inputs. Here `util.cpp` was compiled to two object files and both were passed. In real tickets, the cause is more often a function whose body sits in a header that two `.cpp` files include.\n\n## Cannot find -l\n\n```\n$ g++ main.o util.o -lmkl_rt -o app\n/usr/bin/ld: cannot find -lmkl_rt: No such file or directory\ncollect2: error: ld returned 1 exit status\n```\n\n`-lmkl_rt` asks for a file named `libmkl_rt.so` or `libmkl_rt.a`. It was not found in any folder on the search list. Either the product is not installed, its library folder was not given with `-L`, or an environment setup script was not run in this shell. Ask for `ls` of the folder where the customer believes the library lives and the full link command.\n\n## Load-time failure\n\nThe build succeeded; the launch fails:\n\n```\n$ ./app2\n./app2: error while loading shared libraries: libsq.so: cannot open shared object file: No such file or directory\n$ ldd app2 | grep sq\n\tlibsq.so => not found\n$ LD_LIBRARY_PATH=lib ./app2\n49\n```\n\nThe last command proves the diagnosis: the program is fine, the loader just needed to be told where the library is. The exit code was 127 in this case (\"command could not be run\").\n\n```mermaid\nflowchart TD\n  A[Failure] --> B{Which tool printed it?}\n  B -->|ld: undefined reference| C[Link: find the defining object or library, check order and extern C]\n  B -->|ld: multiple definition| D[Link: duplicate input or function body in header]\n  B -->|ld: cannot find -lname| E[Link: install or -L path, file name libname.so]\n  B -->|error while loading shared libraries| F[Load: ldd, LD_LIBRARY_PATH, rpath, environment script]\n  B -->|Segmentation fault or Illegal instruction| G[Run: next lesson]\n```\n\n## Library order\n\nAs GCC's documentation puts it, the linker processes libraries and object files in the order given, so `foo.o -lz bar.o` may fail if `bar.o` needs `z`. If a customer's command has libraries first, move them to the end. With static libraries that depend on each other, the order can matter in both directions.\n\n## What to request\n\nThe complete link command (with `-v` the driver prints the real linker invocation), the first 20 lines of the error, `ldd ./app`, `nm -C libX.a | grep symbolname` to check whether the library defines the name, and compiler versions for the library and the application.\n",
+    "keyPoints": [
+      "undefined reference: a name is used but not defined in any input.",
+      "multiple definition: two inputs define the same name.",
+      "cannot find -lname: no libname.so or libname.a on the search list.",
+      "error while loading shared libraries happens at launch; check ldd and LD_LIBRARY_PATH.",
+      "Request the full link command, ldd output and library versions."
+    ],
+    "sources": [
+      {
+        "title": "Beginner's Guide to Linkers (lurklurk.org)",
+        "url": "https://www.lurklurk.org/linkers/linkers.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "GCC: Options for Linking",
+        "url": "https://gcc.gnu.org/onlinedocs/gcc/Link-Options.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "runtime-crashes",
+    "moduleId": "reading-failures",
+    "order": 3,
+    "title": "Crashes: segmentation fault and illegal instruction",
+    "minutes": 9,
+    "difficulty": "intermediate",
+    "bodyMd": "If the program started and then died, the build and load stages are behind you. Now you are reading a signal: the operating system stopped the process because it did something illegal. The shell reports the signal, and the exit code is 128 plus the signal number.\n\n## Segmentation fault\n\n```cpp\n// seg.cpp\nint sum(const int* p, int n) {\n    int t = 0;\n    for (int i = 0; i <= n; ++i) t += p[i * 1000000];   // reads far past the end\n    return t;\n}\nint main() {\n    std::vector<int> v(10, 1);\n    std::cout << sum(v.data(), 10) << \"\\n\";\n}\n```\n\n```\n$ ./seg\nSegmentation fault\n$ echo $?\n139\n```\n\n139 is 128 + 11, and signal 11 is SIGSEGV: the program touched memory it does not own. The message alone says nothing about *why*. You need a backtrace, the list of function calls active at the moment of the crash. Build with `-g` (debug information) and run under the debugger `gdb`; `-batch -ex run -ex bt` means run the program, then print the backtrace, without interactive prompts:\n\n```\nProgram received signal SIGSEGV, Segmentation fault.\n0x0000555555555282 in sum (p=0x55555556b2b0, n=10) at seg.cpp:5\n5\t    for (int i = 0; i <= n; ++i) t += p[i * 1000000];\n#0  0x0000555555555282 in sum (p=0x55555556b2b0, n=10) at seg.cpp:5\n#1  0x0000555555555304 in main () at seg.cpp:10\n```\n\nFrame `#0` is where it died (`sum`, line 5); `#1` is who called it. Without `-g` you get only addresses and function names. In a customer's release build you may see `#0 0x00007f... in ?? ()` with no names: ask for the same crash from a `-g` build, or for the symbol files.\n\nTypical causes: reading past the end of an array, using a pointer after the memory was freed, a null pointer, stack overflow from runaway recursion. Support rarely finds the bug; your value is a clean backtrace, the build flags, and an input that triggers it every time.\n\n## Illegal instruction\n\n```\n$ ./solver input.dat\nIllegal instruction (core dumped)\n```\n\nThis is signal 4, SIGILL: the CPU met a machine instruction it does not implement. It is the signature of code compiled for a newer CPU than the one running it. GCC's documentation states that `-march=native` \"enables all instruction subsets supported by the local machine\", and that the result \"might not run on different machines\". A build done with `-march=native` or `-mavx512f` on a recent server will crash with this error on an older machine that lacks those instruction sets.\n\nCheck which sets the CPU offers: `grep -m1 flags /proc/cpuinfo` (look for `avx2`, `avx512f`) or `lscpu`. Then compare with the flags used to build. The cure is to build for a lower common baseline (for example `-mavx2` instead of `-march=native`) or to use a library that picks the right code path when it starts. The \"program runs on my laptop, crashes on the server\" ticket has two common roots: this one, and the load-time library problem from the last lesson.\n\n## Other things you will see\n\n- `Aborted (core dumped)` with a message such as `terminate called after throwing an instance of 'std::bad_alloc'`: a C++ exception nobody caught; the text after `what():` is the reason.\n- `Killed`: the operating system's out-of-memory killer (signal 9). Check `dmesg` and the memory limit of the container.\n- A **core dump** is a file holding the process memory at the time of the crash. It can be opened with `gdb ./app core` for a backtrace, but it may contain customer data; ask before requesting one.\n\n## Ask for\n\nThe exact command, the backtrace from a `-g` build, `lscpu` output from the failing machine and the build machine, the compiler flags (`-march`, `-m...`), and whether the crash is reproducible with the same input every time.\n",
+    "keyPoints": [
+      "Exit status 128+N means signal N; 139 is SIGSEGV.",
+      "A backtrace from a -g build is the key artifact for a segfault.",
+      "Illegal instruction means the CPU lacks an instruction the binary uses.",
+      "-march=native output may not run on other machines.",
+      "Collect lscpu from both machines and the build flags."
+    ],
+    "sources": [
+      {
+        "title": "GCC: x86 Options",
+        "url": "https://gcc.gnu.org/onlinedocs/gcc/x86-Options.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Beginner's Guide to Linkers (lurklurk.org)",
+        "url": "https://www.lurklurk.org/linkers/linkers.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "python-failures",
+    "moduleId": "reading-failures",
+    "order": 4,
+    "title": "Python tracebacks, virtual environments and pip conflicts",
+    "minutes": 9,
+    "difficulty": "basic",
+    "bodyMd": "Python failures are friendlier than C++ ones because the interpreter tells you exactly which line failed. The skill is reading the traceback in the right direction and knowing which Python and which packages were involved.\n\n## Read a traceback bottom-up\n\nThe Python tutorial describes the layout: the first line is `Traceback (most recent call last):`, each frame shows a file, line number and source line, and the last line gives the exception type and message. \"Most recent call last\" means the frame at the bottom is where the error happened.\n\n```\nTraceback (most recent call last):\n  File \"/home/dev/proj/app.py\", line 1, in <module>\n    import numpy as np\nModuleNotFoundError: No module named 'numpy'\n```\n\nStart from the last line: `ModuleNotFoundError: No module named 'numpy'`. Then look at the frame just above it for your own code. Frames from inside libraries (paths containing `site-packages`) are usually not where the cause is.\n\n## Syntax error versus exception\n\nA syntax error means the file is not valid Python and nothing ran. An exception happens during execution. The reported spot for a syntax error can be one token after the real mistake (a missing colon is reported at the next word).\n\n## ImportError and ModuleNotFoundError\n\n`ModuleNotFoundError` means Python searched and found no module with that name. Nearly always the cause is **which Python is running**, not whether the package exists. A machine can have a system Python, a Homebrew one, a conda one and several virtual environments. The package may be installed for a different interpreter than the one that ran the script.\n\n## Virtual environments\n\nA virtual environment is a folder with its own interpreter and its own `site-packages`. From the Python tutorial:\n\n```\npython -m venv .venv\nsource .venv/bin/activate       # Windows: .venv\\Scripts\\activate\npython -m pip install requests==2.31.0\npython -m pip freeze > requirements.txt\n```\n\nAfter activating, the prompt shows `(.venv)` and `python` means the environment's interpreter. The habit that prevents most mistakes is `python -m pip`, which guarantees pip belongs to the same Python as the script. Plain `pip` can belong to another one. Quick checks to ask for:\n\n```\nwhich python         # (Windows: where python)\npython --version\npython -m pip --version\npython -c \"import sys; print(sys.executable)\"\npython -m pip list\n```\n\n## Dependency conflicts\n\npip works out versions for a package and everything it needs. Since pip 20.3 it backtracks if a first choice does not work. When no combination works, it reports a conflict. A real one, from asking for a package pinned incompatible with what `requests` needs:\n\n```\nThe conflict is caused by:\n    The user requested urllib3<1.21\n    requests 2.31.0 depends on urllib3<3 and >=1.21.1\n\nTo fix this you could try to:\n1. loosen the range of package versions you've specified\n2. remove package versions to allow pip attempt to solve the dependency conflict\n\nERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/#dealing-with-dependency-conflicts\n```\n\nRead the \"conflict is caused by\" lines: two requirements demand incompatible versions of one package. pip's documentation suggests auditing top-level pins, loosening ranges, or accepting that no solution exists and choosing another package. It also notes that backtracking may repeat downloads of the same package, which is expected and not a loop.\n\n```mermaid\nflowchart TD\n  T[Traceback] --> L[Read last line]\n  L -->|ModuleNotFoundError| I[Which interpreter? sys.executable, venv active?]\n  L -->|ImportError: cannot import name| V[Version mismatch: python -m pip list]\n  L -->|other exception| Y[Find the lowest frame in the customer's own file]\n  I --> P[python -m pip install in that interpreter]\n```\n\n## Ask for\n\nThe complete traceback as text (not the last line only), `python --version`, `sys.executable`, `pip list` or `pip freeze`, whether a virtual environment or conda is active, and the exact install command with its full output.\n",
+    "keyPoints": [
+      "Read tracebacks bottom-up; the last line is the exception.",
+      "ModuleNotFoundError is usually a which-interpreter problem.",
+      "Use python -m pip so pip matches the interpreter.",
+      "ResolutionImpossible means requirements demand incompatible versions.",
+      "Ask for sys.executable, pip list and the full traceback."
+    ],
+    "sources": [
+      {
+        "title": "Python tutorial: Errors and Exceptions",
+        "url": "https://docs.python.org/3/tutorial/errors.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Python tutorial: Virtual Environments and Packages",
+        "url": "https://docs.python.org/3/tutorial/venv.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Python Packaging User Guide: Installing Packages",
+        "url": "https://packaging.python.org/en/latest/tutorials/installing-packages/",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "pip: Dependency Resolution",
+        "url": "https://pip.pypa.io/en/stable/topics/dependency-resolution/",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "repro-and-collect",
+    "moduleId": "reading-failures",
+    "order": 5,
+    "title": "Minimal reproducers and what to collect",
+    "minutes": 9,
+    "difficulty": "intermediate",
+    "bodyMd": "An engineer can only fix what they can reproduce. Your highest-value contribution to a developer-tools ticket is a case that someone else can run in five minutes and see the failure. This lesson covers the two parts: shrinking the problem, and collecting the facts the engineers will otherwise ask for one email at a time.\n\n## The minimal reproducible example\n\nA minimal reproducible example (MRE) is the smallest source file plus command line that still shows the failure. The method is subtraction:\n\n1. Save the failing command line and its full output to files.\n2. Copy the project to a scratch folder so you cannot damage it.\n3. Remove code, files, and flags that are not needed, rebuilding after each removal.\n4. Stop when removing anything more makes the failure disappear or change.\n\nFor compile errors, a preprocessed file is a useful shortcut. `g++ -E main.cpp -o main.ii` expands every `#include`, so one self-contained file holds everything the compiler saw. The compiler team can compile `main.ii` with no headers on their machine. (It may expose internal paths or code, so check with the customer first.) For a crash, ask for the smallest input that triggers it every time.\n\nIllustrative example of a good reduction. The customer sent a 40,000-line build. After subtraction:\n\n```cpp\n// repro.cpp: fails with an internal compiler error on version X, compiles on version Y\ntemplate <typename T> struct Box { T v; };\nint main() { Box<int> b{1}; return b.v; }\n```\n\n```\ng++ -std=c++17 -O2 -c repro.cpp\n```\n\nTen lines, one flag. Compare it with \"our build fails after the upgrade, logs attached.\"\n\n## Facts to collect\n\nPut these in the case on the first reply and you save a round trip.\n\n| Item | How to get it |\n|---|---|\n| OS and version | `cat /etc/os-release`, `uname -a` |\n| CPU model and instruction sets | `lscpu` |\n| Memory, cores | `free -h`, `nproc` |\n| Compiler and version | `g++ --version`, or `--version` on whichever compiler the customer uses |\n| Linker and C library | `ld --version`, `ldd --version` |\n| Exact command line | copied from the build log, not retyped |\n| Full output | `command > out.log 2>&1` captures both output streams |\n| Environment | `env \\| sort` (remove secrets), `echo $LD_LIBRARY_PATH` |\n| Python | `python --version`, `python -m pip list` |\n| Build system | CMake version, `CMakeCache.txt`, `cmake --build build --verbose` |\n| Library dependencies | `ldd ./app` |\n| What changed | previous working versions of compiler, OS, library |\n\nA working case versus a failing case is gold. \"Works with version 1.2, fails with 1.3, same source, same flags\" points the engineer straight at the change.\n\n## Environment details that surprise people\n\nCommands run in an interactive shell inherit that shell's variables. A cron job, a CI runner, an IDE, or a container starts with a different set. Ask exactly how the failing run is started. Containers matter too: the CPU instruction sets are the host's, while the libraries come from the image.\n\n```mermaid\nflowchart LR\n  R[Customer report] --> C[Collect facts + exact commands]\n  C --> S[Shrink to a minimal example]\n  S --> Q{Fails on a clean machine?}\n  Q -->|yes| E[Escalate with example, versions, logs]\n  Q -->|no| F[Difference is the environment: compare variables, libraries, CPU]\n```\n\n## An escalation that gets read\n\nTitle in one line (stage, symptom, version). Then: what the customer wanted, what happened, the example, what you already ruled out (\"fails with `-O0` too; fine on other CPU\"), the facts table, and what you need from engineering. Attach, do not paste, long logs. Do not guess a root cause as fact; label it as a hypothesis.\n",
+    "keyPoints": [
+      "A minimal reproducible example is found by subtraction until the failure is just still there.",
+      "g++ -E produces a self-contained preprocessed file.",
+      "Collect OS, CPU, tool versions, exact command and full output.",
+      "Compare a working and a failing case wherever possible.",
+      "Label hypotheses as hypotheses in an escalation."
+    ],
+    "sources": [
+      {
+        "title": "GCC: Options Controlling the Kind of Output / Overall Options",
+        "url": "https://gcc.gnu.org/onlinedocs/gcc/Overall-Options.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "CMake Tutorial: Getting Started with CMake",
+        "url": "https://cmake.org/cmake/help/latest/guide/tutorial/Getting%20Started%20with%20CMake.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "time-and-hotspots",
+    "moduleId": "performance-and-profiling",
+    "order": 1,
+    "title": "Wall time, CPU time and hotspots",
+    "minutes": 9,
+    "difficulty": "basic",
+    "bodyMd": "\"It's slow\" is not a measurement. Before any other question, you need to know what kind of time is being spent, and where.\n\n## Wall time versus CPU time\n\n**Wall time** (also \"elapsed\" or \"real\") is the clock on the wall: how long the user waited. **CPU time** is the total time processors spent running the program's instructions. The shell's `time` command reports both, plus `user` (CPU time in the program's own code) and `sys` (CPU time in the operating system on its behalf).\n\nTwo real runs on a 4-core machine show the difference:\n\n```\n$ time ./mt              # four threads, each doing pure computation\nreal    0m0.719s\nuser    0m2.697s\nsys     0m0.000s\n\n$ time python3 io.py     # sleeps for 2 seconds\nreal    0m2.014s\nuser    0m0.010s\nsys     0m0.004s\n```\n\nReading them:\n\n- First run: `user` (2.7 s) is about 3.75 times `real` (0.72 s). Four threads ran at the same time, so CPU time adds up faster than the clock. The program is using about four cores.\n- Second run: `real` is 2 s but CPU time is almost zero. The program was *waiting* (for a timer here; in real life for disk, network, a database, or a lock). Making the code faster would change nothing. This is a \"not CPU-bound\" case.\n\nRule of thumb: if `real` is much larger than `user + sys`, the program waits. If `user` is close to `real`, one core is busy. If `user` is a multiple of `real`, threads are working in parallel.\n\n## Hotspots\n\nA **hotspot** is a place in the code where a large share of the time is spent. Programs are rarely uniformly slow; typically a few functions account for most of the time. Finding them is the job of a profiler.\n\nA **sampling profiler** interrupts the running program many times per second and records which function is executing, plus the call stack. After thousands of samples, the functions that appear most often are the hotspots. Sampling costs little, so the program behaves nearly as it normally would, and you need no code changes. An **instrumenting** profiler adds counting code to every function; it gives exact counts but slows the program and can distort what is measured.\n\nA hotspot summary looks like this:\n\n```\nFunction              CPU Time   % of total   Module\n-------------------   --------   ----------   ----------------\nmatmul_inner          41.2 s     68.7%        libsolver.so\nstd::sort             9.8 s      16.3%        libstdc++.so.6\nread_input            2.1 s       3.5%        app\n[Others]              6.9 s      11.5%\n```\n\n(Illustrative table, not from a real tool.) The rows say: 69% of CPU time is in one function in `libsolver.so`. Optimizing `read_input` can gain at most 3.5%. This is the same reasoning as Amdahl's law: speeding up a part that is a small share of the total cannot help much.\n\nIntel's VTune Profiler page names \"Hotspots\" among its analysis types and describes it as finding the most time-consuming code. Other free tools do the same job (`gprof` and, on Linux, `perf`). What matters for support is not the tool but the questions a profile answers:\n\n1. Which function dominates? (Self time versus time including callees.)\n2. Is the time in the customer's code or in a library they call? A hotspot inside a vendor library is evidence for the vendor team; a hotspot in the customer's loop is not.\n3. Is the CPU actually busy? Profilers often show \"waiting\" or \"idle\" time separately.\n\n```mermaid\nflowchart TD\n  A[\"It's slow\"] --> B[Measure: real, user, sys]\n  B -->|real much greater than user+sys| C[Waiting: I/O, network, locks, sleep]\n  B -->|user about equal real| D[One core busy: profile for hotspots]\n  B -->|user is several times real| E[Parallel: check thread scaling]\n  D --> F[Hotspot in customer code or library?]\n```\n\n## Ask for\n\nThe output of `time` for a typical run, the size of the input, how many cores the machine has (`nproc`), whether other jobs were running, and a profile summary (any tool) from a release build with `-g` so function names appear.\n",
+    "keyPoints": [
+      "real is the clock; user and sys are CPU time and can exceed real with threads.",
+      "real much larger than user+sys means the program waits.",
+      "A hotspot is where a large share of time goes; optimize only those.",
+      "Sampling profilers have low overhead; instrumenting ones distort.",
+      "Ask whether the hotspot is customer code or a library."
+    ],
+    "sources": [
+      {
+        "title": "Intel VTune Profiler",
+        "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/vtune-profiler.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "VTune Profiler User Guide",
+        "url": "https://www.intel.com/content/www/us/en/docs/vtune-profiler/user-guide/current/overview.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "simd-threads-memory",
+    "moduleId": "performance-and-profiling",
+    "order": 2,
+    "title": "SIMD, threads and memory",
+    "minutes": 10,
+    "difficulty": "intermediate",
+    "bodyMd": "Three hardware ideas explain most performance tickets: one instruction can work on several numbers at once, several cores can work at the same time, and memory is much slower than the processor. Each one connects to something you can read in a log or ask a customer.\n\n## SIMD and instruction sets\n\nSIMD (single instruction, multiple data) means one instruction processes a whole vector of numbers. A loop that adds two arrays one number at a time can instead add 4, 8 or 16 at a time. The compiler does this automatically when it can prove it is safe; that is called **vectorization**. Intel Advisor's product page describes its job as finding \"high-impact vectorization opportunities\" and flagging loops that could benefit from better vectorization.\n\nVector width depends on the instruction set the CPU has: SSE (128-bit), AVX and AVX2 (256-bit), AVX-512 (512-bit). A 256-bit register holds eight 32-bit floats; a 512-bit register holds sixteen. Not every CPU has every set.\n\nThe compiler only uses a set when told it may. GCC's documentation:\n\n- `-mavx2` enables AVX2 code generation (and the earlier SSE and AVX sets).\n- `-mavx512f` enables the AVX-512 Foundation subset.\n- `-march=native` \"enables all instruction subsets supported by the local machine\", and the result \"might not run on different machines\".\n\nSo a build with no `-m` flag typically targets a conservative baseline: it runs everywhere but leaves speed unused. A build tuned to the build machine may crash with \"Illegal instruction\" elsewhere. When a customer says \"the new server is slower\", compare `lscpu` flag lists first.\n\nA tiny loop the compiler can vectorize:\n\n```cpp\n// y[i] = a * x[i] + y[i]   (the classic \"axpy\")\nfor (int i = 0; i < n; ++i)\n    y[i] = a * x[i] + y[i];\n```\n\nWith `-O3 -mavx2`, GCC can process eight floats per step; `-O0` processes one. `-fopt-info-vec` makes GCC report what it vectorized.\n\n## Threads and scaling\n\nIf a computation splits into independent pieces, cores can do them in parallel. In the previous lesson, `user` time was 3.75 times `real`, meaning four threads kept four cores busy. **Scaling** means how speed changes as threads increase. Ideal: 4 threads, 4 times faster. Real: less, because of serial parts, locks, and memory limits.\n\n| Threads | Wall time | Speedup |\n|---|---|---|\n| 1 | 80 s | 1.0x |\n| 2 | 44 s | 1.8x |\n| 4 | 28 s | 2.9x |\n| 8 | 27 s | 3.0x |\n\n(Illustrative.) Doubling from 4 to 8 threads gains almost nothing. Typical reasons: 8 \"CPUs\" are only 4 physical cores with hyper-threading; the memory system is saturated; or a serial section dominates. Intel's VTune page lists threading and memory among its analysis types, which exist for exactly these questions. A container limited to 2 cores on a 64-core host can still make a library start 64 threads that fight over 2.\n\n## Memory bandwidth and caches\n\nA processor can do arithmetic far faster than memory can deliver numbers. Between them sit small, fast **caches**. Data used again soon (or stored next to data just used) is fast; data streamed from main memory is limited by **memory bandwidth**, the bytes per second memory can supply.\n\nA loop like the sum in the build-types lesson does one multiply and add per number loaded. It is **memory-bound**: the cores wait for data. That is why `-O2` and `-O3` gave nearly equal times there, and why adding threads can stop helping once the memory bus is full. A **compute-bound** loop, with many operations per loaded number, benefits from vectorization and more cores. Intel's Advisor page describes Roofline analysis as a way to \"optimize your code for memory and compute\".\n\n## Ask for\n\n`lscpu` from both machines, the thread count the program uses, cores allocated (container or job limits), the input size, and the flags used to build.\n",
+    "keyPoints": [
+      "SIMD processes several values per instruction; wider sets (AVX2, AVX-512) need CPU support.",
+      "Compiler flags decide which instruction sets are used.",
+      "Scaling with threads is limited by cores, serial parts and memory bandwidth.",
+      "Memory-bound loops gain little from -O3 or extra threads.",
+      "Compare lscpu and thread counts between machines."
+    ],
+    "sources": [
+      {
+        "title": "GCC: x86 Options",
+        "url": "https://gcc.gnu.org/onlinedocs/gcc/x86-Options.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel Advisor",
+        "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/advisor.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel VTune Profiler",
+        "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/vtune-profiler.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "benchmarks-and-regressions",
+    "moduleId": "performance-and-profiling",
+    "order": 3,
+    "title": "Math libraries, benchmark pitfalls and regressions",
+    "minutes": 9,
+    "difficulty": "intermediate",
+    "bodyMd": "The most common performance ticket is a comparison: \"it got slower after the upgrade\", \"your compiler is slower than the old one\", \"the new library is slower than the competitor's\". A comparison is only meaningful if the two sides differ in one thing. Your job is to find out how many things differ.\n\n## Math libraries and why thread settings matter\n\nHeavy numerical code rarely implements matrix arithmetic itself. It calls a library built on the standard interfaces **BLAS** (basic linear algebra subprograms: vector and matrix operations in levels 1, 2 and 3) and **LAPACK** (higher-level routines such as solving systems of equations). Intel's oneMKL page describes it as containing Level 1-3 BLAS and LAPACK, FFTs, sparse linear algebra, random number generators and vector math. Because the interface is standard, an application can swap one implementation for another without changing its source, and the speed difference between implementations can be large. Also, the speed depends on thread count and CPU type. The oneMKL page lists OpenMP and oneTBB among its threading models.\n\nFor support, this gives four questions on any \"slow math\" ticket: which BLAS/LAPACK is actually loaded (`ldd` or `LD_DEBUG=libs ./app` shows the library files), how many threads it uses, which CPU it runs on, and whether the matrix sizes are tiny (threading overhead dominates small problems).\n\n## Benchmarking pitfalls\n\n1. **Debug builds.** `-O0` can be 2.7 times slower than `-O2` (measured in the build-types lesson). Never compare numbers from unknown flags.\n2. **Different flags.** `-O2` versus `-O3`, `-march=native` versus none, and `-ffast-math` (relaxes floating-point rules; results can differ) all change speed and sometimes results.\n3. **Warm-up.** The first run reads files from disk, fills caches, and may start threads. Run once and discard it, then repeat.\n4. **Variance.** One run says little. Run at least five times and report minimum and median. If times vary by 20%, find out why (other jobs, power management, shared cloud hosts) before drawing any conclusion.\n5. **Different inputs or machines.** Compare like with like: same input, same machine, same other load.\n6. **Measuring the wrong thing.** A benchmark that includes compile time, disk reads, or printing measures those.\n\nAn example table from a ticket:\n\n```\nBuild                         Run 1   Run 2   Run 3   Median\nold compiler  -O2             12.4    12.1    12.2    12.2 s\nnew compiler  -O0 -g          31.0    30.6    30.9    30.9 s\nnew compiler  -O2             11.8    11.9    11.8    11.8 s\n```\n\nThe complaint \"the new compiler is 2.5 times slower\" came from the second row. The only meaningful comparison is row one against row three, and the new compiler is slightly faster.\n\n## \"It got slower after the upgrade\"\n\n```mermaid\nflowchart TD\n  A[\"Slower after upgrade\"] --> B{Same machine, same input?}\n  B -->|no| B1[Fix the comparison first]\n  B -->|yes| C{Same flags and build type?}\n  C -->|no| C1[Compare identical flags; save both command lines]\n  C -->|yes| D{What else changed?}\n  D --> D1[Libraries: versions, thread count, which .so is loaded]\n  D --> D2[CPU instruction set used: -march, runtime dispatch]\n  D --> D3[Compiler version: build with old and new, same flags]\n  D --> E[Profile both and compare the hotspot tables]\n```\n\nRelease notes help here. Intel's compiler release notes are organized by version, with sections such as New Features, Bug fixes and Known Issues; searching them for the affected area can show whether a behavior change was intentional. Do this before escalating.\n\n## What a good performance escalation contains\n\nTwo profiles (before, after), both command lines, `lscpu`, thread counts, input size, timing method with repeat counts, and one sentence stating the expected result and why. Without those, engineering will send them back and ask the same questions.\n",
+    "keyPoints": [
+      "BLAS and LAPACK are standard interfaces with many implementations.",
+      "Check which library is loaded and how many threads it uses.",
+      "Valid comparisons change one factor: same flags, input, machine, repeats.",
+      "Warm up, repeat, and report the median.",
+      "Read release notes for versions in between before escalating."
+    ],
+    "sources": [
+      {
+        "title": "Intel oneAPI Math Kernel Library (oneMKL)",
+        "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "GCC: Options That Control Optimization",
+        "url": "https://gcc.gnu.org/onlinedocs/gcc/Optimize-Options.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel oneAPI DPC++/C++ Compiler release notes",
+        "url": "https://www.intel.com/content/www/us/en/developer/articles/release-notes/oneapi-dpcpp/2025.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "oneapi-overview-and-env",
+    "moduleId": "intel-software-overview",
+    "order": 1,
+    "title": "oneAPI toolkit map and environment setup",
+    "minutes": 9,
+    "difficulty": "basic",
+    "bodyMd": "This lesson is a map of Intel's oneAPI developer software and how to set up a shell to use it. Every statement below comes from an Intel page read on 2026-12-16 (listed under Sources). Intel changes these pages often, so treat product lists as \"as of the page read on 2026-12-16\" and check the live page before quoting to a customer.\n\n## What oneAPI is\n\nIntel's oneAPI overview page describes oneAPI as \"a comprehensive set of libraries, open source repositories, SYCL-based C++ language extensions\" and optimized reference implementations, aimed at a unified, cross-vendor, cross-architecture programming platform. SYCL is a C++ programming model for writing one source for CPUs and GPUs. The oneAPI Programming Guide landing page (the 2025.1 edition) describes a programming model for \"SYCL and OpenMP offload for C, C++, and Fortran\". OpenMP is a standard for splitting loops across threads, and \"offload\" means running part of the work on a GPU.\n\n## What is in the toolkit\n\nThe Intel oneAPI Toolkit page, as read, presents one umbrella product with these groups:\n\n- **Compilers**: Intel oneAPI DPC++/C++ Compiler and Intel Fortran Compiler.\n- **Performance libraries**: oneMKL (math), oneDNN (neural network building blocks), Intel MPI Library (messaging between nodes), Integrated Performance Primitives, Cryptography Primitives Library, oneTBB (threading), oneAPI DPC++ Library, oneCCL (communication for distributed deep learning).\n- **Analysis and debug tools**: VTune Profiler and Intel Distribution for GDB (a debugger).\n- **Add-ons**, described as separate downloads not in the default installers: Intel Advisor, Intel SHMEM and oneDAL.\n\nThe page states no version number for the toolkit or components. The toolkit release notes (also read) show versions 2026.0, 2026.1 and 2026.2 and a table of component versions per release.\n\n## Setting up the environment\n\nComponents live under an install folder. Intel's setvars page gives these defaults on Linux: `/opt/intel/oneapi/setvars.sh` (system-wide) or `~/intel/oneapi/setvars.sh` (private). You load it with `source`, which runs the script inside your current shell so its variable changes stay:\n\n```\nsource /opt/intel/oneapi/setvars.sh\n```\n\nFacts from that page:\n\n- `setvars.sh` itself defines only `ONEAPI_ROOT`; each component's own script sets what it needs.\n- The changes apply only to the current terminal session, not permanently.\n- Running it twice in one session is skipped with a warning unless you add `--force`; the page warns `--force` can cause excessive use of environment variables.\n- `--config=file` limits initialization to specific components; it works only with `setvars.sh`.\n- `source <install-dir>/setvars.sh --help` prints the options.\n- With the newer unified layout the script is `/opt/intel/oneapi/<toolkit-version>/oneapi-vars.sh`; it sets, for example, `LD_LIBRARY_PATH` to `$ONEAPI_ROOT/lib` and `CPATH` to `$ONEAPI_ROOT/include`.\n\n`CPATH` is a variable many compilers read as extra header search folders, so the setup script does for you what `-I` does by hand.\n\n## Verifying the setup\n\n```\nsource /opt/intel/oneapi/setvars.sh\necho $ONEAPI_ROOT                 # should print the install folder\necho $LD_LIBRARY_PATH | tr ':' '\\n' | head    # library folders now present?\nwhich <compiler-command>          # does PATH now find the tool?\n<compiler-command> --version      # which release is it?\n```\n\nReplace `<compiler-command>` with the driver name from the compiler's documentation. If `which` prints nothing, the script did not run in this shell, or the toolkit is installed elsewhere.\n\n```mermaid\nflowchart LR\n  I[Install toolkit] --> S[source setvars.sh in the shell]\n  S --> V[Check ONEAPI_ROOT, PATH, LD_LIBRARY_PATH]\n  V --> B[Build / run]\n  B -->|new terminal, cron job, CI| S\n```\n\n## Support angle\n\n\"Works in my terminal, fails in the job scheduler\" is the classic sign that the environment script was not sourced in the second context. Ask how the failing process is launched, and whether `setvars.sh` (or `oneapi-vars.sh`) is part of that launch.\n",
+    "keyPoints": [
+      "oneAPI is described by Intel as libraries, repositories and SYCL-based extensions for cross-architecture programming.",
+      "The toolkit groups compilers, performance libraries and analysis/debug tools; Advisor, SHMEM and oneDAL are add-ons.",
+      "setvars.sh is sourced per shell session and defines ONEAPI_ROOT itself.",
+      "--force reruns the script in the same session.",
+      "Verify the setup with ONEAPI_ROOT, which and --version."
+    ],
+    "sources": [
+      {
+        "title": "Intel oneAPI Toolkit",
+        "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/oneapi-toolkit.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel oneAPI overview",
+        "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/overview.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel oneAPI Programming Guide",
+        "url": "https://www.intel.com/content/www/us/en/docs/oneapi/programming-guide/current/overview.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel: Use the setvars and oneapi-vars Scripts with Linux",
+        "url": "https://www.intel.com/content/www/us/en/docs/oneapi/programming-guide/2025-1/use-the-setvars-and-oneapi-vars-scripts-with-linux.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "compilers-mkl-python",
+    "moduleId": "intel-software-overview",
+    "order": 2,
+    "title": "Intel compilers, oneMKL and the Python distribution",
+    "minutes": 9,
+    "difficulty": "intermediate",
+    "bodyMd": "This lesson covers Intel's compilers, its math library oneMKL, and its Python distribution. Facts are limited to what the Intel pages said when read on 2026-12-16; where a page did not say something, this lesson says so rather than filling in from memory.\n\n## The DPC++/C++ compiler\n\nIntel's product page titles it \"A Standards-Based, Cross-architecture Compiler\" and says it compiles ISO C, C++ and SYCL for CPUs and GPUs from single-source code. As of the page read on 2026-12-16 it shows:\n\n- SYCL 2020 conformance, claimed as \"The World's First Compiler Conformant with SYCL 2020\".\n- OpenMP 4.5 through 5.2 for CPU and GPU offload, with selected OpenMP 6.0 features.\n- C++17, C++20 and partial C++23; C99 through C17 with C23.\n- A current release labeled 2026.2.\n\nThat product page does not name the command-line drivers. The Developer Guide and Reference (version 2026.2) has a \"Use the Command Line\" section whose table of contents lists \"Invoke the Compiler\", \"Compiler Drivers\", \"Use Makefiles for Compilation\" and \"Use CMake with the Compiler\", but the body text was not available in the page read. Take the exact driver names, and their relationship to gcc/g++-style flags, from that \"Compiler Drivers\" page, and confirm them there before telling a customer. For support, the same stages apply (preprocess, compile, link), so the same triage applies.\n\n## The Fortran compiler\n\nThe Intel Fortran Compiler page lists supported standards as \"Full 77, 90, 95, 2003, 2008, 2018, and select 2023\", OpenMP and native threads, OpenMP offload to CPUs and GPUs, coarrays, and DO CONCURRENT offload to GPUs. It lists Windows and Linux. The page names no driver command (the older \"Fortran Compiler Classic\" is mentioned only in a porting guide link).\n\n## oneMKL\n\nThe oneMKL page lists, under Features: Level 1-3 BLAS and LAPACK; sparse linear algebra; FFTs in one, two or three dimensions; random number generators (pseudorandom, quasi-random, nondeterministic); data fitting (spline interpolation); vector math; and summary statistics. Under Specifications it lists Intel Xeon Scalable, Core, Atom and Xeon processors and several Intel GPU families, and the threading models Intel oneAPI Threading Building Blocks and OpenMP.\n\nThe developer guide for Linux has a \"Linking Quick Start\" with \"Using the Single Dynamic Library\" and \"Using the Link-line Advisor\", plus a \"Linking with Threading Libraries\" topic and thread-control variables. (Only these section titles were visible in the page read.) For support, a `cannot find -lmkl_...` style link error is handled like any link error: ask which linking approach the customer followed (the guide has more than one), then check that the library folder is on the search path and that the file name matches the `-l` name. The environment script described in the previous lesson is the usual way those paths get set.\n\n## Intel Distribution for Python\n\nThe page describes \"A high-performance Python distribution optimized for Intel CPUs, GPUs\", \"built on open-source Python and enhanced with Intel performance libraries\". For AI-related tools it lists:\n\n- **DPCTL**: Data Parallel Control Library, including the Python Array API Standard implementation.\n- **DPNP**: Data Parallel Extension for NumPy, \"a drop-in replacement for a subset of NumPy APIs\" for Intel CPUs and GPUs.\n- **MKL-FFT, Mkl-Random, MKL-UMATH**: optimized math and random-number interfaces.\n\nThe page lists no versions and does not say whether anything is deprecated.\n\n## Reading this as a support engineer\n\n```mermaid\nflowchart TD\n  A[Customer report] --> B{Which layer?}\n  B -->|Build fails| C[Compiler driver, flags, headers: module 7]\n  B -->|Link fails on math library| D[oneMKL link line, library paths]\n  B -->|Python import / wrong result| E[Which Python? Which packages? venv]\n  B -->|Slow| F[Profile first, then libraries and threads]\n```\n\nAlways ask for the release number (it is on the compiler and in the toolkit release notes) and the output of the environment setup, because the same product behaves differently across releases.\n",
+    "keyPoints": [
+      "The DPC++/C++ compiler compiles ISO C, C++ and SYCL for CPUs and GPUs.",
+      "The Fortran compiler is a separate product listing standards from 77 to 2018 and select 2023.",
+      "oneMKL contains BLAS, LAPACK, sparse, FFT, random numbers and more.",
+      "Intel Distribution for Python lists DPCTL, DPNP and MKL-based packages.",
+      "Driver names must be confirmed in the compiler guide, not assumed."
+    ],
+    "sources": [
+      {
+        "title": "Intel oneAPI DPC++/C++ Compiler",
+        "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/dpc-compiler.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel Fortran Compiler",
+        "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/fortran-compiler.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel oneAPI Math Kernel Library (oneMKL)",
+        "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel Distribution for Python",
+        "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/distribution-for-python.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "vtune-and-advisor",
+    "moduleId": "intel-software-overview",
+    "order": 3,
+    "title": "VTune Profiler and Advisor",
+    "minutes": 8,
+    "difficulty": "intermediate",
+    "bodyMd": "The previous module explained what a profile tells you. This lesson names Intel's two analysis tools and what Intel's pages say about each. As elsewhere, the statements below are limited to the pages read on 2026-12-16. Neither the VTune user guide body nor the Advisor user guide was readable in that session (only navigation was returned), so this lesson stays at the level of the product pages.\n\n## VTune Profiler\n\nIntel's VTune Profiler page says it \"optimizes application performance, system performance, and system configuration\" for workloads such as AI, HPC and cloud. The analysis types the page names:\n\n| Analysis | What the page says it does |\n|---|---|\n| Hotspots | Finds the most time-consuming code, with Flame Graph views of hot code paths |\n| Microarchitecture exploration | Finds significant hardware issues |\n| Memory | Identifies cache misses and high-bandwidth problems |\n| Threading and parallelism | Checks how efficiently code is threaded and flags threading issues |\n| GPU and XPU offload | GPU Hotspots and XPU Offload for SYCL, OpenCL, DirectX and OpenMP offload code |\n| NPU | Measures data transfer between an NPU and DDR memory; finds costly NPU tasks |\n| Platform and I/O | Examines I/O-bound applications and PCIe traffic |\n| Multi-node | Profiles MPI and OpenMP workloads for scalability issues |\n| Power | Helps avoid power- and thermal-related throttling |\n\nMap those names to the concepts from the performance module. Hotspots answers \"where does the CPU time go\". Threading answers \"do my threads scale\". Memory answers \"am I waiting for memory\". Platform and I/O answers \"am I waiting on devices\" (the \"real larger than user plus sys\" case). A **Flame Graph** is a picture in which each box is a function, its width is its share of time, and boxes stack on their callers; wide boxes are hotspots.\n\nThe user guide's table of contents (the only part read) lists a \"Hotspots Analysis for CPU Usage Issues\" topic and one called \"User-Mode Sampling and Tracing Collection\", plus a problem entry, \"CPU time for Hotspots or Threading Analysis is Too Low\". The bodies were not read, so check them before explaining to a customer how a collection works.\n\n## Advisor\n\nThe Intel Advisor page calls it \"a design and analysis tool for developing performant code\" with three areas:\n\n- **Vectorization**: \"quickly find high-impact vectorization opportunities\", including loops that could benefit from better vectorization.\n- **Roofline**: \"optimize your code for memory and compute\". Roofline analysis is a visual comparison of a loop's performance against the hardware's compute and memory limits.\n- **Offload modeling**: pinpoint where moving work to a GPU would pay off, project GPU performance, and give guidance on host-to-device data transfers.\n\nThe oneAPI Toolkit page lists Advisor as an add-on, a separate download not in the default installers, while VTune is listed under analysis and debug tools. So if a customer cannot find Advisor after installing the toolkit, that is expected, not a broken install.\n\n## Workflow for a performance ticket\n\n```mermaid\nflowchart LR\n  A[Release build with -g] --> B[VTune Hotspots]\n  B --> C{Where is time?}\n  C -->|One loop, memory heavy| D[Memory / Roofline view]\n  C -->|Loops not vectorized| E[Advisor vectorization]\n  C -->|Threads idle| F[Threading analysis]\n  C -->|Waiting| G[Platform and I/O]\n```\n\nAsk the customer to collect with the same build they run in production, not a debug build, and to note the release of the profiler (it appears in the release notes' component table). Newer profiler releases add hardware support: the 2026.2 oneAPI toolkit release notes mention support for the latest Intel Core Ultra processors in VTune. If the customer's CPU is very new, compare the profiler release with the system requirements section of the release notes before assuming a defect.\n\n## What not to claim\n\nDo not promise a speedup from a tool. Profilers show where time goes, not how much faster it could be.\n",
+    "keyPoints": [
+      "VTune names Hotspots, Microarchitecture, Memory, Threading, GPU/XPU, NPU, Platform/I/O, Multi-node and Power analyses.",
+      "Advisor covers vectorization, Roofline and offload modeling and is an add-on download.",
+      "A flame graph shows hot call paths by width.",
+      "Profile a release build with symbols.",
+      "A profile shows where time goes, not how much faster it could be."
+    ],
+    "sources": [
+      {
+        "title": "Intel VTune Profiler",
+        "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/vtune-profiler.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel Advisor",
+        "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/advisor.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel oneAPI Toolkit",
+        "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/oneapi-toolkit.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel oneAPI Toolkit 2026 release notes",
+        "url": "https://www.intel.com/content/www/us/en/developer/articles/release-notes/oneapi-toolkit/2026.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "openvino-opea-rag",
+    "moduleId": "intel-software-overview",
+    "order": 4,
+    "title": "OpenVINO, OPEA and enterprise RAG",
+    "minutes": 10,
+    "difficulty": "advanced",
+    "bodyMd": "The enterprise AI side of the role involves three public Intel-related projects: OpenVINO (running trained models efficiently), OPEA (reference pipelines for generative AI), and Intel's enterprise RAG repository. RAG, retrieval-augmented generation, means a chatbot first looks up relevant passages in your documents and gives them to a language model along with the question. All facts below come from pages read on 2026-12-16 (the OpenVINO Model Server README, the OPEA ChatQnA README and the two Enterprise RAG repository READMEs).\n\n## OpenVINO Model Server\n\nOpenVINO is a toolkit for running trained models (inference). Latency is the time for one request; throughput is the number of requests per second, and tuning for one can hurt the other.\n\nOpenVINO Model Server (OVMS) is described in its GitHub README as a \"production-grade, C++ inference server that exposes ML models over standard network APIs\", serving generative and classic models. The README lists an \"OpenAI-compatible API for text generation, embeddings, image generation, and audio\" and \"KServe APIs for classic model inference\". It runs on Docker, bare metal, Kubernetes/OpenShift and Windows, with \"CPU, GPU, NPU acceleration via OpenVINO\". For a support engineer, an inference server is an ordinary network service: ask for its logs, the model configuration, the request that failed (for example a `curl` call to the chat endpoint), and the container image tag.\n\n## OPEA\n\nOPEA is the Open Platform for Enterprise AI. Its GenAIExamples repository hosts ChatQnA, a chatbot example. The ChatQnA README lists deployment by Docker Compose, Kubernetes with Helm charts, Terraform for AWS, GCP and Azure, and Ansible for Ubuntu on Xeon, on hardware including Intel Xeon, Intel Gaudi and Intel AI PC, as well as Nvidia GPU and AMD EPYC. A microservice is a small separate program that does one job and talks over the network.\n\nChatQnA's README says it \"comprises data preparation, embedding, retrieval, reranker (optional) and LLM microservices\", stitched together by a \"ChatQnA megaservice\". An embedding turns text into numbers that capture meaning; the retriever finds stored chunks close to the question; a reranker reorders them; the LLM writes the answer.\n\n```mermaid\nflowchart LR\n  D[Documents] --> P[Data preparation] --> E[Embedding] --> V[(Vector database)]\n  Q[Question] --> E2[Embedding] --> R[Retriever] --> V\n  R --> RR[Reranker optional] --> L[LLM] --> A[Answer]\n```\n\nThe README lists TEI for embedding, with vLLM, TGI or Ollama as LLM engines, and Redis validated for vector storage.\n\n## Enterprise RAG: a repository that moved\n\nThe repository `github.com/opea-project/Enterprise-RAG` shows, as of the page read, \"This repository was archived by the owner on Oct 12, 2026. It is now read-only.\" Its README says \"Intel AI for Enterprise RAG has moved to github.com/intel/enterprise-rag\", that version 2.3.0 is the final release from the old repository, and that users should use v3.0.0 in the new one. It describes a platform that runs on Intel Xeon processors and Intel Gaudi AI accelerators, supports ChatQnA, Document Summarization and AudioQnA, and deploys on Kubernetes using Ansible automation.\n\nThe new repository's README, as read, describes an \"Intel Chatbot Toolkit\" and never uses the name \"Enterprise RAG\". It lists Ansible roles, Helm charts and pipeline definitions, Milvus as default vector database, Keycloak single sign-on, and a single-node quick start needing 60 logical cores, 128 GB RAM and 200 GB disk. Issues go to its GitHub issue tracker (the page names `github.com/intel/chatbot-toolkit/issues`). So the new repository appears to have been renamed or relabeled. Do not assume names match; when a customer says \"Enterprise RAG\", ask which repository and release they installed.\n\n## Support habit\n\nRecord the exact repository, release tag and image versions.\n",
+    "keyPoints": [
+      "OpenVINO Model Server is a C++ inference server with OpenAI-compatible and KServe APIs.",
+      "OPEA ChatQnA: data preparation, embedding, retrieval, optional reranker and LLM microservices.",
+      "The opea-project/Enterprise-RAG repository was archived Oct 12, 2026 and points to github.com/intel/enterprise-rag.",
+      "The new repository README read as \"Intel Chatbot Toolkit\"; confirm names and releases with the customer.",
+      "Triage RAG problems stage by stage: ingestion, embedding, retrieval, reranking, LLM."
+    ],
+    "sources": [
+      {
+        "title": "OpenVINO Model Server (GitHub README)",
+        "url": "https://github.com/openvinotoolkit/model_server",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "OPEA GenAIExamples: ChatQnA",
+        "url": "https://github.com/opea-project/GenAIExamples/tree/main/ChatQnA",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "opea-project/Enterprise-RAG (archived repository README)",
+        "url": "https://github.com/opea-project/Enterprise-RAG",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "intel/enterprise-rag (GitHub README)",
+        "url": "https://github.com/intel/enterprise-rag",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "support-and-release-notes",
+    "moduleId": "intel-software-overview",
+    "order": 5,
+    "title": "Finding help and reading release notes",
+    "minutes": 8,
+    "difficulty": "intermediate",
+    "bodyMd": "Knowing where help lives, and how to read a release note, saves hours. This lesson covers Intel's public support channels for the developer tools and how to mine a release note for a customer's problem. Everything here is limited to pages read on 2026-12-16.\n\n## Where public support happens\n\n- **Community forums.** The oneAPI overview page links forum areas: \"Software Development Tools\", \"AI Frameworks\" (Intel Optimized AI Frameworks) and \"oneAPI Get Started\". The Software Development Tools board (read) lists sub-boards: oneAPI Math Kernel Library, Intel Fortran Compiler, Intel MPI Library, Analyzers (profiling and threading tools including VTune Profiler), oneAPI DPC++/C++ Compiler, AI PC Development Kit, Intel Distribution of OpenVINO Toolkit, Integrated Performance Primitives, and others. Pick the sub-board by product.\n- **Support options page.** Intel's oneAPI support page says \"Use these forums for your technical questions\" and describes paid Priority Support for the oneAPI toolkits with direct access to Intel's support engineers and faster response, covering all components in the respective toolkits, for one year. The page does not mention release notes.\n- **Documentation.** The overview page links \"oneAPI Documentation\". Product docs are versioned, with \"current\" and numbered releases; the compiler guide read was labeled 2026.2.\n- **GitHub issues.** For OPEA, OpenVINO Model Server and the Intel enterprise RAG repository the public place for bugs and questions is the repository's issue tracker. The enterprise repository README says security vulnerabilities go through its security policy, not public issues.\n\nOne URL on the community site returned \"404 Not Found\" during research: copy forum links from the live product page rather than from memory.\n\n## Reading a release note\n\nThe toolkit release notes for 2026.2, as read, run in this order: release history table, where to find the release, a component version table, \"New in this Release\" per component, \"Known Issues and Limitations\", \"Deprecations and Removals\", \"System Requirements\", and links to each component's own release notes. The compiler's release notes page is organized by version, newest first. Patch releases usually list New Features and Enhancements, Bug fixes and Known Issues; major releases are broken down by area such as Compiler Options, Optimizations, OpenMP and SYCL, and some include \"Known Issues and Limitations\" and \"API/ABI Breaking Changes\". Older releases collapse into expandable sections.\n\nMethod for a ticket \"X broke after the upgrade\":\n\n1. Get the old and new version numbers from the customer's output (`--version`, install folder).\n2. Open the notes for every release in between, not just the latest.\n3. Search for the failing area (the flag, the library, the error text). Look first in **Known Issues**, **Deprecations and Removals** and **API/ABI Breaking Changes**.\n4. Check **System Requirements** for the customer's OS, compiler and GPU driver.\n5. Quote the matching bullet in the case, with the page URL and the date you read it.\n\nA known issue is a problem the vendor already knows; it may include a workaround. A deprecation is a warning that something will be removed; a removal means it is gone. The 2026 toolkit notes read for this lesson list a single known issue (a missing runtime container for one release) and say customers can build one from a published Dockerfile, which shows how small and specific an entry can be.\n\n```mermaid\nflowchart TD\n  A[Customer problem + versions] --> B{In Known Issues?}\n  B -->|yes| C[Give workaround + link]\n  B -->|no| D{In Deprecations / Breaking Changes?}\n  D -->|yes| E[Explain the change; advise migration]\n  D -->|no| F{System requirements met?}\n  F -->|no| G[Unsupported combination]\n  F -->|yes| H[Build a minimal reproducer; search forum; escalate]\n```\n\n## What to write when you escalate\n\nProduct, exact release, OS, CPU, the command, the output, the release-note entries you checked, and the forum threads you found. Say what you read and when, since the pages change.\n",
+    "keyPoints": [
+      "Intel community forums have sub-boards per product; Priority Support is paid.",
+      "Toolkit release notes list component versions, new features, known issues, deprecations and system requirements.",
+      "Read the notes for every version between old and new.",
+      "Quote entries with URL and the date read.",
+      "Raw links can break: copy from the live product page."
+    ],
+    "sources": [
+      {
+        "title": "Intel oneAPI Toolkit 2026 release notes",
+        "url": "https://www.intel.com/content/www/us/en/developer/articles/release-notes/oneapi-toolkit/2026.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel oneAPI DPC++/C++ Compiler release notes",
+        "url": "https://www.intel.com/content/www/us/en/developer/articles/release-notes/oneapi-dpcpp/2025.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel oneAPI support options",
+        "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/support.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "Intel Community: Software Development Tools",
+        "url": "https://community.intel.com/t5/Software-Development-Tools/ct-p/software-dev-tools",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  }
+]

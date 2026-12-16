@@ -1,0 +1,271 @@
+[
+  {
+    "section": "The support lifecycle",
+    "term": "Severity",
+    "meaningMd": "Impact on the customer: scope, data risk, workaround available. Set from facts, not tone.",
+    "example": "Sev 1 = production down, no workaround"
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Intake fields",
+    "meaningMd": "What happened, expected, scope, start time (with timezone), recent change, environment, evidence, business impact."
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Reproduction",
+    "meaningMd": "Same version, model and config; smallest failing input; record steps and result. A failed attempt is still data."
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Escalation packet",
+    "meaningMd": "Summary, impact, environment, timeline, evidence, tried so far, labeled hypotheses, exact ask, customer state and next update.",
+    "example": "Ask: \"Confirm whether this is a known defect in 2.3.1 and give a workaround.\""
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Customer update",
+    "meaningMd": "Status; known vs unknown; next action; what we need from you; time of next update."
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Closure checklist",
+    "meaningMd": "Customer confirmed or waiting period elapsed; accurate resolution code; knowledge article; bug linked; follow-ups owned."
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Blameless review",
+    "meaningMd": "Record impact, actions, root causes and owned follow-ups; focus on systems, not individuals. Define triggers in advance."
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "First response time",
+    "meaningMd": "Creation to first meaningful human reply. Auto-acknowledgments inflate it; pair with reopen rate."
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Median and p90 resolution",
+    "meaningMd": "Report these, not only the mean; a few old cases skew the mean.",
+    "example": "2,3,3,4,5,6,6,8,9,400 h: mean 44.6, median 5.5"
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Reopen rate and CSAT",
+    "meaningMd": "Quality checks on closure; low reopen can also mean customers gave up."
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Assist patterns",
+    "meaningMd": "Summarisation, routing and classification, duplicate detection, knowledge suggestion, draft replies, backlog reporting."
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Draft, do not send",
+    "meaningMd": "Human review is the control for hallucination, tone and commitments. Start with assist mode."
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Agent loop",
+    "meaningMd": "Model proposes; your code runs the tool; result returns; repeat until final answer or a cap on iterations, time and tokens."
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "MCP",
+    "meaningMd": "Open protocol connecting AI applications to external systems. Host, one client per server, server exposing tools, resources, prompts over JSON-RPC (stdio or Streamable HTTP).",
+    "example": "tools/list, tools/call"
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Least privilege",
+    "meaningMd": "Narrow, mostly read-only tools; own credentials for the agent; approval for state-changing or externally visible actions."
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Golden set and replay",
+    "meaningMd": "Versioned real cases with known good outputs; rerun on every model, prompt, index or tool change."
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Precision and recall",
+    "meaningMd": "Precision = TP/(TP+FP); recall = TP/(TP+FN). Report per class; favor recall for Sev 1.",
+    "example": "8 TP, 4 FP, 2 FN: precision 0.67, recall 0.80"
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Prompt injection",
+    "meaningMd": "Direct: user input alters behavior. Indirect: external content (ticket text, pages) carries instructions. Reduce impact; no method is foolproof."
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Rollout stages",
+    "meaningMd": "Shadow mode, assist with review, limited automation, wider scope; feature flags and a kill switch."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "RAG pipeline",
+    "meaningMd": "Parse, chunk, embed, index; query: embed, retrieve, rerank, assemble prompt, generate, cite."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Chunking",
+    "meaningMd": "Split by structure, size in tokens, small overlap (about 10 percent in the HF example), prefix heading path, keep tables and code whole."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Embedding",
+    "meaningMd": "Vector for text so similar meaning is near. Same model for documents and queries; changing it needs re-embedding."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Hybrid search",
+    "meaningMd": "Vector plus keyword (BM25-style) results merged, e.g. reciprocal rank fusion; fixes exact codes and IDs."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Reranking",
+    "meaningMd": "A cross-encoder rescoring a larger candidate set (e.g. 30) down to a few (e.g. 5)."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Hit rate at k",
+    "meaningMd": "Share of questions with a correct passage in the top k. Measures retrieval alone."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Groundedness",
+    "meaningMd": "Every claim in the answer is supported by the supplied passages."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Retrieval vs generation fault",
+    "meaningMd": "Could a person given only the retrieved passages answer correctly? No: retrieval. Yes: generation."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Retrieval ladder",
+    "meaningMd": "In index? In candidates? After rerank? After cutoff? The first \"no\" shows what to fix."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Freshness and access",
+    "meaningMd": "Re-ingest on change, delete orphan chunks, store version and date; enforce permissions in the retrieval filter, not in the prompt."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "Token",
+    "meaningMd": "Unit a model reads and writes; count with the model's own tokenizer. Context window = input plus output."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "Prefill and decode",
+    "meaningMd": "Prefill processes the prompt in parallel; decode generates one token at a time."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "TTFT",
+    "meaningMd": "Time to first token: queue plus prefill. Grows with prompt length and load."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "Tokens per second",
+    "meaningMd": "Decode speed per request. Total time = TTFT + output_tokens / tokens_per_s.",
+    "example": "0.8 + 300/40 = 8.3 s"
+  },
+  {
+    "section": "Inference and serving",
+    "term": "Latency vs throughput",
+    "meaningMd": "Batching lowers each user's speed but raises aggregate tokens per second.",
+    "example": "8 x 25 = 200 tok/s vs 40 tok/s alone"
+  },
+  {
+    "section": "Inference and serving",
+    "term": "Weight memory",
+    "meaningMd": "Parameters x bytes: fp32 4, fp16/bf16 2, int8 1, int4 about 0.5 bytes per parameter. Add overhead.",
+    "example": "13B fp16 about 26 GB"
+  },
+  {
+    "section": "Inference and serving",
+    "term": "KV cache",
+    "meaningMd": "2 x tokens x layers x KV heads x head dim x bytes, per sequence; grows with concurrency. GQA/MQA shrink it.",
+    "example": "32 layers, 32 heads, 128 dim, fp16: 0.5 MiB per token"
+  },
+  {
+    "section": "Inference and serving",
+    "term": "Quantisation",
+    "meaningMd": "Lower-bit weights cut memory; may change quality; speed depends on kernels."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "Continuous batching",
+    "meaningMd": "Requests join and leave the batch each step; keeps the device busy."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "vLLM",
+    "meaningMd": "Open-source LLM serving: PagedAttention, continuous batching, prefix caching, OpenAI-compatible server (vllm serve)."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "OpenVINO Model Server",
+    "meaningMd": "Serves OpenVINO-optimized models; OpenAI-style chat, completions, embeddings, rerank; TFS and KServe APIs; metrics."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "vLLM cache shortage",
+    "meaningMd": "Preempts and recomputes. Remedies: more cache memory, lower max_num_seqs or max_num_batched_tokens, more tensor_parallel_size."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "What to collect",
+    "meaningMd": "Versions, hardware, model and precision, launch args, token counts, concurrency, logs with timezone, metrics, change history."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Roles",
+    "meaningMd": "system sets rules; user and assistant carry the conversation; tool results return tool output. The API is stateless."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Sampling",
+    "meaningMd": "temperature and top_p control randomness; lower is more deterministic but not guaranteed identical."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Stop reason",
+    "meaningMd": "end_turn, max_tokens, stop_sequence, tool_use, pause_turn, refusal, model_context_window_exceeded (Anthropic). Not an error."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Streaming",
+    "meaningMd": "Server-sent events; improves perceived latency. Errors can arrive after a 200; stop_reason appears late in the stream."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Tool round trip",
+    "meaningMd": "Request with tools; response stop_reason tool_use; app runs tool; send history, assistant tool_use, user tool_result (same id)."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Structured output",
+    "meaningMd": "Schema-constrained JSON (output_config.format with json_schema in Anthropic). Check stop_reason; validate anyway."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Status codes",
+    "meaningMd": "400 bad request or prompt too long; 401 credentials; 403 permission; 404 not found; 413 too large; 429 limits; 500/504/529 provider or overload."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "429 kinds",
+    "meaningMd": "Rate limit (retry-after), ramp limit, spend cap (no retry-after, error_code enforced_spend_limit_reached), credit exhausted. Do not retry spend or credit errors."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Retry policy",
+    "meaningMd": "Honor retry-after; exponential backoff with jitter; cap attempts; do not stack SDK and app retries; idempotency for side effects."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Cost accounting",
+    "meaningMd": "input_tokens x input price + output_tokens x output price; use the usage field; input dominates in RAG and agents."
+  }
+]

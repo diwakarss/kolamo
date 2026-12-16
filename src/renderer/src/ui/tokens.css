@@ -1,0 +1,216 @@
+/* Payirchi design tokens. Light and dark via :root[data-theme]; with no data-theme the OS preference applies.
+   Legacy aliases (--panel, --muted, --err ...) at the bottom keep the SQL sandbox styles working. */
+:root {
+  /* type */
+  --font-ui: Inter, 'Segoe UI Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: 'Source Serif 4', 'Source Serif Pro', Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', 'SF Mono', Consolas, Menlo, monospace;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-base: 14px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 20px;
+  --fs-2xl: 26px;
+  --fs-3xl: 32px;
+  --lh-tight: 1.25;
+  --lh-ui: 1.5;
+  --lh-prose: 1.65;
+
+  /* spacing scale (4px base) */
+  --s-0: 2px;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 48px;
+  --s-9: 64px;
+
+  /* radii */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+  --r-pill: 999px;
+
+  /* motion */
+  --t-fast: 120ms;
+  --t-base: 160ms;
+  --t-slow: 180ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* layout */
+  --rail-w: 220px;
+  --rail-w-collapsed: 64px;
+  --topbar-h: 52px;
+  --read-w: 860px;
+  --pack-accent: var(--accent);
+
+  /* light theme */
+  --bg: #f5f6f9;
+  --surface: #ffffff;
+  --surface-2: #f0f2f6;
+  --surface-3: #e7eaf0;
+  --border: #e2e5ec;
+  --border-strong: #cdd2dc;
+  --text: #151a24;
+  --text-2: #394152;
+  --muted: #5d6676;
+  --faint: #8a93a2;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: rgba(79, 70, 229, 0.1);
+  --accent-ring: rgba(79, 70, 229, 0.35);
+  --on-accent: #ffffff;
+  --ok: #167a55;
+  --ok-soft: rgba(22, 122, 85, 0.12);
+  --warn: #a35f0a;
+  --warn-soft: rgba(196, 118, 10, 0.14);
+  --danger: #c0392f;
+  --danger-soft: rgba(192, 57, 47, 0.1);
+  --info: #1d6fb8;
+  --info-soft: rgba(29, 111, 184, 0.1);
+  --code-bg: #f1f3f7;
+  --code-text: #1f2633;
+  --overlay: rgba(14, 18, 28, 0.45);
+  --shadow-1: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 1px rgba(16, 24, 40, 0.03);
+  --shadow-2: 0 2px 6px rgba(16, 24, 40, 0.07), 0 8px 20px rgba(16, 24, 40, 0.06);
+  --shadow-3: 0 12px 40px rgba(16, 24, 40, 0.18), 0 2px 8px rgba(16, 24, 40, 0.08);
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0e1117;
+    --surface: #161a23;
+    --surface-2: #1d222d;
+    --surface-3: #262c3a;
+    --border: #272d3b;
+    --border-strong: #38405a;
+    --text: #eceef4;
+    --text-2: #c5cbd8;
+    --muted: #9aa3b4;
+    --faint: #6f788a;
+    --accent: #8d93ff;
+    --accent-hover: #a6abff;
+    --accent-soft: rgba(141, 147, 255, 0.16);
+    --accent-ring: rgba(141, 147, 255, 0.45);
+    --on-accent: #0b0d1c;
+    --ok: #3fcf9a;
+    --ok-soft: rgba(63, 207, 154, 0.14);
+    --warn: #e8ac4e;
+    --warn-soft: rgba(232, 172, 78, 0.15);
+    --danger: #ff7f76;
+    --danger-soft: rgba(255, 127, 118, 0.14);
+    --info: #6cb4f5;
+    --info-soft: rgba(108, 180, 245, 0.14);
+    --code-bg: #12161e;
+    --code-text: #d9deea;
+    --overlay: rgba(2, 4, 10, 0.62);
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.35), 0 8px 20px rgba(0, 0, 0, 0.3);
+    --shadow-3: 0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] {
+  --bg: #0e1117;
+  --surface: #161a23;
+  --surface-2: #1d222d;
+  --surface-3: #262c3a;
+  --border: #272d3b;
+  --border-strong: #38405a;
+  --text: #eceef4;
+  --text-2: #c5cbd8;
+  --muted: #9aa3b4;
+  --faint: #6f788a;
+  --accent: #8d93ff;
+  --accent-hover: #a6abff;
+  --accent-soft: rgba(141, 147, 255, 0.16);
+  --accent-ring: rgba(141, 147, 255, 0.45);
+  --on-accent: #0b0d1c;
+  --ok: #3fcf9a;
+  --ok-soft: rgba(63, 207, 154, 0.14);
+  --warn: #e8ac4e;
+  --warn-soft: rgba(232, 172, 78, 0.15);
+  --danger: #ff7f76;
+  --danger-soft: rgba(255, 127, 118, 0.14);
+  --info: #6cb4f5;
+  --info-soft: rgba(108, 180, 245, 0.14);
+  --code-bg: #12161e;
+  --code-text: #d9deea;
+  --overlay: rgba(2, 4, 10, 0.62);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.35), 0 8px 20px rgba(0, 0, 0, 0.3);
+  --shadow-3: 0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+/* Legacy aliases used by the SQL sandbox styles (legacy.css). Do not use in new code. */
+:root {
+  --panel: var(--surface);
+  --err: var(--danger);
+  --mono: var(--font-mono);
+  --radius: var(--r-md);
+  --radius-card: var(--r-lg);
+}
+
+/* base */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);
+  line-height: var(--lh-ui);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.01em;
+}
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+::selection {
+  background: var(--accent-soft);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

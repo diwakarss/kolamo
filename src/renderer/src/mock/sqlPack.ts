@@ -1,0 +1,40 @@
+// Mock content for the built-in "sql-server" pack (small slice of the real one).
+import type { CheatEntry, PackItem, PackLesson, PackManifest } from '../../../shared/pack'
+
+const NOW = '2026-11-20T09:00:00.000Z'
+export const SQL_MANIFEST: PackManifest = {
+  schema: 1, id: 'sql-server', title: 'SQL Server for support engineers', subtitle: 'T-SQL from joins to window functions, with a practice database',
+  description: 'Intermediate-to-expert T-SQL against an ERP-style dataset, with support scenarios.', goal: 'skill', origin: 'builtin', capabilities: ['sql'],
+  accent: '#4f6ef7', icon: 'Database', createdAt: NOW, updatedAt: NOW, version: 1,
+  modules: [
+    { id: 'basics', title: '1. Querying basics', summary: 'SELECT, filtering, sorting and NULL.', order: 1 },
+    { id: 'joins', title: '2. Joins', summary: 'Combining tables without losing or duplicating rows.', order: 2 },
+    { id: 'windows', title: '3. Window functions', summary: 'Ranking, running totals and LAG/LEAD.', order: 3 }
+  ]
+}
+const eg = (title: string, sql: string, tsql?: string, note?: string): NonNullable<PackLesson['sqlExamples']>[number] => ({ title, sql, tsql, note })
+export const SQL_LESSONS: PackLesson[] = [
+  { id: 'select-where', moduleId: 'basics', order: 1, title: 'SELECT and WHERE', minutes: 5, difficulty: 'basic', verified: true, sources: [{ title: 'SELECT (Transact-SQL)', url: 'https://learn.microsoft.com/en-us/sql/t-sql/queries/select-transact-sql', reachable: true, checkedAt: '2026-12-01T10:00:00.000Z' }],
+    bodyMd: 'A query names the **columns** you want, the **table** they come from and a **condition** rows must satisfy.\n\nNULL is not a value: `x = NULL` is never true. Use `IS NULL`.', keyPoints: ['Filter early with WHERE', 'NULL needs IS NULL', 'Name columns instead of *'], sqlExamples: [eg('Customers in Sweden', "SELECT CustomerID, Name FROM Customers WHERE Country = 'Sweden'")] },
+  { id: 'null-logic', moduleId: 'basics', order: 2, title: 'NULL and three-valued logic', minutes: 6, difficulty: 'intermediate', verified: true, sources: [], bodyMd: 'Comparisons with NULL yield UNKNOWN, and WHERE keeps only TRUE rows.', keyPoints: ['UNKNOWN is not TRUE', 'COALESCE substitutes a default'], sqlExamples: [eg('Missing emails', 'SELECT Name FROM Customers WHERE Email IS NULL')] },
+  { id: 'inner-join', moduleId: 'joins', order: 1, title: 'INNER JOIN', minutes: 6, difficulty: 'basic', verified: true, sources: [], bodyMd: 'An inner join keeps only rows with a match on both sides.\n\n```mermaid\nflowchart LR\n  C[Customers] -- CustomerID --> O[Orders]\n```', keyPoints: ['Match on keys', 'Unmatched rows disappear'], sqlExamples: [eg('Orders with customer name', 'SELECT o.OrderID, c.Name FROM Orders o JOIN Customers c ON c.CustomerID = o.CustomerID')] },
+  { id: 'left-join', moduleId: 'joins', order: 2, title: 'LEFT JOIN and anti-joins', minutes: 7, difficulty: 'intermediate', verified: true, sources: [], bodyMd: 'A left join keeps every left row. Filtering for NULL on the right finds rows with **no match**.', keyPoints: ['LEFT keeps all left rows', 'Anti-join = LEFT JOIN + IS NULL'], sqlExamples: [eg('Customers with no orders', 'SELECT c.Name FROM Customers c LEFT JOIN Orders o ON o.CustomerID = c.CustomerID WHERE o.OrderID IS NULL')] },
+  { id: 'row-number', moduleId: 'windows', order: 1, title: 'ROW_NUMBER and RANK', minutes: 8, difficulty: 'advanced', verified: true, sources: [], bodyMd: 'Window functions compute across related rows without collapsing them.', keyPoints: ['PARTITION BY restarts the count', 'ORDER BY inside OVER defines order'], sqlExamples: [eg('Latest order per customer', 'SELECT * FROM (SELECT o.*, ROW_NUMBER() OVER (PARTITION BY CustomerID ORDER BY OrderDate DESC) rn FROM Orders o) x WHERE rn = 1')] },
+  { id: 'lag-lead', moduleId: 'windows', order: 2, title: 'LAG and LEAD', minutes: 6, difficulty: 'advanced', verified: true, sources: [], bodyMd: 'LAG looks at the previous row, LEAD at the next, within the window ordering.', keyPoints: ['Compare a row with its neighbour'], sqlExamples: [eg('Days between orders', 'SELECT OrderID, OrderDate, LAG(OrderDate) OVER (PARTITION BY CustomerID ORDER BY OrderDate) AS Prev FROM Orders')] }
+]
+const base = (moduleId: string, lessonId: string, difficulty: PackItem['difficulty'], tags: string[] = []) => ({ moduleId, lessonId, difficulty, tags })
+export const SQL_ITEMS: PackItem[] = [
+  { id: 'sx-sweden', type: 'sql', kind: 'exercise', title: 'Swedish customers', ...base('basics', 'select-where', 'basic'), promptMd: 'List `CustomerID` and `Name` of customers in **Sweden**, ordered by `Name`.', hint: 'Filter on Country and add ORDER BY.', solution: { pglite: "SELECT CustomerID, Name FROM Customers WHERE Country = 'Sweden' ORDER BY Name", mssql: "SELECT CustomerID, Name FROM Customers WHERE Country = 'Sweden' ORDER BY Name" }, orderMatters: true, explainMd: 'Straight filter plus sort.' },
+  { id: 'sx-null-email', type: 'sql', kind: 'exercise', title: 'Customers without an email', ...base('basics', 'null-logic', 'basic'), promptMd: 'Which customers have no email address? Return `Name`.', hint: 'NULL needs IS NULL.', solution: { pglite: 'SELECT Name FROM Customers WHERE Email IS NULL', mssql: 'SELECT Name FROM Customers WHERE Email IS NULL' }, orderMatters: false, explainMd: '`= NULL` never matches.' },
+  { id: 'sx-no-orders', type: 'sql', kind: 'scenario', title: 'Customers who never ordered', ...base('joins', 'left-join', 'intermediate', ['support']), promptMd: 'Support asks: which customers have **never placed an order**? Return `CustomerID` and `Name`.', hint: 'Anti-join.', solution: { pglite: 'SELECT c.CustomerID, c.Name FROM Customers c LEFT JOIN Orders o ON o.CustomerID = c.CustomerID WHERE o.OrderID IS NULL', mssql: 'SELECT c.CustomerID, c.Name FROM Customers c LEFT JOIN Orders o ON o.CustomerID = c.CustomerID WHERE o.OrderID IS NULL' }, orderMatters: false, explainMd: 'LEFT JOIN then keep unmatched rows.' },
+  { id: 'sx-latest', type: 'sql', kind: 'exercise', title: 'Latest order per customer', ...base('windows', 'row-number', 'advanced'), promptMd: 'Return each customer\'s most recent order (`OrderID`, `CustomerID`, `OrderDate`).', hint: 'ROW_NUMBER partitioned by customer.', solution: { pglite: 'SELECT OrderID, CustomerID, OrderDate FROM (SELECT o.*, ROW_NUMBER() OVER (PARTITION BY CustomerID ORDER BY OrderDate DESC) rn FROM Orders o) x WHERE rn = 1', mssql: 'SELECT OrderID, CustomerID, OrderDate FROM (SELECT o.*, ROW_NUMBER() OVER (PARTITION BY CustomerID ORDER BY OrderDate DESC) rn FROM Orders o) x WHERE rn = 1' }, orderMatters: false, explainMd: 'Number rows per customer, keep number 1.' },
+  { id: 'sm-leftjoin', type: 'mcq', title: 'Which join keeps unmatched rows', ...base('joins', 'left-join', 'basic'), promptMd: 'Which join returns every customer even if they have no orders?', choices: ['INNER JOIN', 'LEFT JOIN from Customers', 'CROSS JOIN', 'INNER JOIN with WHERE'], correct: [1], explainMd: 'LEFT JOIN preserves the left side.' },
+  { id: 'sr-null', type: 'recall', title: 'NULL comparison', ...base('basics', 'null-logic', 'basic'), promptMd: 'What does `WHERE x = NULL` return?', answerMd: 'No rows: the comparison is UNKNOWN. Use `IS NULL`.' },
+  { id: 'sr-rank', type: 'recall', title: 'RANK vs ROW_NUMBER', ...base('windows', 'row-number', 'advanced'), promptMd: 'How does RANK differ from ROW_NUMBER on ties?', answerMd: 'RANK gives ties the same number and skips the next; ROW_NUMBER always gives unique numbers.' }
+]
+export const SQL_CHEATSHEET: CheatEntry[] = [
+  { section: 'Basics', term: 'TOP vs LIMIT', meaningMd: 'T-SQL uses `TOP n`; Postgres uses `LIMIT n`.', example: 'SELECT TOP 5 * FROM Orders' },
+  { section: 'Basics', term: 'String concat', meaningMd: 'T-SQL `+` or `CONCAT`; Postgres `||`.', example: "SELECT Name + ' (' + Country + ')' FROM Customers" },
+  { section: 'Dates', term: 'DATEDIFF', meaningMd: 'Difference between dates in the given unit.', example: 'SELECT DATEDIFF(day, IssuedDate, PaidDate) FROM Invoices' },
+  { section: 'Windows', term: 'ROW_NUMBER()', meaningMd: 'Unique sequence per partition in the given order.' }
+]

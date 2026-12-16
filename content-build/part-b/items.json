@@ -1,0 +1,2460 @@
+[
+  {
+    "id": "b-build-recall-01",
+    "moduleId": "how-software-is-built",
+    "lessonId": "build-pipeline",
+    "difficulty": "basic",
+    "tags": [
+      "pipeline"
+    ],
+    "title": "Four build stages",
+    "type": "recall",
+    "promptMd": "Name the four stages a C++ compiler driver can run, in order.",
+    "answerMd": "Preprocessing, compilation proper, assembly, linking. GCC states they happen \"always in that order\"."
+  },
+  {
+    "id": "b-build-recall-02",
+    "moduleId": "how-software-is-built",
+    "lessonId": "build-pipeline",
+    "difficulty": "basic",
+    "tags": [
+      "flags"
+    ],
+    "title": "What -c does",
+    "type": "recall",
+    "promptMd": "What does `g++ -c main.cpp` produce, and what does it skip?",
+    "answerMd": "It compiles and assembles `main.cpp` into an object file `main.o` and skips the link step, so no executable is made."
+  },
+  {
+    "id": "b-build-recall-03",
+    "moduleId": "how-software-is-built",
+    "lessonId": "build-pipeline",
+    "difficulty": "basic",
+    "tags": [
+      "flags"
+    ],
+    "title": "What -E and -S do",
+    "type": "recall",
+    "promptMd": "What do `g++ -E` and `g++ -S` stop after?",
+    "answerMd": "`-E` stops after preprocessing and prints the expanded source. `-S` stops after compilation proper and writes assembly text (`.s`)."
+  },
+  {
+    "id": "b-build-recall-04",
+    "moduleId": "how-software-is-built",
+    "lessonId": "objects-symbols-libraries",
+    "difficulty": "basic",
+    "tags": [
+      "nm",
+      "symbols"
+    ],
+    "title": "Meaning of U and T in nm",
+    "type": "recall",
+    "promptMd": "In `nm` output, what do the letters `U` and `T` mean?",
+    "answerMd": "`T` = the symbol is defined in this object file (code section). `U` = undefined here; another object or library must provide it."
+  },
+  {
+    "id": "b-build-recall-05",
+    "moduleId": "how-software-is-built",
+    "lessonId": "objects-symbols-libraries",
+    "difficulty": "basic",
+    "tags": [
+      "mangling"
+    ],
+    "title": "Why names are mangled",
+    "type": "recall",
+    "promptMd": "Why does C++ mangle function names, and how do you read a mangled name?",
+    "answerMd": "C++ allows overloads (same name, different parameters), so the object file encodes the parameter types in the symbol, e.g. `_Z6squarei` = `square(int)`. Demangle with `c++filt` or `nm -C`."
+  },
+  {
+    "id": "b-build-recall-06",
+    "moduleId": "how-software-is-built",
+    "lessonId": "objects-symbols-libraries",
+    "difficulty": "intermediate",
+    "tags": [
+      "mangling",
+      "linking"
+    ],
+    "title": "extern \"C\" purpose",
+    "type": "recall",
+    "promptMd": "What does `extern \"C\"` do on a declaration?",
+    "answerMd": "It tells the C++ compiler to use the plain, unmangled C name for the symbol, so C++ code can link against C libraries (and the reverse). A missing `extern \"C\"` is a classic cause of \"undefined reference\" to a C library function."
+  },
+  {
+    "id": "b-build-recall-07",
+    "moduleId": "how-software-is-built",
+    "lessonId": "objects-symbols-libraries",
+    "difficulty": "basic",
+    "tags": [
+      "libraries"
+    ],
+    "title": "Static vs shared",
+    "type": "recall",
+    "promptMd": "State the main run-time difference between a static library and a shared library.",
+    "answerMd": "A static library (`.a`) is copied into the executable at link time, so the program is self-contained. A shared library (`.so`) is only recorded; the loader must find it every time the program starts."
+  },
+  {
+    "id": "b-build-recall-08",
+    "moduleId": "how-software-is-built",
+    "lessonId": "search-paths-and-loader",
+    "difficulty": "basic",
+    "tags": [
+      "flags",
+      "search-paths"
+    ],
+    "title": "Meaning of -I -L -l",
+    "type": "recall",
+    "promptMd": "What do the `-I`, `-L` and `-l` compiler options each do?",
+    "answerMd": "`-I dir` adds a header search folder (compile). `-L dir` adds a folder searched for libraries (link). `-l name` links the library file `libname.so` or `libname.a`."
+  },
+  {
+    "id": "b-build-recall-09",
+    "moduleId": "how-software-is-built",
+    "lessonId": "build-types-and-systems",
+    "difficulty": "basic",
+    "tags": [
+      "optimization"
+    ],
+    "title": "Default optimization level",
+    "type": "recall",
+    "promptMd": "What is the default GCC optimization level and what is it designed for?",
+    "answerMd": "`-O0`. GCC describes it as reducing compilation time and making debugging produce the expected results; it applies almost no optimization."
+  },
+  {
+    "id": "b-build-mcq-01",
+    "moduleId": "how-software-is-built",
+    "lessonId": "build-pipeline",
+    "difficulty": "basic",
+    "tags": [
+      "pipeline"
+    ],
+    "title": "Which stage reads #include",
+    "type": "mcq",
+    "promptMd": "At which stage is `#include <iostream>` replaced by the contents of that header?",
+    "choices": [
+      "Linking",
+      "Preprocessing",
+      "Compilation proper",
+      "Assembly"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "The preprocessor handles every line starting with `#`. Even a 2-line program grows to tens of thousands of lines after `g++ -E` because of the standard headers."
+  },
+  {
+    "id": "b-build-mcq-02",
+    "moduleId": "how-software-is-built",
+    "lessonId": "build-pipeline",
+    "difficulty": "intermediate",
+    "tags": [
+      "linking"
+    ],
+    "title": "Where undefined reference comes from",
+    "type": "mcq",
+    "promptMd": "A build log contains `/usr/bin/ld: ... undefined reference to foo()`. Which stage failed?",
+    "choices": [
+      "Preprocessing",
+      "Compilation proper",
+      "Linking",
+      "Program load at run time"
+    ],
+    "correct": [
+      2
+    ],
+    "explainMd": "`ld` is the linker. The compiler accepted the code (a declaration of `foo` existed) but no object file or library supplied the definition. Load-time failures use a different message (\"error while loading shared libraries\") and happen when the program starts."
+  },
+  {
+    "id": "b-build-mcq-03",
+    "moduleId": "how-software-is-built",
+    "lessonId": "objects-symbols-libraries",
+    "difficulty": "intermediate",
+    "tags": [
+      "linking",
+      "order"
+    ],
+    "title": "Library order",
+    "type": "mcq",
+    "promptMd": "A link fails with undefined references to functions in `libz`. The command is `g++ -lz main.o -o app`. What is the most likely fix?",
+    "choices": [
+      "Add `-O3`",
+      "Rename the library to `libz.so.1`",
+      "Run the program with `LD_LIBRARY_PATH` set",
+      "Move `-lz` after `main.o`"
+    ],
+    "correct": [
+      3
+    ],
+    "explainMd": "The linker processes inputs left to right and only pulls library members that satisfy names already undefined. A library placed before the object that needs it is skipped. GCC documents this ordering rule. `LD_LIBRARY_PATH` is a load-time setting and cannot fix a link error."
+  },
+  {
+    "id": "b-build-mcq-04",
+    "moduleId": "how-software-is-built",
+    "lessonId": "search-paths-and-loader",
+    "difficulty": "intermediate",
+    "tags": [
+      "loader"
+    ],
+    "title": "Why run-time fails after a good link",
+    "type": "mcq",
+    "promptMd": "The link succeeded with `-L/opt/vendor/lib -lvendor`, but `./app` prints \"error while loading shared libraries: libvendor.so\". Why?",
+    "choices": [
+      "The header was not included",
+      "The object file is corrupted",
+      "The loader does not use `-L`; it searches again at launch",
+      "The compiler used the wrong C++ standard"
+    ],
+    "correct": [
+      2
+    ],
+    "explainMd": "`-L` only affects the linker. At launch the loader uses its own search list (system folders, rpath, `LD_LIBRARY_PATH`). Fix by setting `LD_LIBRARY_PATH`, adding `-Wl,-rpath,/opt/vendor/lib` at link time, or installing the library in a standard folder."
+  },
+  {
+    "id": "b-build-mcq-05",
+    "moduleId": "how-software-is-built",
+    "lessonId": "build-types-and-systems",
+    "difficulty": "intermediate",
+    "tags": [
+      "optimization",
+      "benchmark"
+    ],
+    "title": "Debug build speed",
+    "type": "mcq",
+    "promptMd": "A customer reports that their program is 3x slower with the new toolkit. Their build flags are `-O0 -g`. What is the right first conclusion?",
+    "choices": [
+      "The CPU is overheating",
+      "The comparison is not valid until builds use the same optimization level",
+      "The new toolkit has a performance bug",
+      "`-g` makes code three times slower by itself"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "`-O0` disables optimization. Debug information (`-g`) does not slow execution by itself; lack of optimization does. Compare release builds (e.g. `-O2`) with identical flags first."
+  },
+  {
+    "id": "b-build-mcq-06",
+    "moduleId": "how-software-is-built",
+    "lessonId": "build-types-and-systems",
+    "difficulty": "advanced",
+    "tags": [
+      "abi"
+    ],
+    "title": "ABI mismatch symptom",
+    "type": "mcq",
+    "promptMd": "Which situation most strongly suggests an ABI mismatch?",
+    "choices": [
+      "A library built with a different compiler/standard-library version crashes on its first call",
+      "A typo in a variable name",
+      "A missing semicolon",
+      "A header file not found"
+    ],
+    "correct": [
+      0
+    ],
+    "explainMd": "ABI is the binary layout and calling convention. Mixing objects built with incompatible compiler or standard-library versions can crash or fail at link time with strange type names. The other options are source or search-path errors with clear messages."
+  },
+  {
+    "id": "b-build-explain-01",
+    "moduleId": "how-software-is-built",
+    "lessonId": "build-pipeline",
+    "difficulty": "basic",
+    "tags": [
+      "pipeline"
+    ],
+    "title": "From command to executable",
+    "type": "explain",
+    "promptMd": "Walk me through what happens between typing `g++ main.cpp util.cpp -o app` and having an executable. Say where each kind of error would show up.",
+    "rubric": [
+      {
+        "point": "Names the stages in order: preprocess, compile to assembly, assemble to object files, link",
+        "weight": 2
+      },
+      {
+        "point": "Each .cpp file is compiled separately into its own object file",
+        "weight": 2
+      },
+      {
+        "point": "Preprocessing expands #include and macros; errors there are missing headers",
+        "weight": 1
+      },
+      {
+        "point": "Compile errors come from language rules (undeclared name, type mismatch) and include file/line",
+        "weight": 2
+      },
+      {
+        "point": "Linking matches undefined symbols to definitions in objects and libraries; errors say undefined reference or multiple definition and have no source line",
+        "weight": 3
+      }
+    ],
+    "modelAnswerMd": "The driver `g++` runs several programs. First the preprocessor expands `#include` lines and macros; a missing header fails here with \"No such file or directory\". Then the compiler turns each of `main.cpp` and `util.cpp`, separately, into assembly, checking C++ rules; errors such as \"not declared in this scope\" appear here and carry a file and line. The assembler converts that into object files, `main.o` and `util.o`. Each object contains code, plus placeholders for names defined elsewhere. Finally the linker joins the objects with the standard library and any `-l` libraries, matching every placeholder to a definition. If a name has no definition you get \"undefined reference\"; if it has two, \"multiple definition\". Linker messages come from `ld` and name symbols, not source lines. The result is written as `app`. Shared libraries are located again when `app` starts.",
+    "followUps": [
+      "What would change if you added `-c`?",
+      "Why can a link error appear when every compile succeeded?",
+      "How would you see each intermediate result?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-build-explain-02",
+    "moduleId": "how-software-is-built",
+    "lessonId": "objects-symbols-libraries",
+    "difficulty": "intermediate",
+    "tags": [
+      "libraries"
+    ],
+    "title": "Static versus shared libraries",
+    "type": "explain",
+    "promptMd": "Explain static and shared libraries to a colleague who has only worked with SQL and APIs. Give one support consequence of each.",
+    "rubric": [
+      {
+        "point": "Static: archive of object files copied into the executable at link time",
+        "weight": 2
+      },
+      {
+        "point": "Shared: only a reference recorded; loader finds the file each time the program starts",
+        "weight": 2
+      },
+      {
+        "point": "Shared libraries can be shared in memory between processes and updated without relinking",
+        "weight": 1
+      },
+      {
+        "point": "Support consequence of shared: library must exist, in a compatible version, on the run machine; failures show as \"error while loading shared libraries\"; tools `ldd`, LD_LIBRARY_PATH",
+        "weight": 3
+      },
+      {
+        "point": "Support consequence of static: bigger binaries and fixes need relinking; link-order issues",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "A static library is a bundle of compiled files. At link time the linker copies the parts the program needs into the executable, so you ship one file that carries its own copy of the code. A shared library stays outside; the executable only records \"I need libfoo.so\". Each time the program starts, the loader finds that file and connects it, much like an application finding a dependency at start-up. Many programs can use one copy in memory, and the library can be updated without rebuilding the program. Support consequences: with a shared library, \"it works here and not there\" is often a missing or wrong-version library on the second machine; use `ldd ./app` to see what is not found, and check `LD_LIBRARY_PATH` or rpath. With static linking the problem moves to build time: you may see ordering errors, and a fix to the library needs a new build of the application.",
+    "followUps": [
+      "What does ldd show?",
+      "What is an rpath?",
+      "Why might a vendor ship static libraries?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-build-explain-03",
+    "moduleId": "how-software-is-built",
+    "lessonId": "search-paths-and-loader",
+    "difficulty": "intermediate",
+    "tags": [
+      "search-paths"
+    ],
+    "title": "Header, library, loader paths",
+    "type": "explain",
+    "promptMd": "A customer says \"the library is installed but the build cannot find it\". Explain the three different searches that could be involved and what you would ask for.",
+    "rubric": [
+      {
+        "point": "Compile time: -I and header search; missing header fatal error",
+        "weight": 2
+      },
+      {
+        "point": "Link time: -L and -lname -> libname.so/.a; error \"cannot find -lname\"",
+        "weight": 2
+      },
+      {
+        "point": "Run time: loader uses LD_LIBRARY_PATH, rpath, system folders; error \"while loading shared libraries\"",
+        "weight": 2
+      },
+      {
+        "point": "Asks for exact command lines and the exact error text to decide which search failed",
+        "weight": 2
+      },
+      {
+        "point": "Asks for ls of the library folder, ldd output, and how the process is launched (shell, script, scheduler) including environment script",
+        "weight": 2
+      }
+    ],
+    "modelAnswerMd": "First I establish which search failed from the exact message. \"fatal error: x.h: No such file or directory\" is the compile-time header search, controlled by `-I`. \"cannot find -lx\" comes from the linker, which looks for `libx.so` or `libx.a` in system folders and `-L` folders. \"error while loading shared libraries: libx.so\" appears when the program starts; the loader has its own search list and ignores `-L`, so it needs `LD_LIBRARY_PATH`, an rpath, or a system install. I would ask for the full compile and link commands, the full error, a directory listing of where the library actually is (the file name must match `libname`), `ldd ./app`, and how the failing process is launched, because cron jobs and services do not inherit the shell where an environment script was sourced.",
+    "followUps": [
+      "Why does the same program work in one terminal and not in cron?",
+      "What does -Wl,-rpath do?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-build-explain-04",
+    "moduleId": "how-software-is-built",
+    "lessonId": "build-types-and-systems",
+    "difficulty": "intermediate",
+    "tags": [
+      "optimization"
+    ],
+    "title": "Debug vs release builds",
+    "type": "explain",
+    "promptMd": "What is the difference between a debug and a release build, and why does it matter when a customer reports a crash or a slowdown?",
+    "rubric": [
+      {
+        "point": "Debug: typically -O0 -g (no optimization, debug info); release: -O2/-O3, often -DNDEBUG",
+        "weight": 2
+      },
+      {
+        "point": "Debug builds are slower; benchmark numbers from them are not meaningful",
+        "weight": 2
+      },
+      {
+        "point": "Debug info (-g) gives readable backtraces with file and line",
+        "weight": 2
+      },
+      {
+        "point": "Release builds can behave differently (optimization exposes undefined behavior, assert disabled); a bug present in only one is informative",
+        "weight": 2
+      },
+      {
+        "point": "Ask for both builds and exact flags; compare like with like",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "A debug build normally uses `-O0 -g`: no optimization, plus debug information so a debugger can show function names and line numbers. A release build uses `-O2` or `-O3`, sometimes with `-DNDEBUG`, which turns off `assert` checks. For a slowdown report, timings from a debug build mean little; `-O0` can be several times slower than `-O2`, so I would ask for a release build with the same flags on both sides of any comparison. For a crash, a `-g` build gives a backtrace with lines, but a crash that only appears in the optimized build often points to undefined behavior in the code, or occasionally a compiler bug. Either way I ask for the exact flags, the compiler version, and results from both build types.",
+    "followUps": [
+      "Does -g slow the program down?",
+      "What is -Og for?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-build-diagnose-01",
+    "moduleId": "how-software-is-built",
+    "lessonId": "objects-symbols-libraries",
+    "difficulty": "basic",
+    "tags": [
+      "linking"
+    ],
+    "title": "Undefined reference to square",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "error",
+      "language": "text",
+      "text": "$ g++ -std=c++17 main.cpp -o app\n/usr/bin/ld: /tmp/ccJw06gH.o: in function `main':\nmain.cpp:(.text+0xe): undefined reference to `square(int)'\ncollect2: error: ld returned 1 exit status\n\n$ cat mathutil.h\nint square(int x);\n\n$ ls\nmain.cpp  mathutil.h  util.cpp"
+    },
+    "questionMd": "Which stage failed? What is missing? What would you tell the customer to change?",
+    "expectedFindings": [
+      {
+        "point": "Names the link stage (ld, no source line); the compile of main.cpp succeeded",
+        "weight": 2
+      },
+      {
+        "point": "The symbol square(int) is declared in mathutil.h but its definition is not in any input",
+        "weight": 3
+      },
+      {
+        "point": "util.cpp is in the folder but not on the command line (not compiled or linked)",
+        "weight": 3
+      },
+      {
+        "point": "Fix: add util.cpp (g++ main.cpp util.cpp -o app) or link the library that defines it; \"collect2 ... exit status 1\" is only a summary line",
+        "weight": 2
+      }
+    ],
+    "askFor": [
+      "Contents of util.cpp (does it define square with the same signature?)",
+      "The build command or Makefile",
+      "Whether square is meant to come from a library"
+    ],
+    "modelAnswerMd": "This is a **link** failure: the first line names `/usr/bin/ld`, and there is no source line, only a symbol. `main.cpp` compiled because `mathutil.h` declares `square(int)`, but nothing supplies the definition. The folder contains `util.cpp`, which probably defines it, but the command line lists only `main.cpp`. Fix: `g++ -std=c++17 main.cpp util.cpp -o app`. If `util.cpp` defines a different signature (for example `square(double)`), the mangled names would differ and the same error would remain, so check the signature. Ignore `collect2: error`; it only reports that the linker failed."
+  },
+  {
+    "id": "b-build-diagnose-02",
+    "moduleId": "how-software-is-built",
+    "lessonId": "search-paths-and-loader",
+    "difficulty": "intermediate",
+    "tags": [
+      "loader",
+      "environment"
+    ],
+    "title": "Works in terminal, fails in cron",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "log",
+      "language": "text",
+      "text": "# interactive shell\n$ source /opt/vendor/setup.sh\n$ ./nightly_report\nReport written: 4812 rows\n\n# crontab entry:\n# 30 2 * * * /home/svc/bin/nightly_report >> /var/log/report.log 2>&1\n\n# /var/log/report.log\n/home/svc/bin/nightly_report: error while loading shared libraries: libvendorcore.so.4: cannot open shared object file: No such file or directory"
+    },
+    "questionMd": "What stage is failing, why does it only fail under cron, and what do you recommend?",
+    "expectedFindings": [
+      {
+        "point": "Run-time loader failure (not a build problem); the executable itself is fine",
+        "weight": 2
+      },
+      {
+        "point": "Interactive shell sourced setup.sh, which sets library search paths (e.g. LD_LIBRARY_PATH); cron starts with a minimal environment and did not",
+        "weight": 3
+      },
+      {
+        "point": "Fix options: source the setup script in the cron command/wrapper, set LD_LIBRARY_PATH explicitly, or link with an rpath / install the library in a system folder",
+        "weight": 2
+      },
+      {
+        "point": "Verify with ldd under the same environment (env -i) to see which library is \"not found\"",
+        "weight": 2
+      }
+    ],
+    "askFor": [
+      "Contents of /opt/vendor/setup.sh (what variables it sets)",
+      "Output of ldd /home/svc/bin/nightly_report in the interactive shell and under env -i",
+      "Where libvendorcore.so.4 is installed",
+      "How cron is configured (user, shell, environment lines)"
+    ],
+    "modelAnswerMd": "This is a **load-time** failure. The program was built and runs interactively, so compiling and linking are not at fault. The only difference between the two runs is the environment: the interactive shell first ran `setup.sh`, which most likely adds the library folder to `LD_LIBRARY_PATH`. Cron starts jobs with a minimal environment, so the loader cannot find `libvendorcore.so.4`. Confirm with `env -i /home/svc/bin/nightly_report` or `ldd`. Fix by having the cron line (or a wrapper script) source the setup script, or set `LD_LIBRARY_PATH`, or relink with an rpath, or install the library in a system folder."
+  },
+  {
+    "id": "b-build-diagnose-03",
+    "moduleId": "how-software-is-built",
+    "lessonId": "build-types-and-systems",
+    "difficulty": "intermediate",
+    "tags": [
+      "benchmark",
+      "optimization"
+    ],
+    "title": "Slower compiler ticket",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "ticket",
+      "language": "text",
+      "text": "Subject: Your new compiler produces much slower code!!\n\nWe upgraded from the previous release last week. Our solver now takes 31 seconds\ninstead of 12. Please fix urgently. We attached our CMake log.\n\nExcerpt from the log:\n-- The CXX compiler identification is GNU 13.3.0\n-- Build type: Debug\nCMAKE_CXX_FLAGS_DEBUG = -g -O0\n[ 85%] Building CXX object solver/CMakeFiles/solver.dir/main.cpp.o\ncd build && /usr/bin/c++ -g -O0 -std=c++17 -o main.cpp.o -c ../solver/main.cpp"
+    },
+    "questionMd": "What do you notice in the log that undermines the report? What would you ask for?",
+    "expectedFindings": [
+      {
+        "point": "Build type is Debug with -g -O0: no optimization; timing from this build is not a valid comparison",
+        "weight": 3
+      },
+      {
+        "point": "The log shows the GNU compiler, not necessarily the one being complained about; clarify which compiler and versions (old and new) were used",
+        "weight": 2
+      },
+      {
+        "point": "Needs identical flags and release builds for old and new compilers, same machine and input, repeated timings",
+        "weight": 3
+      },
+      {
+        "point": "Request profile or perf evidence only after a like-for-like comparison shows a real regression",
+        "weight": 1
+      }
+    ],
+    "askFor": [
+      "Build logs and flags for the old and new compiler (release build, e.g. -O2)",
+      "Three timings each, same machine and input",
+      "Compiler versions (--version) and the CMake cache (CMakeCache.txt)",
+      "Input size and the CPU model (lscpu)"
+    ],
+    "modelAnswerMd": "The attached log shows `Build type: Debug` with `-g -O0`, which means optimization is off. A debug build is expected to be several times slower than a release build, so 31 s versus 12 s says nothing about the compiler. The log also names a GNU 13.3.0 compiler, which suggests the customer may not even be using the compiler they are complaining about, so that needs checking. I would ask them to rebuild both old and new with identical release flags (for example `-O2`), on the same machine and input, repeat each timing, and send both command lines, `--version` output and `lscpu`. Only if a like-for-like comparison still shows a slowdown is it worth a profile and an escalation."
+  },
+  {
+    "id": "b-build-sequence-01",
+    "moduleId": "how-software-is-built",
+    "lessonId": "build-pipeline",
+    "difficulty": "basic",
+    "tags": [
+      "pipeline"
+    ],
+    "title": "Order the build stages",
+    "type": "sequence",
+    "promptMd": "Put the stages that turn `main.cpp` into a running program in order.",
+    "steps": [
+      "Preprocessor expands #include and macros",
+      "Compiler translates C++ to assembly",
+      "Assembler produces an object file (.o)",
+      "Linker combines objects and libraries into an executable",
+      "Loader maps the program and its shared libraries into memory at launch"
+    ],
+    "explainMd": "Preprocessing -> compilation proper -> assembly -> linking happen at build time. Loading happens each time the program is started."
+  },
+  {
+    "id": "b-build-sequence-02",
+    "moduleId": "how-software-is-built",
+    "lessonId": "search-paths-and-loader",
+    "difficulty": "intermediate",
+    "tags": [
+      "loader"
+    ],
+    "title": "Fix a missing shared library",
+    "type": "sequence",
+    "promptMd": "Order the steps to diagnose and fix `error while loading shared libraries: libfoo.so`.",
+    "steps": [
+      "Copy the exact error text and the command that launches the program",
+      "Run `ldd ./app` and find the line with `not found`",
+      "Locate the real file (for example `find / -name \"libfoo.so*\"`)",
+      "Make the loader see it: `LD_LIBRARY_PATH`, an rpath, or a system install",
+      "Re-run `ldd` and the program to confirm"
+    ],
+    "explainMd": "Start from evidence (exact error), then use `ldd` to see which dependency is missing, find where it lives, change the search configuration, and verify with the same tools."
+  },
+  {
+    "id": "b-build-sequence-03",
+    "moduleId": "how-software-is-built",
+    "lessonId": "build-types-and-systems",
+    "difficulty": "intermediate",
+    "tags": [
+      "cmake"
+    ],
+    "title": "CMake build flow",
+    "type": "sequence",
+    "promptMd": "Order the steps of building a project with CMake.",
+    "steps": [
+      "Write `CMakeLists.txt` with `project()` and `add_executable()`",
+      "Configure: `cmake -B build`",
+      "CMake generates build files (Makefiles, Ninja) in `build/`",
+      "Build: `cmake --build build`",
+      "The build tool runs the compiler and linker as needed"
+    ],
+    "explainMd": "CMake first generates build files, then the build tool runs. Only changed files are recompiled on later builds."
+  },
+  {
+    "id": "b-fail-recall-01",
+    "moduleId": "reading-failures",
+    "lessonId": "compile-errors",
+    "difficulty": "basic",
+    "tags": [
+      "compile"
+    ],
+    "title": "Error vs warning",
+    "type": "recall",
+    "promptMd": "What is the difference between a compiler error and a compiler warning?",
+    "answerMd": "An error means no object file is produced. A warning means the compiler produced output but found something suspicious (for example an uninitialized variable); warnings can still point to real bugs."
+  },
+  {
+    "id": "b-fail-recall-02",
+    "moduleId": "reading-failures",
+    "lessonId": "compile-errors",
+    "difficulty": "basic",
+    "tags": [
+      "compile"
+    ],
+    "title": "Which error to read first",
+    "type": "recall",
+    "promptMd": "In a long cascade of compiler errors, which one do you read first and why?",
+    "answerMd": "The first one. After it the compiler guesses how to continue, so later errors are often consequences of the first, not independent problems. Fix or diagnose the first, rebuild, read again."
+  },
+  {
+    "id": "b-fail-recall-03",
+    "moduleId": "reading-failures",
+    "lessonId": "compile-errors",
+    "difficulty": "basic",
+    "tags": [
+      "compile",
+      "escalation"
+    ],
+    "title": "ICE meaning",
+    "type": "recall",
+    "promptMd": "What does \"internal compiler error\" mean, and what should support do?",
+    "answerMd": "The compiler itself crashed or hit an inconsistency. It is not the customer's syntax mistake. Collect the exact command line, compiler version and the preprocessed source (`-E`) and escalate to the compiler team."
+  },
+  {
+    "id": "b-fail-recall-04",
+    "moduleId": "reading-failures",
+    "lessonId": "link-and-load-errors",
+    "difficulty": "basic",
+    "tags": [
+      "link"
+    ],
+    "title": "Undefined reference meaning",
+    "type": "recall",
+    "promptMd": "In one sentence, what does \"undefined reference to X\" mean?",
+    "answerMd": "The linker found code that uses the name X but no object file or library on the command line defines it."
+  },
+  {
+    "id": "b-fail-recall-05",
+    "moduleId": "reading-failures",
+    "lessonId": "link-and-load-errors",
+    "difficulty": "basic",
+    "tags": [
+      "link"
+    ],
+    "title": "Multiple definition meaning",
+    "type": "recall",
+    "promptMd": "What causes \"multiple definition of X\" at link time?",
+    "answerMd": "X is defined in two inputs: the same source linked twice, or a function body (not just a declaration) in a header included by more than one .cpp file."
+  },
+  {
+    "id": "b-fail-recall-06",
+    "moduleId": "reading-failures",
+    "lessonId": "link-and-load-errors",
+    "difficulty": "basic",
+    "tags": [
+      "loader"
+    ],
+    "title": "ldd purpose",
+    "type": "recall",
+    "promptMd": "What does `ldd ./app` show, and which line do you look for?",
+    "answerMd": "The shared libraries the executable needs and where the loader finds them. Look for lines ending in `not found`."
+  },
+  {
+    "id": "b-fail-recall-07",
+    "moduleId": "reading-failures",
+    "lessonId": "runtime-crashes",
+    "difficulty": "intermediate",
+    "tags": [
+      "crash"
+    ],
+    "title": "Exit code 139",
+    "type": "recall",
+    "promptMd": "A shell reports exit status 139 for a crashed program. What does that mean?",
+    "answerMd": "128 + 11: the process was killed by signal 11, SIGSEGV (segmentation fault). Exit status above 128 means \"killed by signal (status - 128)\"."
+  },
+  {
+    "id": "b-fail-recall-08",
+    "moduleId": "reading-failures",
+    "lessonId": "python-failures",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "Read a traceback",
+    "type": "recall",
+    "promptMd": "In which order do you read a Python traceback, and what is on the last line?",
+    "answerMd": "Bottom-up. The last line is the exception type and message. The frame just above it shows where it happened; \"most recent call last\" means the bottom frame is the failing one."
+  },
+  {
+    "id": "b-fail-mcq-01",
+    "moduleId": "reading-failures",
+    "lessonId": "compile-errors",
+    "difficulty": "basic",
+    "tags": [
+      "compile"
+    ],
+    "title": "Fatal error header",
+    "type": "mcq",
+    "promptMd": "Which message indicates a header could not be found?",
+    "choices": [
+      "undefined reference to `vendor_init'",
+      "Segmentation fault",
+      "ModuleNotFoundError: No module named 'vendor'",
+      "fatal error: vendor.h: No such file or directory"
+    ],
+    "correct": [
+      3
+    ],
+    "explainMd": "A missing header stops the preprocessor. \"undefined reference\" is the linker, \"Segmentation fault\" is a run-time signal, and ModuleNotFoundError is Python."
+  },
+  {
+    "id": "b-fail-mcq-02",
+    "moduleId": "reading-failures",
+    "lessonId": "link-and-load-errors",
+    "difficulty": "intermediate",
+    "tags": [
+      "link"
+    ],
+    "title": "Cannot find -lfoo",
+    "type": "mcq",
+    "promptMd": "The linker prints `cannot find -lfoo`. What file name is it searching for?",
+    "choices": [
+      "foo.cpp",
+      "libfoo.dll.config",
+      "libfoo.so or libfoo.a",
+      "foo.h"
+    ],
+    "correct": [
+      2
+    ],
+    "explainMd": "`-lname` expands to `libname.so` (or `libname.a`) searched in the system folders and any `-L` folders. Headers are a compile-stage concern."
+  },
+  {
+    "id": "b-fail-mcq-03",
+    "moduleId": "reading-failures",
+    "lessonId": "runtime-crashes",
+    "difficulty": "intermediate",
+    "tags": [
+      "crash",
+      "cpu"
+    ],
+    "title": "Illegal instruction cause",
+    "type": "mcq",
+    "promptMd": "A program built on a new server crashes with \"Illegal instruction (core dumped)\" on an older server. Most likely cause?",
+    "choices": [
+      "Too many threads",
+      "Code compiled with instruction sets (for example via -march=native) that the older CPU lacks",
+      "A missing semicolon",
+      "A wrong -I path"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "SIGILL means the CPU met an instruction it does not implement. GCC warns that `-march=native` output \"might not run on different machines\". Compare `lscpu` flags on both machines."
+  },
+  {
+    "id": "b-fail-mcq-04",
+    "moduleId": "reading-failures",
+    "lessonId": "python-failures",
+    "difficulty": "intermediate",
+    "tags": [
+      "python",
+      "venv"
+    ],
+    "title": "Module not found cause",
+    "type": "mcq",
+    "promptMd": "Inside an activated virtual environment, `import numpy` raises ModuleNotFoundError although numpy works in the system Python. Best explanation?",
+    "choices": [
+      "numpy was installed for a different interpreter than the venv's",
+      "The Python version is too new for any package",
+      "The program needs a C++ compiler",
+      "The traceback is wrong"
+    ],
+    "correct": [
+      0
+    ],
+    "explainMd": "A venv has its own site-packages. Packages installed into the system Python are not visible. Install with `python -m pip install numpy` after activating, and verify with `sys.executable`."
+  },
+  {
+    "id": "b-fail-mcq-05",
+    "moduleId": "reading-failures",
+    "lessonId": "python-failures",
+    "difficulty": "advanced",
+    "tags": [
+      "python",
+      "pip"
+    ],
+    "title": "ResolutionImpossible",
+    "type": "mcq",
+    "promptMd": "pip prints `ERROR: ResolutionImpossible`. What does it mean?",
+    "choices": [
+      "pip could not reach the internet",
+      "The wheel is corrupted",
+      "Python is not installed",
+      "Two or more requirements demand incompatible versions of a package"
+    ],
+    "correct": [
+      3
+    ],
+    "explainMd": "pip lists the conflicting requirements under \"The conflict is caused by\". Loosen pins or choose different packages. Network and corruption errors have different messages."
+  },
+  {
+    "id": "b-fail-mcq-06",
+    "moduleId": "reading-failures",
+    "lessonId": "repro-and-collect",
+    "difficulty": "intermediate",
+    "tags": [
+      "collect"
+    ],
+    "title": "Best first reply",
+    "type": "mcq",
+    "promptMd": "A customer reports \"the build fails\". Which reply collects the most useful information?",
+    "choices": [
+      "Please send a screenshot of the last line",
+      "Please upgrade to the latest version",
+      "Please send the exact command, the full output saved to a file, the compiler version and OS/CPU details",
+      "Please try reinstalling"
+    ],
+    "correct": [
+      2
+    ],
+    "explainMd": "Exact command + complete output + versions let an engineer reproduce and place the failure in a stage. Screenshots of the last line lose the first error, which is the one that matters."
+  },
+  {
+    "id": "b-fail-explain-01",
+    "moduleId": "reading-failures",
+    "lessonId": "repro-and-collect",
+    "difficulty": "intermediate",
+    "tags": [
+      "triage"
+    ],
+    "title": "Works on laptop, crashes on server",
+    "type": "explain",
+    "promptMd": "A customer says the program runs on their laptop but crashes on the server. How do you approach it?",
+    "rubric": [
+      {
+        "point": "Establishes what \"crashes\" means: exact message and stage (load error, segfault, illegal instruction, exception)",
+        "weight": 2
+      },
+      {
+        "point": "Compares environments: OS, CPU model and instruction sets (lscpu), compiler/library versions, environment variables",
+        "weight": 3
+      },
+      {
+        "point": "Considers load-time library problems (ldd, LD_LIBRARY_PATH) and instruction-set mismatch (-march=native)",
+        "weight": 3
+      },
+      {
+        "point": "Asks how it is launched on the server (scheduler, container) and what input is used",
+        "weight": 1
+      },
+      {
+        "point": "Tries to reproduce with a minimal example and escalates with versions and logs",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "First I need the exact failure, because \"crashes\" covers several things. If the message is \"error while loading shared libraries\", the build is fine and the server lacks a library or the search path; `ldd ./app` shows what is missing. If it is \"Illegal instruction\", the binary probably uses CPU instructions the server lacks, for example from `-march=native`, so I compare `lscpu` flags and the build flags. If it is a segmentation fault, I ask for a backtrace from a `-g` build and whether it repeats with the same input. In all cases I compare OS release, compiler and library versions, relevant environment variables and how the job is launched (a scheduler or container may not inherit the interactive environment). Then I try to reproduce on a similar machine with a minimal example and put the versions, command and logs in the escalation.",
+    "followUps": [
+      "What would you ask if the message is just \"Killed\"?",
+      "How do you tell a load error from a link error?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-fail-explain-02",
+    "moduleId": "reading-failures",
+    "lessonId": "repro-and-collect",
+    "difficulty": "advanced",
+    "tags": [
+      "escalation"
+    ],
+    "title": "Escalation to compiler team",
+    "type": "explain",
+    "promptMd": "What would you put in an escalation to the compiler team about a build that now fails after a compiler upgrade?",
+    "rubric": [
+      {
+        "point": "One-line title with stage, symptom and versions",
+        "weight": 1
+      },
+      {
+        "point": "Exact compiler versions (old working, new failing), OS, CPU",
+        "weight": 2
+      },
+      {
+        "point": "Exact command line and complete output; first error quoted",
+        "weight": 2
+      },
+      {
+        "point": "Minimal reproducer or preprocessed source (-E) and confirmation it fails on a clean machine",
+        "weight": 3
+      },
+      {
+        "point": "What was already ruled out (flags, -O0, other compiler) and a labeled hypothesis, not a guess stated as fact",
+        "weight": 2
+      }
+    ],
+    "modelAnswerMd": "Title: \"ICE in template instantiation, compiler X.Y, works in X.Z\". Body: what the customer is trying to do; the exact compiler versions that work and fail; OS and CPU; the full command line and the complete output with the first error quoted. Attach a minimal reproducer, or the preprocessed source made with `-E`, and say whether it fails on a clean machine, to rule out the customer's environment. List what I ruled out: other optimization levels, other flags, another compiler. If I have a hypothesis, I label it as one. Finally, state what I need from engineering (diagnosis, workaround, fix version) and the customer's deadline. Long logs are attached, not pasted.",
+    "followUps": [
+      "How do you shrink a 40,000-line project to a reproducer?",
+      "Why compare against the previous version?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-fail-explain-03",
+    "moduleId": "reading-failures",
+    "lessonId": "compile-errors",
+    "difficulty": "basic",
+    "tags": [
+      "compile"
+    ],
+    "title": "Why the first error matters",
+    "type": "explain",
+    "promptMd": "A customer pastes 200 lines of compiler errors. Explain how you read them and what you reply.",
+    "rubric": [
+      {
+        "point": "Identify the first real error (file:line:column, error:) and ignore the cascade after it",
+        "weight": 3
+      },
+      {
+        "point": "Explains that the compiler guesses after the first error, so later errors are often consequences",
+        "weight": 2
+      },
+      {
+        "point": "Reads the message text: undeclared identifier, missing include, type mismatch, missing semicolon",
+        "weight": 2
+      },
+      {
+        "point": "Asks for the full output saved to a file, the exact command, compiler version and -std flag",
+        "weight": 2
+      }
+    ],
+    "modelAnswerMd": "I search the output for the first line containing `error:` and read file, line and column. Everything after it may be fallout: once the compiler cannot make sense of one declaration, it produces follow-on errors about names that depend on it. I read the message itself; GCC often tells you what to fix, such as \"did you forget to #include <vector>?\" or \"did you mean total?\". I reply by quoting that first error, saying what it means, and asking for the full output saved with `2> build.log` if I do not already have it, plus the exact command, the compiler version and the `-std=` value. I only look at later errors if the first is fixed and they remain.",
+    "followUps": [
+      "What if the first error is in a system header?",
+      "What is the difference between error and warning?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-fail-explain-04",
+    "moduleId": "reading-failures",
+    "lessonId": "python-failures",
+    "difficulty": "intermediate",
+    "tags": [
+      "python"
+    ],
+    "title": "Python environment confusion",
+    "type": "explain",
+    "promptMd": "A customer installed a package successfully but their script says ModuleNotFoundError. Explain the likely causes and how you would check.",
+    "rubric": [
+      {
+        "point": "The script runs under a different interpreter than the one pip installed into",
+        "weight": 3
+      },
+      {
+        "point": "Virtual environment not activated, or a different venv, system Python, conda",
+        "weight": 2
+      },
+      {
+        "point": "Checks: which python, sys.executable, python -m pip list / pip show",
+        "weight": 2
+      },
+      {
+        "point": "Fix: python -m pip install using the same interpreter; avoid bare pip",
+        "weight": 2
+      },
+      {
+        "point": "Mentions package name differing from import name or an install error as other causes",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "The most common cause is two Pythons: pip installed the package for one and the script runs on the other. I ask for `which python`, `python -c \"import sys; print(sys.executable)\"` and `python -m pip list` from the same terminal and from however the script is launched. If the executable is the system Python while the customer believes a virtual environment is active, the activation did not apply (a different shell, an IDE, or a service). The fix is to install with `python -m pip install <package>` using that interpreter, since `python -m pip` guarantees the same Python. Less common causes: the import name differs from the install name, or the install failed earlier and the error was missed in the output.",
+    "followUps": [
+      "Why prefer python -m pip over pip?",
+      "How does a venv change sys.path?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-fail-diagnose-01",
+    "moduleId": "reading-failures",
+    "lessonId": "compile-errors",
+    "difficulty": "basic",
+    "tags": [
+      "compile"
+    ],
+    "title": "Compile cascade after first error",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "error",
+      "language": "text",
+      "text": "$ g++ -std=c++17 -c c2.cpp\nc2.cpp: In function 'int main()':\nc2.cpp:3:17: error: invalid conversion from 'const char*' to 'int' [-fpermissive]\n    3 |     int count = \"three\";\n      |                 ^~~~~~~\n      |                 |\n      |                 const char*\nc2.cpp:4:31: error: expected ';' before 'return'\n    4 |     std::cout << count << \"\\n\"\n      |                               ^\n      |                               ;\n    5 |     return 0;\n      |     ~~~~~~"
+    },
+    "questionMd": "Which stage produced this? How many independent problems are there, and what would you tell the customer?",
+    "expectedFindings": [
+      {
+        "point": "Compile stage (file:line:column, \"error:\"); no object file produced",
+        "weight": 2
+      },
+      {
+        "point": "First error: assigning a string literal to an int (type mismatch); message names both types",
+        "weight": 3
+      },
+      {
+        "point": "Second error: missing semicolon at the end of line 4; here an independent mistake, though in general later errors may be consequences",
+        "weight": 2
+      },
+      {
+        "point": "Advice: fix the first, then the second, rebuild; ask for the full output rather than the tail",
+        "weight": 1
+      }
+    ],
+    "askFor": [
+      "Full source of the file",
+      "Compiler version and -std flag",
+      "Whether other errors appear above line 3"
+    ],
+    "modelAnswerMd": "This is the **compile** stage: each message has a file, line and column and the word `error`. The first error, at line 3, is a type mismatch: the string literal `\"three\"` (type `const char*`) cannot be stored in an `int`. The compiler spells out both types. The second error, at line 4, is a missing semicolon after the `std::cout` statement. In this tiny file the two are independent, but the habit stays: fix the first, rebuild, and only then trust the next. Tell the customer to correct the assignment (use `std::string` for text or an integer for the number) and add the semicolon."
+  },
+  {
+    "id": "b-fail-diagnose-02",
+    "moduleId": "reading-failures",
+    "lessonId": "compile-errors",
+    "difficulty": "basic",
+    "tags": [
+      "compile",
+      "include"
+    ],
+    "title": "Missing include for std::vector",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "error",
+      "language": "text",
+      "text": "inc.cpp: In function 'int main()':\ninc.cpp:2:10: error: 'vector' is not a member of 'std'\n    2 |     std::vector<int> v;\n      |          ^~~~~~\ninc.cpp:1:1: note: 'std::vector' is defined in header '<vector>'; did you forget to '#include <vector>'?\n  +++ |+#include <vector>\n    1 | int main() {\ninc.cpp:2:17: error: expected primary-expression before 'int'\n    2 |     std::vector<int> v;\n      |                 ^~~\ninc.cpp:3:5: error: 'v' was not declared in this scope\n    3 |     v.push_back(1);\n      |     ^"
+    },
+    "questionMd": "What is the root cause, which lines are consequences, and why might the customer say \"it compiled with the old compiler\"?",
+    "expectedFindings": [
+      {
+        "point": "Root cause: <vector> is not included (first error and the note say so)",
+        "weight": 3
+      },
+      {
+        "point": "The later errors (expected primary-expression, v not declared) are consequences of the failed declaration",
+        "weight": 2
+      },
+      {
+        "point": "Older toolchains may have included <vector> indirectly through another header; relying on that is fragile and the fix is to add the include",
+        "weight": 3
+      },
+      {
+        "point": "Fix: add #include <vector>; no compiler bug needs reporting",
+        "weight": 1
+      }
+    ],
+    "askFor": [
+      "The previous and current compiler and standard library versions",
+      "The includes at the top of the real source file",
+      "Compile command including -std"
+    ],
+    "modelAnswerMd": "The first error and the note beneath it give the answer: `std::vector` is defined in `<vector>` and the file never includes it. The next two errors are fallout because `v` was never successfully declared. A program can build with an older compiler because another standard header used to include `<vector>` internally; a newer standard library may have removed that dependency. This is a source portability problem on the customer's side, not a compiler regression. The fix is `#include <vector>` at the top of the file (and similarly for other standard headers they use)."
+  },
+  {
+    "id": "b-fail-diagnose-03",
+    "moduleId": "reading-failures",
+    "lessonId": "link-and-load-errors",
+    "difficulty": "intermediate",
+    "tags": [
+      "link"
+    ],
+    "title": "Multiple definition at link",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "error",
+      "language": "text",
+      "text": "$ g++ -c util.cpp && g++ -c util.cpp -o util2.o\n$ g++ main.cpp util.o util2.o -o app\n/usr/bin/ld: util2.o: in function `square(int)':\nutil.cpp:(.text+0x0): multiple definition of `square(int)'; util.o:util.cpp:(.text+0x0): first defined here\ncollect2: error: ld returned 1 exit status"
+    },
+    "questionMd": "What stage is this, what is the cause, and how do you fix it?",
+    "expectedFindings": [
+      {
+        "point": "Link stage (ld, collect2); there is no compile error",
+        "weight": 2
+      },
+      {
+        "point": "square(int) is defined in two inputs: util.o and util2.o are both built from util.cpp",
+        "weight": 3
+      },
+      {
+        "point": "Fix: pass each object once; in real projects also check for function bodies defined in headers and for duplicated sources in the build file",
+        "weight": 3
+      },
+      {
+        "point": "Both locations are printed (util.o first defined here), which tells you which inputs conflict",
+        "weight": 1
+      }
+    ],
+    "askFor": [
+      "The full link command or Makefile/CMake source list",
+      "Whether any header contains function definitions",
+      "Whether libraries listed also contain the same objects"
+    ],
+    "modelAnswerMd": "This is a **link** failure. The linker found two definitions of `square(int)`, one in `util.o` and one in `util2.o`; the message names both. Here both objects were made from the same `util.cpp` and then both were passed, so the fix is to link it once. In a real project the usual causes are a source file listed twice in the build file (for example both explicitly and through a glob), or a function whose body lives in a header that two .cpp files include; make such functions `inline` or move the body to a .cpp. Ask for the link command and the list of sources."
+  },
+  {
+    "id": "b-fail-diagnose-04",
+    "moduleId": "reading-failures",
+    "lessonId": "link-and-load-errors",
+    "difficulty": "intermediate",
+    "tags": [
+      "link",
+      "intel"
+    ],
+    "title": "Cannot find -lmkl_rt",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "error",
+      "language": "text",
+      "text": "$ g++ -std=c++17 main.o util.o -lmkl_rt -o app\n/usr/bin/ld: cannot find -lmkl_rt: No such file or directory\ncollect2: error: ld returned 1 exit status\n\n$ echo $LD_LIBRARY_PATH\n\n$ ls /opt/intel/oneapi 2>&1 | head -3\nls: cannot access '/opt/intel/oneapi': No such file or directory"
+    },
+    "questionMd": "What stage fails and what does the customer's environment output suggest? What do you ask next?",
+    "expectedFindings": [
+      {
+        "point": "Link stage: the linker cannot find a file named libmkl_rt.so or libmkl_rt.a on its search path",
+        "weight": 3
+      },
+      {
+        "point": "LD_LIBRARY_PATH is empty and the default oneAPI install folder does not exist: the product may not be installed here or is installed elsewhere / setup script not run",
+        "weight": 3
+      },
+      {
+        "point": "Next steps: find where libmkl_rt actually lives (find), add -L, or install the product; if installed, source the environment setup script in this shell",
+        "weight": 2
+      },
+      {
+        "point": "Note that LD_LIBRARY_PATH affects load time, but link needs -L (or LIBRARY_PATH set by the environment scripts)",
+        "weight": 1
+      }
+    ],
+    "askFor": [
+      "Where the customer installed the toolkit (or whether it is installed)",
+      "Output of `find / -name \"libmkl_rt*\" 2>/dev/null`",
+      "The full link line and whether an environment setup script was sourced",
+      "Product release number"
+    ],
+    "modelAnswerMd": "The failing stage is **link**: `ld` looks for `libmkl_rt.so` or `libmkl_rt.a` and finds neither in its search folders. The customer's shell shows nothing set in `LD_LIBRARY_PATH` and the default install folder for the toolkit does not exist, which suggests the library is not installed on this machine, or is installed in a non-default folder and the environment script was never sourced. Ask where it is installed and run a `find` for the library file. If it exists, add its folder with `-L` (or source the vendor environment script, which sets paths) and rerun. If it does not, the install is missing. Note that `LD_LIBRARY_PATH` helps the loader at run time; the linker needs `-L` or the vendor script's settings."
+  },
+  {
+    "id": "b-fail-diagnose-05",
+    "moduleId": "reading-failures",
+    "lessonId": "link-and-load-errors",
+    "difficulty": "intermediate",
+    "tags": [
+      "loader"
+    ],
+    "title": "Shared library missing at launch",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "output",
+      "language": "text",
+      "text": "$ g++ m2.cpp -Llib -lsq -o app2     # succeeds\n$ ./app2\n./app2: error while loading shared libraries: libsq.so: cannot open shared object file: No such file or directory\n$ echo $?\n127\n$ ldd app2 | grep -E \"sq|not found\"\n\tlibsq.so => not found\n$ LD_LIBRARY_PATH=lib ./app2\n49"
+    },
+    "questionMd": "Explain the sequence: why did the build succeed, why did the launch fail, and what does the last command prove?",
+    "expectedFindings": [
+      {
+        "point": "Build/link stage succeeded: -Llib let the linker find libsq.so",
+        "weight": 2
+      },
+      {
+        "point": "Load stage failed: the loader does not use -L; ldd shows libsq.so => not found",
+        "weight": 3
+      },
+      {
+        "point": "The last command proves the program and library are fine; only the loader search path was missing",
+        "weight": 2
+      },
+      {
+        "point": "Permanent fixes: rpath at link time (-Wl,-rpath), a system install, or environment setup in the launching context",
+        "weight": 2
+      }
+    ],
+    "askFor": [
+      "How the program is deployed (copied to another machine?)",
+      "The full link command",
+      "Whether the library folder is relative to the working directory"
+    ],
+    "modelAnswerMd": "The link succeeded because `-Llib` told the linker where `libsq.so` is. At launch the loader searches again with its own list, which does not include `lib`, so it fails with \"cannot open shared object file\" and the shell reports status 127. `ldd` confirms: `libsq.so => not found`. The last command sets `LD_LIBRARY_PATH=lib` for one run and the program prints 49, proving the executable and library are fine and only the search path was missing. A durable fix is an rpath (`-Wl,-rpath,'$ORIGIN/lib'`), installing into a standard folder, or setting the variable in whatever launches the program."
+  },
+  {
+    "id": "b-fail-diagnose-06",
+    "moduleId": "reading-failures",
+    "lessonId": "runtime-crashes",
+    "difficulty": "intermediate",
+    "tags": [
+      "crash"
+    ],
+    "title": "Segfault with backtrace",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "log",
+      "language": "text",
+      "text": "$ ./seg\nSegmentation fault\n$ echo $?\n139\n$ gdb -batch -ex run -ex bt ./seg\nProgram received signal SIGSEGV, Segmentation fault.\n0x0000555555555282 in sum (p=0x55555556b2b0, n=10) at seg.cpp:5\n5\t    for (int i = 0; i <= n; ++i) t += p[i * 1000000];\n#0  0x0000555555555282 in sum (p=0x55555556b2b0, n=10) at seg.cpp:5\n#1  0x0000555555555304 in main () at seg.cpp:10"
+    },
+    "questionMd": "What does exit code 139 mean, where did the program die, and what is a plausible cause? What would you ask for?",
+    "expectedFindings": [
+      {
+        "point": "139 = 128 + 11: killed by signal 11, SIGSEGV, invalid memory access",
+        "weight": 2
+      },
+      {
+        "point": "Crash is in function sum at seg.cpp line 5, called from main line 10; line numbers exist because the build used -g",
+        "weight": 3
+      },
+      {
+        "point": "Plausible cause: loop reads outside the array (i <= n with a huge stride) - customer code bug, not a toolkit bug",
+        "weight": 3
+      },
+      {
+        "point": "Ask: reproducible with same input? release build behavior? source of sum() and how p/n were obtained",
+        "weight": 1
+      }
+    ],
+    "askFor": [
+      "The source of seg.cpp around the failing function",
+      "Whether the crash occurs with the same input every time and in the release build",
+      "Compiler version and flags",
+      "Optionally a run under valgrind or with -fsanitize=address"
+    ],
+    "modelAnswerMd": "139 means signal 11 (SIGSEGV): the program accessed memory it does not own. The backtrace, available because the program was built with `-g`, shows the crash in `sum` at `seg.cpp:5`, called from `main` at line 10. Line 5 loops with `i <= n` and indexes `p[i * 1000000]`: both the off-by-one bound and the huge stride read far beyond a ten-element array. That is a bug in the customer's code. I would confirm that it reproduces with the same input, ask for the source and flags, and suggest an address sanitizer build (`-fsanitize=address`) or valgrind to catch such reads early."
+  },
+  {
+    "id": "b-fail-diagnose-07",
+    "moduleId": "reading-failures",
+    "lessonId": "runtime-crashes",
+    "difficulty": "advanced",
+    "tags": [
+      "crash",
+      "cpu"
+    ],
+    "title": "Illegal instruction on older CPU",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "log",
+      "language": "text",
+      "text": "# build server (cpu: model name Intel(R) Xeon(R) Platinum, flags include avx2 avx512f)\n$ g++ -O3 -march=native -o solver solver.cpp\n$ ./solver case1.dat\nSolved in 12.4 s\n\n# customer production host\n$ ./solver case1.dat\nIllegal instruction (core dumped)\n$ grep -o -m1 -w -E \"avx2|avx512f\" /proc/cpuinfo | sort -u\navx2"
+    },
+    "questionMd": "What is wrong and what are the options?",
+    "expectedFindings": [
+      {
+        "point": "Run-time failure by signal 4 (SIGILL): CPU met an instruction it does not support",
+        "weight": 2
+      },
+      {
+        "point": "The binary was built with -march=native on a machine with AVX-512; the production host shows avx2 only, no avx512f",
+        "weight": 3
+      },
+      {
+        "point": "GCC documents that -march=native output may not run on other machines",
+        "weight": 1
+      },
+      {
+        "point": "Fix: build for the lowest common target (for example -mavx2, or a baseline) or build on the target; or use runtime dispatch",
+        "weight": 3
+      }
+    ],
+    "askFor": [
+      "lscpu from both machines",
+      "Exact build flags and compiler version",
+      "Whether any prebuilt libraries were used and how they were built",
+      "Which CPU models the product must support"
+    ],
+    "modelAnswerMd": "The build host supports AVX-512 and the customer's production host reports only AVX2. Because `-march=native` lets the compiler use everything the build machine supports, the binary contains AVX-512 instructions; the production CPU cannot execute them, so the kernel kills the process with SIGILL (\"Illegal instruction\"). GCC's documentation warns that such a result \"might not run on different machines\". Options: build with a baseline that all target machines support (for example `-mavx2`), build on the production CPU type, or use code that selects instruction sets at run time. Ask for `lscpu` from both hosts and the supported-CPU requirement."
+  },
+  {
+    "id": "b-fail-diagnose-08",
+    "moduleId": "reading-failures",
+    "lessonId": "python-failures",
+    "difficulty": "intermediate",
+    "tags": [
+      "python",
+      "venv"
+    ],
+    "title": "ModuleNotFoundError in a venv",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "log",
+      "language": "text",
+      "text": "$ source .venv/bin/activate\n(.venv) $ python app.py\nTraceback (most recent call last):\n  File \"/home/dev/proj/app.py\", line 1, in <module>\n    import numpy as np\nModuleNotFoundError: No module named 'numpy'\n(.venv) $ pip --version\npip 23.0.1 from /usr/lib/python3/dist-packages/pip (python 3.11)\n(.venv) $ python -c \"import sys; print(sys.executable)\"\n/home/dev/proj/.venv/bin/python\n(.venv) $ /usr/bin/python3 -m pip list | grep -i numpy\nnumpy        1.24.2"
+    },
+    "questionMd": "Why does the import fail although numpy is installed? What is the fix?",
+    "expectedFindings": [
+      {
+        "point": "The traceback is bottom-up: ModuleNotFoundError for numpy in the first line of the customer's own script",
+        "weight": 1
+      },
+      {
+        "point": "pip points to /usr/lib/python3/dist-packages (system), not the venv: numpy was installed into the system Python",
+        "weight": 3
+      },
+      {
+        "point": "python is the venv interpreter (.venv/bin/python) whose site-packages lacks numpy",
+        "weight": 2
+      },
+      {
+        "point": "Fix: python -m pip install numpy while the venv is active (or fix PATH so pip is the venv one); verify with python -m pip list",
+        "weight": 3
+      }
+    ],
+    "askFor": [
+      "Output of `which pip` and `which python`",
+      "The install command and its full output",
+      "Python version of venv and system",
+      "requirements file if one exists"
+    ],
+    "modelAnswerMd": "The traceback ends in `ModuleNotFoundError: No module named 'numpy'`, in the customer's own script. The two checks that follow show the cause: `pip --version` points at `/usr/lib/python3/dist-packages`, which is the system installation, while `sys.executable` is the venv's interpreter. So numpy was installed into the system Python (the last command shows it there), and the venv, which has its own `site-packages`, never received it. Fix: with the venv active run `python -m pip install numpy` (the `python -m pip` form ties pip to the interpreter), then confirm with `python -m pip list`. Ask where the plain `pip` on PATH comes from, since that is what misled the install."
+  },
+  {
+    "id": "b-fail-diagnose-09",
+    "moduleId": "reading-failures",
+    "lessonId": "python-failures",
+    "difficulty": "advanced",
+    "tags": [
+      "python",
+      "pip"
+    ],
+    "title": "pip dependency conflict",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "output",
+      "language": "text",
+      "text": "$ python -m pip install \"requests==2.31.0\" \"urllib3<1.21\"\nINFO: pip is looking at multiple versions of requests to determine which version is compatible with other requirements. This could take a while.\nERROR: Cannot install requests==2.31.0 and urllib3<1.21 because these package versions have conflicting dependencies.\n\nThe conflict is caused by:\n    The user requested urllib3<1.21\n    requests 2.31.0 depends on urllib3<3 and >=1.21.1\n\nTo fix this you could try to:\n1. loosen the range of package versions you've specified\n2. remove package versions to allow pip attempt to solve the dependency conflict\n\nERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/#dealing-with-dependency-conflicts"
+    },
+    "questionMd": "What exactly conflicts, and what are the options? Is this a bug in pip?",
+    "expectedFindings": [
+      {
+        "point": "The requirements conflict: customer pinned urllib3<1.21, while requests 2.31.0 needs urllib3>=1.21.1,<3",
+        "weight": 3
+      },
+      {
+        "point": "Not a pip bug; pip is correctly reporting that no version satisfies both (ResolutionImpossible)",
+        "weight": 2
+      },
+      {
+        "point": "Options: loosen or remove the urllib3 pin; use a different requests version compatible with the pin; or reconsider the package set",
+        "weight": 3
+      },
+      {
+        "point": "Check why the pin exists (an old requirements file) and use a clean virtual environment",
+        "weight": 1
+      }
+    ],
+    "askFor": [
+      "The requirements file(s) and where the urllib3 pin comes from",
+      "pip --version and Python version",
+      "Whether a constraints file is in use",
+      "Full output of the install command"
+    ],
+    "modelAnswerMd": "The \"conflict is caused by\" block is the useful part: the customer asked for `urllib3<1.21` while `requests 2.31.0` declares that it needs `urllib3<3,>=1.21.1`. No version can satisfy both, so pip stops with `ResolutionImpossible`. This is pip working correctly. The documented ways out are to loosen or remove the top-level pin, to choose a version of the other package that accepts the pinned one, or to accept that the combination cannot work. Ask where the pin came from; old requirements files and constraints files are common sources. Retry in a fresh virtual environment after changing the requirement."
+  },
+  {
+    "id": "b-fail-sequence-01",
+    "moduleId": "reading-failures",
+    "lessonId": "compile-errors",
+    "difficulty": "intermediate",
+    "tags": [
+      "triage"
+    ],
+    "title": "Triage a build failure",
+    "type": "sequence",
+    "promptMd": "Order the steps for triaging a customer's build failure.",
+    "steps": [
+      "Get the full output and exact command saved to a file",
+      "Find the first line containing `error` (or `ld:`)",
+      "Decide the stage: preprocess, compile, link, or run/load",
+      "Read the message and check the matching causes (include path, declaration, library, environment)",
+      "Reduce to a minimal reproducer and collect versions",
+      "Reply or escalate with command, output, versions and the example"
+    ],
+    "explainMd": "Evidence first, stage second, cause third, then a minimal case. Escalating before establishing the stage wastes the engineer's time."
+  },
+  {
+    "id": "b-fail-sequence-02",
+    "moduleId": "reading-failures",
+    "lessonId": "python-failures",
+    "difficulty": "basic",
+    "tags": [
+      "python",
+      "venv"
+    ],
+    "title": "Set up and verify a Python environment",
+    "type": "sequence",
+    "promptMd": "Order the steps for setting up a clean Python environment and checking it.",
+    "steps": [
+      "`python -m venv .venv`",
+      "`source .venv/bin/activate`",
+      "`python -m pip install -r requirements.txt`",
+      "`python -m pip list` to check installed versions",
+      "Run the script with `python app.py`"
+    ],
+    "explainMd": "Create, activate, install with the same interpreter, verify, then run. Activation is per terminal session."
+  },
+  {
+    "id": "b-perf-recall-01",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "time-and-hotspots",
+    "difficulty": "basic",
+    "tags": [
+      "time"
+    ],
+    "title": "Wall vs CPU time",
+    "type": "recall",
+    "promptMd": "Define wall time and CPU time, and say what `real`, `user`, `sys` mean in the `time` command.",
+    "answerMd": "Wall time is elapsed clock time (`real`). CPU time is the total time processors spent executing for the program: `user` in the program's own code, `sys` in the operating system on its behalf. CPU time can exceed wall time with several threads."
+  },
+  {
+    "id": "b-perf-recall-02",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "time-and-hotspots",
+    "difficulty": "basic",
+    "tags": [
+      "time"
+    ],
+    "title": "Program waiting sign",
+    "type": "recall",
+    "promptMd": "In `time` output, what pattern shows a program that mostly waits rather than computes?",
+    "answerMd": "`real` is much larger than `user + sys` (for example real 2.0 s, user 0.01 s). It is waiting on I/O, network, a lock or a timer."
+  },
+  {
+    "id": "b-perf-recall-03",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "time-and-hotspots",
+    "difficulty": "basic",
+    "tags": [
+      "profiling"
+    ],
+    "title": "What is a hotspot",
+    "type": "recall",
+    "promptMd": "What is a hotspot and how does a sampling profiler find one?",
+    "answerMd": "A hotspot is code where a large share of the time is spent. A sampling profiler interrupts the program many times per second and records which function is running (and its call stack); functions seen most often are the hotspots."
+  },
+  {
+    "id": "b-perf-recall-04",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "simd-threads-memory",
+    "difficulty": "basic",
+    "tags": [
+      "simd"
+    ],
+    "title": "What is SIMD",
+    "type": "recall",
+    "promptMd": "What does SIMD stand for and what does it do?",
+    "answerMd": "Single instruction, multiple data: one instruction processes several numbers at once (a vector), for example eight 32-bit floats in a 256-bit AVX2 register."
+  },
+  {
+    "id": "b-perf-recall-05",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "simd-threads-memory",
+    "difficulty": "intermediate",
+    "tags": [
+      "memory"
+    ],
+    "title": "Memory-bound meaning",
+    "type": "recall",
+    "promptMd": "What does \"memory-bound\" mean, and what happens when you add more threads to a memory-bound loop?",
+    "answerMd": "The loop is limited by how fast data can be delivered from memory, not by arithmetic. More threads help only until memory bandwidth is saturated; then speedup flattens."
+  },
+  {
+    "id": "b-perf-recall-06",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "simd-threads-memory",
+    "difficulty": "intermediate",
+    "tags": [
+      "cpu",
+      "flags"
+    ],
+    "title": "march=native risk",
+    "type": "recall",
+    "promptMd": "What does GCC say about code built with `-march=native`?",
+    "answerMd": "It enables all instruction subsets supported by the local machine, and \"the result might not run on different machines\"."
+  },
+  {
+    "id": "b-perf-recall-07",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "benchmarks-and-regressions",
+    "difficulty": "basic",
+    "tags": [
+      "math-libraries"
+    ],
+    "title": "BLAS and LAPACK",
+    "type": "recall",
+    "promptMd": "What are BLAS and LAPACK?",
+    "answerMd": "Standard interfaces for linear algebra: BLAS covers vector and matrix operations (levels 1-3); LAPACK builds higher-level routines such as solving linear systems on top. Different libraries implement the same interfaces with different speeds."
+  },
+  {
+    "id": "b-perf-mcq-01",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "time-and-hotspots",
+    "difficulty": "intermediate",
+    "tags": [
+      "time"
+    ],
+    "title": "user greater than real",
+    "type": "mcq",
+    "promptMd": "A run reports `real 0m0.72s user 0m2.70s`. What is the most likely explanation?",
+    "choices": [
+      "It ran in a debug build",
+      "About four threads ran in parallel on separate cores",
+      "The clock is wrong",
+      "The program was waiting for disk"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "CPU time adds across cores: 2.70 / 0.72 is about 3.75 cores busy. Waiting would make real larger than user + sys."
+  },
+  {
+    "id": "b-perf-mcq-02",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "time-and-hotspots",
+    "difficulty": "basic",
+    "tags": [
+      "triage"
+    ],
+    "title": "First action for slow program",
+    "type": "mcq",
+    "promptMd": "A customer says \"the program is slow\". What is the best first step?",
+    "choices": [
+      "Measure where the time goes (real vs user/sys, then profile)",
+      "Rewrite it in another language",
+      "Add more threads",
+      "Reinstall the compiler"
+    ],
+    "correct": [
+      0
+    ],
+    "explainMd": "You need evidence before choosing a cure. Waiting, one hot function, and poor thread scaling all have different fixes."
+  },
+  {
+    "id": "b-perf-mcq-03",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "simd-threads-memory",
+    "difficulty": "intermediate",
+    "tags": [
+      "simd",
+      "cpu"
+    ],
+    "title": "AVX2 on old CPU",
+    "type": "mcq",
+    "promptMd": "Which statement about instruction sets is correct?",
+    "choices": [
+      "AVX2 and AVX-512 are the same set",
+      "Vectorization is always disabled by -O3",
+      "Instruction sets only matter for GPUs",
+      "A binary using AVX-512 instructions cannot run on a CPU that lacks them"
+    ],
+    "correct": [
+      3
+    ],
+    "explainMd": "The CPU raises \"Illegal instruction\" when it meets unsupported instructions. Compare `lscpu` flags between the build and run machines."
+  },
+  {
+    "id": "b-perf-mcq-04",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "benchmarks-and-regressions",
+    "difficulty": "intermediate",
+    "tags": [
+      "benchmark"
+    ],
+    "title": "Valid benchmark comparison",
+    "type": "mcq",
+    "promptMd": "Which benchmark comparison is valid?",
+    "choices": [
+      "One run on a laptop versus one on a loaded server",
+      "First run after boot versus a warmed run",
+      "Old and new compiler, same flags, same machine and input, median of five runs",
+      "Old compiler -O2 versus new compiler -O0"
+    ],
+    "correct": [
+      2
+    ],
+    "explainMd": "A comparison must differ in one factor. The others vary flags, machines, load or warm-up."
+  },
+  {
+    "id": "b-perf-mcq-05",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "benchmarks-and-regressions",
+    "difficulty": "advanced",
+    "tags": [
+      "threads",
+      "math-libraries"
+    ],
+    "title": "Small matrices and threads",
+    "type": "mcq",
+    "promptMd": "A threaded math library is slower than a single-threaded one on very small matrices. Why is that plausible?",
+    "choices": [
+      "Memory bandwidth is infinite",
+      "Thread start-up and coordination cost exceeds the work",
+      "Small matrices cannot be vectorized at all",
+      "BLAS does not support small matrices"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "Overheads are fixed costs; for tiny problems they dominate the useful arithmetic. Check matrix sizes and thread counts before blaming the library."
+  },
+  {
+    "id": "b-perf-explain-01",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "time-and-hotspots",
+    "difficulty": "intermediate",
+    "tags": [
+      "profiling"
+    ],
+    "title": "Reading a profile",
+    "type": "explain",
+    "promptMd": "A customer sends a hotspot summary. Explain what a sampling profile tells you and what it does not.",
+    "rubric": [
+      {
+        "point": "Sampling interrupts the running program and records the function and call stack; many samples give a statistical picture",
+        "weight": 2
+      },
+      {
+        "point": "Shows which functions/modules consume the largest share of CPU time (hotspots), self time vs including callees",
+        "weight": 2
+      },
+      {
+        "point": "Tells whether time is in customer code or in a library, which decides who investigates",
+        "weight": 2
+      },
+      {
+        "point": "Does not show why the code is slow or how much faster it could be; does not explain waiting unless wait time is reported",
+        "weight": 2
+      },
+      {
+        "point": "Needs a representative workload and a release build with symbols (-g)",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "A sampling profiler stops the program many times a second and notes which function is running and who called it. After thousands of samples, the share of samples in each function approximates its share of CPU time, so the top rows are the hotspots. The profile tells me whether the time sits in the customer's code or inside a library, which decides who investigates, and it shows self time versus time including callees. It does not tell me why the function is slow, or how much faster it could be: a hotspot may already be efficient and simply be called too often. It also hides waiting time unless the tool reports it. The profile must come from a representative input and a release build with symbols, or function names and line numbers will be missing.",
+    "followUps": [
+      "What is the difference with an instrumenting profiler?",
+      "What would you do if the top entry is [unknown]?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-perf-explain-02",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "simd-threads-memory",
+    "difficulty": "advanced",
+    "tags": [
+      "simd"
+    ],
+    "title": "Why instruction sets matter",
+    "type": "explain",
+    "promptMd": "Explain SIMD, AVX2 and AVX-512 and why instruction sets matter for support cases.",
+    "rubric": [
+      {
+        "point": "SIMD: one instruction operates on several values; wider registers process more values per instruction",
+        "weight": 2
+      },
+      {
+        "point": "AVX2 is 256-bit, AVX-512 is 512-bit; availability depends on CPU model",
+        "weight": 2
+      },
+      {
+        "point": "Compiler flags decide which sets are used (-mavx2, -mavx512f, -march=native)",
+        "weight": 2
+      },
+      {
+        "point": "Mismatch causes \"Illegal instruction\" when run on an older CPU; native builds may not run elsewhere",
+        "weight": 3
+      },
+      {
+        "point": "Tell: compare lscpu flags on build and run machines; libraries may choose code paths at run time",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "SIMD means single instruction, multiple data: instead of adding two numbers, one instruction adds a whole vector of them. AVX2 registers are 256 bits wide, so eight 32-bit floats at a time; AVX-512 registers are 512 bits wide, sixteen at a time. Not every CPU has every set, and the compiler uses a set only if flags allow: `-mavx2`, `-mavx512f`, or `-march=native`, which uses everything the build machine has. For support the consequence is twofold. If the binary uses more than the CPU provides, it dies with \"Illegal instruction\". If it uses less than the CPU offers, it is correct but slower. So I compare `lscpu` flags on the build and run machines and look at the compile flags. Math libraries often pick a code path when the program starts.",
+    "followUps": [
+      "Is wider always faster?",
+      "How can you see whether a loop was vectorized?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-perf-explain-03",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "benchmarks-and-regressions",
+    "difficulty": "intermediate",
+    "tags": [
+      "regression"
+    ],
+    "title": "Slower after the upgrade",
+    "type": "explain",
+    "promptMd": "A customer says a program got slower after upgrading a toolkit. How do you handle the case?",
+    "rubric": [
+      {
+        "point": "Makes sure the comparison is valid: same machine, input, build type and flags; repeated timings",
+        "weight": 3
+      },
+      {
+        "point": "Separates what changed: compiler version, libraries, thread settings, CPU instruction-set use",
+        "weight": 2
+      },
+      {
+        "point": "Gathers profiles from both versions and compares hotspot tables",
+        "weight": 2
+      },
+      {
+        "point": "Reads release notes for the versions in between (known issues, changes)",
+        "weight": 2
+      },
+      {
+        "point": "Escalates with both command lines, versions, lscpu, timings and profiles",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "First I make the comparison fair: same machine, same input, same build type and flags, several timings each. Many \"regressions\" disappear here, for example a debug build against a release build. If a real difference remains, I list what changed besides the version: compiler flags, library versions, how many threads the program starts, and which instruction sets are used. I ask for profiles from the old and new builds and compare the hotspot tables; a new hotspot in one function points the engineers to the area. I read the release notes of every version in between for known issues or deprecations. Then I escalate with both command lines, versions, `lscpu`, timings with repeat counts and the two profiles.",
+    "followUps": [
+      "What if timings vary by 20% between runs?",
+      "What if only one machine shows the slowdown?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-perf-explain-04",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "simd-threads-memory",
+    "difficulty": "intermediate",
+    "tags": [
+      "threads"
+    ],
+    "title": "Threads that do not scale",
+    "type": "explain",
+    "promptMd": "A customer increased threads from 4 to 16 and saw no speedup. Give possible reasons and what you would ask for.",
+    "rubric": [
+      {
+        "point": "Fewer physical cores than threads, or CPU quota in a container/job",
+        "weight": 2
+      },
+      {
+        "point": "Memory bandwidth saturated (memory-bound loop)",
+        "weight": 2
+      },
+      {
+        "point": "Serial portion or lock contention limits speedup",
+        "weight": 2
+      },
+      {
+        "point": "Problem size too small, thread overhead dominates",
+        "weight": 1
+      },
+      {
+        "point": "Asks for lscpu, nproc / cgroup limits, time output (user vs real), thread count, profile with threading view",
+        "weight": 3
+      }
+    ],
+    "modelAnswerMd": "More threads help only if there are cores to run them, the work can be split, and memory can keep up. I would check the machine first: `lscpu` and `nproc` show how many physical and logical cores exist, and a container or job may limit the program to fewer. Then the type of loop: a memory-bound loop stops scaling when bandwidth is saturated. Next, serial sections or locks, which cap speedup however many threads exist, and problem size: for small inputs the cost of starting threads exceeds the work. I would ask for the `time` output (if `user` is not several times `real`, the threads are not actually running), the thread setting the program uses, the input size, and a threading profile showing idle time.",
+    "followUps": [
+      "What is hyper-threading and does it double speed?",
+      "How would a profiler show lock contention?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-perf-diagnose-01",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "benchmarks-and-regressions",
+    "difficulty": "basic",
+    "tags": [
+      "benchmark",
+      "ticket"
+    ],
+    "title": "Inadequate slowness ticket",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "ticket",
+      "language": "text",
+      "text": "Subject: New compiler is slower than the old compiler\nPriority: High\nOur application is slower with the new compiler version. Fix ASAP, we have a\nrelease on Friday. See attached screenshot of the timing.\n\n[attachment: timing.png]"
+    },
+    "questionMd": "What is missing from this ticket and what do you ask for first?",
+    "expectedFindings": [
+      {
+        "point": "No versions, flags or build type: a debug build or different flags would explain slowness",
+        "weight": 3
+      },
+      {
+        "point": "No measurements in text: how much slower, how many runs, which input, which machine",
+        "weight": 2
+      },
+      {
+        "point": "No evidence of a like-for-like comparison with the old compiler on the same machine",
+        "weight": 2
+      },
+      {
+        "point": "Asks for command lines, versions, lscpu, timings (text) and a minimal example if possible",
+        "weight": 2
+      }
+    ],
+    "askFor": [
+      "Compile and link command lines for the old and new compiler",
+      "Exact compiler versions and the build type (-O level)",
+      "Timings from at least three runs each in text form, input size",
+      "lscpu and OS release",
+      "A profile or a minimal example if the difference is real"
+    ],
+    "modelAnswerMd": "The ticket has a deadline but no data. I cannot tell whether the old and new builds use the same optimization level, the same flags, the same machine or the same input, and \"slower\" has no number. A screenshot is not usable evidence. My reply asks for: the exact compile and link commands for both versions, the version strings, the build type, three or more timings in text for each build with the input size, `lscpu` and the OS release. I would explain that a like-for-like comparison with release flags comes first, and that if a gap remains we will ask for profiles from both builds. I would also note the Friday date and say what is needed to meet it."
+  },
+  {
+    "id": "b-perf-diagnose-02",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "benchmarks-and-regressions",
+    "difficulty": "intermediate",
+    "tags": [
+      "benchmark",
+      "optimization"
+    ],
+    "title": "O0 versus O2 benchmark table",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "output",
+      "language": "text",
+      "text": "# 20,000,000 doubles, 10 passes of s += a[i] * 2.0   (4 vCPU Xeon, g++ 13.3)\n$ g++ -O0 bench.cpp -o b && ./b      time=0.752s\n$ g++ -O2 bench.cpp -o b && ./b      time=0.282s\n$ g++ -O3 bench.cpp -o b && ./b      time=0.307s\n\n# customer comment: \"-O3 is slower than -O2, so the compiler is broken\""
+    },
+    "questionMd": "Interpret the table. Is the customer's conclusion justified?",
+    "expectedFindings": [
+      {
+        "point": "-O0 is about 2.7 times slower than -O2: optimization matters; never benchmark debug builds",
+        "weight": 2
+      },
+      {
+        "point": "-O2 vs -O3 differ by about 9%, which could be noise; one run each is insufficient",
+        "weight": 3
+      },
+      {
+        "point": "This loop does one multiply and one add per number loaded: memory-bound, so extra optimization gives little",
+        "weight": 2
+      },
+      {
+        "point": "Conclusion not justified: repeat runs, report median, check variance before calling it a defect",
+        "weight": 3
+      }
+    ],
+    "askFor": [
+      "Repeated timings (at least 5) for -O2 and -O3",
+      "The CPU and whether the machine was otherwise idle",
+      "Compiler versions and exact flags beyond -O",
+      "Whether results (sum) are identical"
+    ],
+    "modelAnswerMd": "The big difference is `-O0` versus `-O2`: 0.752 s against 0.282 s, about 2.7 times, which is why debug builds are never used for benchmarks. The `-O2` versus `-O3` gap is about 0.025 s, roughly 9%, from one run each. That is within what run-to-run variance can produce, and this loop is memory-bound (one multiply-add per number read), so more aggressive optimization has little to gain. The customer's conclusion that the compiler is broken does not follow. Ask for at least five runs of each, report the median, and confirm the machine was idle and the results identical. Only a consistent difference with identical flags would be worth a deeper look."
+  },
+  {
+    "id": "b-perf-diagnose-03",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "time-and-hotspots",
+    "difficulty": "intermediate",
+    "tags": [
+      "profiling",
+      "threads"
+    ],
+    "title": "Profiler hotspot summary",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "output",
+      "language": "text",
+      "text": "Top-down summary: nightly_solver  (release build, -O2 -g)\nElapsed time: 82.0 s    CPU time: 81.1 s    Threads: 1\n\nFunction                CPU Time   %      Module\n----------------------  ---------  -----  ------------------\ndgemm_kernel_avx2       55.3 s     68.2%  libblas_impl.so\nsolver::assemble        11.9 s     14.7%  nightly_solver\nstd::__introsort_loop    6.4 s      7.9%  nightly_solver\nread_matrix_file         3.2 s      3.9%  nightly_solver\n[Others]                 4.3 s      5.3%\n\nMachine: 32 logical CPUs available. Customer question: \"can you make read_matrix_file faster?\""
+    },
+    "questionMd": "What does this profile say? Is the customer's question the right one? What are the next questions?",
+    "expectedFindings": [
+      {
+        "point": "One thread: CPU time equals elapsed time (81.1 vs 82.0) and 32 CPUs are available but unused",
+        "weight": 3
+      },
+      {
+        "point": "68% in dgemm_kernel_avx2 inside a BLAS library: the matrix multiply dominates; read_matrix_file is only 3.9%",
+        "weight": 3
+      },
+      {
+        "point": "Optimizing read_matrix_file can gain at most about 4%; the right questions are which BLAS and thread settings are used",
+        "weight": 2
+      },
+      {
+        "point": "Ask: is the library threaded, how many threads is it set to use (environment variable), matrix sizes, which library is loaded",
+        "weight": 2
+      }
+    ],
+    "askFor": [
+      "Which BLAS library and version is loaded (ldd), and its thread-count setting",
+      "Matrix sizes",
+      "Environment variables related to threads",
+      "The CPU model and instruction sets"
+    ],
+    "modelAnswerMd": "The summary shows a single-threaded run: CPU time (81.1 s) almost equals elapsed time (82.0 s), while 32 logical CPUs are available. 68% of the time is in a matrix multiply kernel inside a BLAS library, and `read_matrix_file` accounts for 3.9%, so even a perfect fix there cannot gain more than a few percent. The better questions are about the math library: which implementation is loaded, whether it is a threaded build, and whether a thread-count setting (usually an environment variable or an API call) limits it to one thread. Also ask for the matrix sizes: very small matrices do not benefit from threads. A different BLAS implementation or a proper thread setting could change the result by far more than any change to file reading."
+  },
+  {
+    "id": "b-perf-diagnose-04",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "simd-threads-memory",
+    "difficulty": "advanced",
+    "tags": [
+      "threads",
+      "containers"
+    ],
+    "title": "Container core quota",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "log",
+      "language": "text",
+      "text": "$ nproc\n64\n$ cat /sys/fs/cgroup/cpu.max\n200000 100000\n$ time ./train --threads 64\nreal    1m41.3s\nuser    3m24.0s\nsys     0m02.1s\n$ time ./train --threads 2\nreal    1m39.8s\nuser    3m18.5s\nsys     0m01.0s"
+    },
+    "questionMd": "Why is 64 threads no faster than 2? What do the numbers reveal?",
+    "expectedFindings": [
+      {
+        "point": "nproc shows 64 CPUs but cpu.max \"200000 100000\" means a quota of 2 CPUs worth of time per period in this container",
+        "weight": 3
+      },
+      {
+        "point": "user time is only about 2 times real in both runs: the program never gets more than about 2 cores",
+        "weight": 3
+      },
+      {
+        "point": "Running 64 threads on a 2-CPU quota adds overhead and gains nothing; set thread count to the quota or raise the limit",
+        "weight": 2
+      },
+      {
+        "point": "Ask for container/job limits, orchestration settings and what the library uses to choose its default thread count",
+        "weight": 2
+      }
+    ],
+    "askFor": [
+      "Container or job CPU limit settings (cpu.max, Kubernetes limits)",
+      "How the program picks its default thread count",
+      "Whether other containers share the host",
+      "The scaling table for 1, 2, 4, 8 threads"
+    ],
+    "modelAnswerMd": "`nproc` reports 64 CPUs, but `cpu.max` is `200000 100000`: the container may use 200,000 microseconds of CPU time per 100,000 microsecond period, i.e. two CPUs' worth. The `time` outputs agree: user time (about 3m20s) is roughly twice real (about 1m40s) in both runs, so the program only ever uses two cores' worth of time. Extra threads queue for the quota and add overhead. The fix is to set the thread count to the quota (or raise the limit) and to check how the application chooses its default thread count, since many libraries default to what `nproc` reports. Ask for the container limits and a 1, 2, 4, 8 thread scaling table."
+  },
+  {
+    "id": "b-perf-sequence-01",
+    "moduleId": "performance-and-profiling",
+    "lessonId": "benchmarks-and-regressions",
+    "difficulty": "intermediate",
+    "tags": [
+      "regression"
+    ],
+    "title": "Investigate a slowdown",
+    "type": "sequence",
+    "promptMd": "Order the steps for investigating \"the program got slower after the upgrade\".",
+    "steps": [
+      "Confirm the comparison: same machine, input, build type and flags",
+      "Repeat timings (at least five) and compute the median",
+      "Profile old and new builds with release flags and symbols",
+      "Compare hotspot tables and library versions/thread counts",
+      "Check release notes for known issues between the versions",
+      "Escalate with command lines, versions, lscpu, timings and profiles"
+    ],
+    "explainMd": "Validate the claim before profiling; profile before reading deeply into code; check the vendor's own notes before escalating."
+  },
+  {
+    "id": "b-intel-recall-01",
+    "moduleId": "intel-software-overview",
+    "lessonId": "oneapi-overview-and-env",
+    "difficulty": "basic",
+    "tags": [
+      "environment"
+    ],
+    "title": "What setvars.sh sets",
+    "type": "recall",
+    "promptMd": "What does Intel's documentation say `setvars.sh` itself defines, and how long do its changes last?",
+    "answerMd": "Per the setvars page read on 2026-12-16: `setvars.sh` defines no environment variables except `ONEAPI_ROOT`; each component's own script sets what it needs. Changes apply only to the current terminal session, not permanently."
+  },
+  {
+    "id": "b-intel-recall-02",
+    "moduleId": "intel-software-overview",
+    "lessonId": "oneapi-overview-and-env",
+    "difficulty": "basic",
+    "tags": [
+      "environment"
+    ],
+    "title": "Run setvars twice",
+    "type": "recall",
+    "promptMd": "What happens if you source `setvars.sh` twice in one session, and what option overrides it?",
+    "answerMd": "The second run is skipped with a warning unless `--force` is given. The page warns that `--force` can cause excessive use of environment variables."
+  },
+  {
+    "id": "b-intel-recall-03",
+    "moduleId": "intel-software-overview",
+    "lessonId": "oneapi-overview-and-env",
+    "difficulty": "intermediate",
+    "tags": [
+      "oneapi"
+    ],
+    "title": "Toolkit add-ons",
+    "type": "recall",
+    "promptMd": "Name the components the oneAPI Toolkit page lists as add-ons (separate downloads) (as of the pages read on 2026-12-16).",
+    "answerMd": "Intel Advisor, Intel SHMEM and Intel oneAPI Data Analytics Library (oneDAL)."
+  },
+  {
+    "id": "b-intel-recall-04",
+    "moduleId": "intel-software-overview",
+    "lessonId": "compilers-mkl-python",
+    "difficulty": "basic",
+    "tags": [
+      "onemkl"
+    ],
+    "title": "oneMKL contents",
+    "type": "recall",
+    "promptMd": "List four kinds of functionality the oneMKL page says it contains (as of the pages read on 2026-12-16).",
+    "answerMd": "Any four of: Level 1-3 BLAS and LAPACK; sparse linear algebra; FFTs (1, 2, 3 dimensions); random number generators; data fitting; vector math; summary statistics."
+  },
+  {
+    "id": "b-intel-recall-05",
+    "moduleId": "intel-software-overview",
+    "lessonId": "compilers-mkl-python",
+    "difficulty": "intermediate",
+    "tags": [
+      "compiler"
+    ],
+    "title": "DPC++ compiler languages",
+    "type": "recall",
+    "promptMd": "Which languages does Intel's DPC++/C++ compiler page say it compiles (as of the pages read on 2026-12-16)?",
+    "answerMd": "ISO C, C++ and SYCL, for CPUs and GPUs from single-source code. The Fortran compiler is a separate product (Intel Fortran Compiler)."
+  },
+  {
+    "id": "b-intel-recall-06",
+    "moduleId": "intel-software-overview",
+    "lessonId": "vtune-and-advisor",
+    "difficulty": "basic",
+    "tags": [
+      "vtune"
+    ],
+    "title": "VTune hotspots",
+    "type": "recall",
+    "promptMd": "What does the VTune Profiler page say the Hotspots analysis does?",
+    "answerMd": "Finds the most time-consuming code, with Flame Graph views of hot code paths."
+  },
+  {
+    "id": "b-intel-recall-07",
+    "moduleId": "intel-software-overview",
+    "lessonId": "openvino-opea-rag",
+    "difficulty": "basic",
+    "tags": [
+      "openvino"
+    ],
+    "title": "OVMS definition",
+    "type": "recall",
+    "promptMd": "How does the OpenVINO Model Server README describe itself?",
+    "answerMd": "As a \"production-grade, C++ inference server that exposes ML models over standard network APIs\" (serving both generative AI and classic deep learning models)."
+  },
+  {
+    "id": "b-intel-recall-08",
+    "moduleId": "intel-software-overview",
+    "lessonId": "openvino-opea-rag",
+    "difficulty": "intermediate",
+    "tags": [
+      "opea"
+    ],
+    "title": "ChatQnA components",
+    "type": "recall",
+    "promptMd": "What microservices does the OPEA ChatQnA README say the example comprises?",
+    "answerMd": "Data preparation, embedding, retrieval, reranker (optional) and LLM microservices, stitched together by the ChatQnA megaservice."
+  },
+  {
+    "id": "b-intel-mcq-01",
+    "moduleId": "intel-software-overview",
+    "lessonId": "oneapi-overview-and-env",
+    "difficulty": "intermediate",
+    "tags": [
+      "environment"
+    ],
+    "title": "Environment in cron",
+    "type": "mcq",
+    "promptMd": "A customer's oneAPI tools work in their terminal but not in a nightly job. Per Intel's setvars documentation, what is the most likely reason?",
+    "choices": [
+      "The environment script only changes the current terminal session and was not run in the job",
+      "oneAPI cannot run in batch mode",
+      "The script needs a reboot",
+      "The job needs a GUI"
+    ],
+    "correct": [
+      0
+    ],
+    "explainMd": "The setvars page says its changes apply only to the current session. Any new process context (cron, CI, service) must source it again."
+  },
+  {
+    "id": "b-intel-mcq-02",
+    "moduleId": "intel-software-overview",
+    "lessonId": "compilers-mkl-python",
+    "difficulty": "intermediate",
+    "tags": [
+      "compiler"
+    ],
+    "title": "Where driver names live",
+    "type": "mcq",
+    "promptMd": "The compiler product page does not state the command-line driver names. Where does this pack say to confirm them?",
+    "choices": [
+      "The Fortran compiler page",
+      "The VTune Profiler page",
+      "A forum post",
+      "The \"Compiler Drivers\" topic in the compiler Developer Guide and Reference"
+    ],
+    "correct": [
+      3
+    ],
+    "explainMd": "The Developer Guide table of contents lists \"Invoke the Compiler\" with a \"Compiler Drivers\" subsection; the body was not available when the pack was written, so check it before quoting names."
+  },
+  {
+    "id": "b-intel-mcq-03",
+    "moduleId": "intel-software-overview",
+    "lessonId": "vtune-and-advisor",
+    "difficulty": "intermediate",
+    "tags": [
+      "oneapi",
+      "advisor"
+    ],
+    "title": "Which tool is an add-on",
+    "type": "mcq",
+    "promptMd": "According to the oneAPI Toolkit page read on 2026-12-16, which of these is listed as an add-on download rather than in the default installers?",
+    "choices": [
+      "oneMKL",
+      "DPC++/C++ Compiler",
+      "Intel Advisor",
+      "VTune Profiler"
+    ],
+    "correct": [
+      2
+    ],
+    "explainMd": "Advisor is listed under add-ons; VTune Profiler appears under analysis and debug tools, oneMKL under performance libraries and the compiler under compilers."
+  },
+  {
+    "id": "b-intel-mcq-04",
+    "moduleId": "intel-software-overview",
+    "lessonId": "openvino-opea-rag",
+    "difficulty": "advanced",
+    "tags": [
+      "enterprise-rag"
+    ],
+    "title": "Archived Enterprise-RAG repo",
+    "type": "mcq",
+    "promptMd": "What did the README of github.com/opea-project/Enterprise-RAG say when read on 2026-12-16?",
+    "choices": [
+      "It is the main active repository with release 3.0.0",
+      "It was archived on Oct 12, 2026 and Intel AI for Enterprise RAG moved to github.com/intel/enterprise-rag",
+      "It was deleted",
+      "It was merged into GenAIExamples"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "The page shows the archive banner and says version 2.3.0 is the final release from that repository; v3.0.0 is in the new repository."
+  },
+  {
+    "id": "b-intel-mcq-05",
+    "moduleId": "intel-software-overview",
+    "lessonId": "support-and-release-notes",
+    "difficulty": "intermediate",
+    "tags": [
+      "release-notes"
+    ],
+    "title": "Where to read known issues",
+    "type": "mcq",
+    "promptMd": "Which part of a vendor release note should you read first for \"it broke after upgrading\"?",
+    "choices": [
+      "Known Issues, Deprecations and Removals, and breaking changes between the two versions",
+      "The legal notices",
+      "Only the newest release's new features",
+      "The download table"
+    ],
+    "correct": [
+      0
+    ],
+    "explainMd": "Intel's toolkit release notes have those sections. Read every release between the old and new versions, not only the latest."
+  },
+  {
+    "id": "b-intel-explain-01",
+    "moduleId": "intel-software-overview",
+    "lessonId": "oneapi-overview-and-env",
+    "difficulty": "intermediate",
+    "tags": [
+      "oneapi"
+    ],
+    "title": "Map of oneAPI for a customer",
+    "type": "explain",
+    "promptMd": "A new customer asks \"what is in the oneAPI toolkit?\" Give a concise map, using only what Intel's pages state, and say how you would qualify it.",
+    "rubric": [
+      {
+        "point": "Compilers: DPC++/C++ compiler and Fortran compiler",
+        "weight": 2
+      },
+      {
+        "point": "Performance libraries: oneMKL, oneDNN, MPI, oneTBB and others",
+        "weight": 2
+      },
+      {
+        "point": "Analysis and debug: VTune Profiler and Distribution for GDB",
+        "weight": 2
+      },
+      {
+        "point": "Add-ons are separate downloads: Advisor, SHMEM, oneDAL",
+        "weight": 2
+      },
+      {
+        "point": "Qualifies: as of the page read on a given date; product lists change; check the live page and release notes for versions",
+        "weight": 2
+      }
+    ],
+    "modelAnswerMd": "As of the Intel page I read on 2026-12-16, the Intel oneAPI Toolkit groups its parts like this. Compilers: the DPC++/C++ compiler (ISO C, C++ and SYCL for CPUs and GPUs) and the Fortran compiler. Performance libraries: oneMKL for math, oneDNN for neural-network building blocks, Intel MPI for distributed programs, oneTBB for threading, plus imaging, cryptography and communication libraries. Analysis and debug tools: VTune Profiler and Intel Distribution for GDB. Advisor, SHMEM and oneDAL are listed as add-ons, separate downloads. The page gave no version numbers, so I would tell the customer the product list changes over time, and that exact versions for each component are in the toolkit release notes and on the live page.",
+    "followUps": [
+      "Where do you find component versions?",
+      "What does oneAPI claim to unify?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-intel-explain-02",
+    "moduleId": "intel-software-overview",
+    "lessonId": "openvino-opea-rag",
+    "difficulty": "advanced",
+    "tags": [
+      "rag",
+      "opea"
+    ],
+    "title": "RAG pipeline in OPEA ChatQnA",
+    "type": "explain",
+    "promptMd": "Explain what RAG is, and walk through the ChatQnA pipeline as OPEA describes it, saying where you would look when an answer is wrong.",
+    "rubric": [
+      {
+        "point": "RAG: retrieve relevant document passages and give them to an LLM with the question",
+        "weight": 2
+      },
+      {
+        "point": "Pipeline: data preparation, embedding, retrieval from a vector database, optional reranker, LLM",
+        "weight": 3
+      },
+      {
+        "point": "Services are separate microservices tied together by a megaservice",
+        "weight": 1
+      },
+      {
+        "point": "Triage by service: ingestion/chunking, embedding, retrieved passages, reranker, LLM prompt/model",
+        "weight": 3
+      },
+      {
+        "point": "Collect: logs per container, versions/image tags, the question, retrieved passages, model configuration",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "Retrieval-augmented generation first looks up passages from the company's documents and then gives them to a language model together with the question, so the answer is grounded in those passages. OPEA's ChatQnA README says the example comprises data preparation, embedding, retrieval, an optional reranker and an LLM, each a microservice, tied together by a megaservice. Documents are prepared and embedded into a vector database; at question time the question is embedded, the retriever finds close passages, a reranker may reorder them, and the LLM writes the answer. When an answer is wrong I check in order: were the right documents ingested, which passages were retrieved for this question, did reranking change them, and what prompt and model produced the text. I ask for per-service logs, image tags and the retrieved passages.",
+    "followUps": [
+      "Which service would you check if a document never appears in answers?",
+      "How could retrieved text be right but the answer still wrong?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-intel-explain-03",
+    "moduleId": "intel-software-overview",
+    "lessonId": "support-and-release-notes",
+    "difficulty": "intermediate",
+    "tags": [
+      "release-notes"
+    ],
+    "title": "Using release notes",
+    "type": "explain",
+    "promptMd": "Describe how you use release notes and known-issue lists when a customer reports a problem after an upgrade.",
+    "rubric": [
+      {
+        "point": "Gets exact old and new versions from the customer",
+        "weight": 2
+      },
+      {
+        "point": "Reads notes for every release in between, not only the latest",
+        "weight": 2
+      },
+      {
+        "point": "Searches known issues, deprecations/removals, breaking changes and system requirements",
+        "weight": 3
+      },
+      {
+        "point": "Quotes the matching entry with URL and read date; states uncertainty if no entry",
+        "weight": 2
+      },
+      {
+        "point": "Escalates with the notes checked if nothing matches",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "I start with the exact versions the customer ran before and after, taken from the tool's `--version` output or install folder. Then I read the release notes for every release in between. In Intel's toolkit notes I look at Known Issues and Limitations, Deprecations and Removals, and System Requirements; in the compiler notes at known issues and any API/ABI breaking changes. I search for the failing area, such as the flag or library name. If an entry matches I quote it in the case with the page URL and the date I read it, because pages change. If nothing matches I say so plainly, build a minimal reproducer and escalate, listing the notes I checked so engineering does not repeat the search.",
+    "followUps": [
+      "What if the problem is missing from the notes?",
+      "What does a system requirements change tell you?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-intel-explain-04",
+    "moduleId": "intel-software-overview",
+    "lessonId": "openvino-opea-rag",
+    "difficulty": "advanced",
+    "tags": [
+      "enterprise-rag"
+    ],
+    "title": "Archived repo and renamed project",
+    "type": "explain",
+    "promptMd": "A customer asks about \"Enterprise RAG\" and points to an archived repository. What did the pages say, and how would you proceed?",
+    "rubric": [
+      {
+        "point": "The opea-project/Enterprise-RAG README says it was archived Oct 12, 2026, read-only",
+        "weight": 2
+      },
+      {
+        "point": "It says Intel AI for Enterprise RAG moved to github.com/intel/enterprise-rag; 2.3.0 final there, v3.0.0 in new repo",
+        "weight": 2
+      },
+      {
+        "point": "The new repository README, as read, was titled Intel Chatbot Toolkit and did not use the old name: naming may differ",
+        "weight": 2
+      },
+      {
+        "point": "Ask which repository, release and install method the customer used; do not assume equivalence",
+        "weight": 2
+      },
+      {
+        "point": "Direct issues to the repository's issue tracker named in its README; security issues via security policy",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "On 2026-12-16 the README of opea-project/Enterprise-RAG showed it archived on Oct 12, 2026 and read-only, and said Intel AI for Enterprise RAG has moved to github.com/intel/enterprise-rag, with 2.3.0 the final release from the old repository and v3.0.0 in the new one. The README at the new address described an \"Intel Chatbot Toolkit\" and did not use the old name, so the project appears renamed or relabeled and I would not assume documents match. I would ask the customer which repository, release and installation method they used, record image and chart versions, and point them to the issue tracker named in the new README (and its security policy for vulnerabilities, rather than a public issue).",
+    "followUps": [
+      "Why record the release tag?",
+      "Why not report a security issue publicly?"
+    ],
+    "personal": false
+  },
+  {
+    "id": "b-intel-diagnose-01",
+    "moduleId": "intel-software-overview",
+    "lessonId": "oneapi-overview-and-env",
+    "difficulty": "intermediate",
+    "tags": [
+      "environment"
+    ],
+    "title": "Tools not found after install",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "log",
+      "language": "text",
+      "text": "$ ls /opt/intel/oneapi/setvars.sh\n/opt/intel/oneapi/setvars.sh\n$ ssh build-host 'which my-compiler'\n$ ssh build-host\nbuild-host$ which my-compiler\nbuild-host$ source /opt/intel/oneapi/setvars.sh\n:: initializing oneAPI environment ...\n   bash: BASH_VERSION = 5.1.16(1)-release\n   ...\n:: oneAPI environment initialized ::\nbuild-host$ which my-compiler\n/opt/intel/oneapi/.../bin/my-compiler\nbuild-host$ exit\n$ ssh build-host 'my-compiler --version'\nbash: my-compiler: command not found"
+    },
+    "questionMd": "Customer says \"the install is broken: the compiler is not found over ssh\". What is going on?",
+    "expectedFindings": [
+      {
+        "point": "The install exists; the tools only appear on PATH after the environment script is sourced",
+        "weight": 3
+      },
+      {
+        "point": "Changes from the script apply only to the current terminal session; a non-interactive ssh command starts a new shell without it",
+        "weight": 3
+      },
+      {
+        "point": "Fix: source setvars.sh inside the command (ssh host 'source ... && my-compiler --version') or in the job script",
+        "weight": 2
+      },
+      {
+        "point": "Do not reinstall; note the script's --force option only matters if run twice in one session",
+        "weight": 1
+      }
+    ],
+    "askFor": [
+      "How jobs are launched on the host (ssh command, scheduler, CI)",
+      "The shell startup files used by non-interactive sessions",
+      "Output of `echo $ONEAPI_ROOT` in the failing context"
+    ],
+    "modelAnswerMd": "The install is fine: the script exists and the tools are found once it is sourced. Intel's setvars page says its changes apply only to the current terminal session, so each new context (here a non-interactive `ssh host command`) starts without them. Run the script in the same command: `ssh build-host 'source /opt/intel/oneapi/setvars.sh && <compiler> --version'`, or add it to the job script. Reinstalling would change nothing. Ask how the real jobs launch, for example a scheduler or CI runner, since the same fix applies there. (The compiler command name is a placeholder here; take it from the compiler documentation.)"
+  },
+  {
+    "id": "b-intel-diagnose-02",
+    "moduleId": "intel-software-overview",
+    "lessonId": "openvino-opea-rag",
+    "difficulty": "advanced",
+    "tags": [
+      "rag",
+      "opea"
+    ],
+    "title": "RAG chatbot answers wrong",
+    "type": "diagnose",
+    "artifact": {
+      "kind": "ticket",
+      "language": "text",
+      "text": "Subject: ChatQnA answers are wrong about the 2026 pricing policy\nEnvironment: OPEA ChatQnA, Docker Compose, Xeon host.\nThe chatbot says \"free shipping above 50 euro\". Our policy document (uploaded Monday)\nsays 80 euro. Other questions work. Logs from the retriever show:\n  retriever | query embedded; top_k=4; 4 documents returned\n  retriever | doc ids: policy_2023.pdf#12, policy_2023.pdf#13, faq.pdf#3, policy_2023.pdf#14\nThe file policy_2026.pdf was uploaded through the web UI; the UI showed \"Upload successful\"."
+    },
+    "questionMd": "Where in the pipeline is the problem likely, and what do you ask for?",
+    "expectedFindings": [
+      {
+        "point": "The retriever returned only chunks of the old policy_2023.pdf; the 2026 file does not appear: a retrieval/ingestion issue, not an LLM hallucination",
+        "weight": 3
+      },
+      {
+        "point": "Check data preparation: was policy_2026.pdf actually chunked, embedded and stored in the vector database (UI success may not mean indexed)?",
+        "weight": 3
+      },
+      {
+        "point": "Also consider that old documents outrank the new one; ask about the top_k, the number of stored chunks and the documents",
+        "weight": 2
+      },
+      {
+        "point": "Ask for dataprep service logs, vector database contents/count, image tags and versions",
+        "weight": 2
+      }
+    ],
+    "askFor": [
+      "Logs of the data preparation service around the upload time",
+      "A listing of documents/chunks in the vector database",
+      "Image tags/versions of the services",
+      "The question and the full retrieved passages"
+    ],
+    "modelAnswerMd": "The retriever's own log shows the answer source: all four retrieved chunks come from `policy_2023.pdf` and an FAQ, and nothing from `policy_2026.pdf`. The language model faithfully used the old policy, so this is not the LLM making things up. The pipeline (data preparation, embedding, retrieval, optional reranker, LLM) points to the first step: \"Upload successful\" in the UI does not prove the file was chunked, embedded and stored. Ask for the data preparation logs from Monday, a listing or count of stored documents in the vector database, the service image tags, and the full retrieved passages. If the new file is indexed, the next question is why the 2023 chunks outrank it (similarity, chunking, top_k)."
+  },
+  {
+    "id": "b-intel-sequence-01",
+    "moduleId": "intel-software-overview",
+    "lessonId": "oneapi-overview-and-env",
+    "difficulty": "basic",
+    "tags": [
+      "environment"
+    ],
+    "title": "Set up and verify oneAPI shell",
+    "type": "sequence",
+    "promptMd": "Order the steps to prepare a shell for Intel oneAPI tools and verify it.",
+    "steps": [
+      "Locate the install folder (default `/opt/intel/oneapi`)",
+      "`source /opt/intel/oneapi/setvars.sh`",
+      "Check `echo $ONEAPI_ROOT` prints the folder",
+      "Check the tool is on PATH with `which` and print its `--version`",
+      "Build or run; repeat step 2 in any new terminal or job"
+    ],
+    "explainMd": "Source (not execute) the script so changes stay in the shell; verify with variables and the tool version; remember changes last only for the session."
+  }
+]

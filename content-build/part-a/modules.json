@@ -1,0 +1,32 @@
+[
+  {
+    "id": "support-lifecycle",
+    "title": "The support lifecycle",
+    "order": 1,
+    "summary": "Intake and triage, severity versus priority, environment collection, reproduction, escalation packets, customer updates, closure, knowledge capture and support metrics."
+  },
+  {
+    "id": "ai-support-workflows",
+    "title": "AI-assisted support workflows",
+    "order": 2,
+    "summary": "Summarisation, routing, duplicate detection, drafting with human review, agents with tools and MCP, evaluating an assistant, failure modes, rollout and measuring impact."
+  },
+  {
+    "id": "rag",
+    "title": "Retrieval-augmented generation (RAG)",
+    "order": 3,
+    "summary": "Why RAG, ingestion and chunking, embeddings, hybrid search and reranking, prompt assembly and citations, evaluation, telling retrieval faults from generation faults, freshness and access control."
+  },
+  {
+    "id": "inference",
+    "title": "Inference and serving",
+    "order": 4,
+    "summary": "Tokens and context, latency versus throughput, KV cache, quantisation, memory sizing, serving stacks such as vLLM and OpenVINO Model Server, scaling, and troubleshooting memory and slowness."
+  },
+  {
+    "id": "llm-apis",
+    "title": "LLM APIs in practice",
+    "order": 5,
+    "summary": "Messages and roles, sampling, streaming, tool calling and structured output, status codes and rate limits, retries, cost accounting and reading an API trace."
+  }
+]

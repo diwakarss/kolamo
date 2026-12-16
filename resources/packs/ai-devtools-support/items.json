@@ -1,0 +1,26 @@
+[
+  {
+    "id": "lifecycle-recall-1",
+    "type": "recall",
+    "moduleId": "support-lifecycle",
+    "lessonId": "case-lifecycle",
+    "difficulty": "basic",
+    "tags": ["lifecycle"],
+    "title": "First step after intake",
+    "promptMd": "What do you do first once a case is triaged?",
+    "answerMd": "Reproduce the problem in a clean environment."
+  },
+  {
+    "id": "lifecycle-mcq-1",
+    "type": "mcq",
+    "moduleId": "support-lifecycle",
+    "lessonId": "case-lifecycle",
+    "difficulty": "basic",
+    "tags": ["lifecycle"],
+    "title": "Best next action",
+    "promptMd": "A user reports a crash but gives no steps. What is the best next action?",
+    "choices": ["Close the case", "Ask for exact steps, version and logs", "Guess a fix"],
+    "correct": [1],
+    "explainMd": "You need a reproducible report before diagnosis."
+  }
+]

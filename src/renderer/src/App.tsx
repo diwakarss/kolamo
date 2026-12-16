@@ -1,169 +1,168 @@
-import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, Info, Loader2 } from 'lucide-react'
-import type { AiStatus, DbStatus, Progress } from '../../shared/ipc'
-import { Sidebar, NAV } from './components/Sidebar'
-import { TopBar } from './components/TopBar'
+import { Home, Moon, PanelRight, RotateCcw, Settings as SettingsIcon, Sparkles, Sun } from 'lucide-react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { APP_NAME } from '../../shared/pack'
+import { AppBar } from './components/AppBar'
+import { CommandPalette } from './components/CommandPalette'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { Onboarding } from './components/Onboarding'
+import { Rail } from './components/Rail'
 import { TutorPanel } from './components/TutorPanel'
-import { Learn } from './tabs/Learn'
-import { Playground } from './tabs/Playground'
-import { Exercises } from './tabs/Exercises'
-import { Scenarios } from './tabs/Scenarios'
-import Reference from './tabs/Reference'
-import { Settings } from './tabs/Settings'
-import { EDITOR_TABS, type TabId, type TutorCtx } from './lib/nav'
-import { errMsg, storeGet, storeSet } from './lib/format'
+import { useCommands } from './lib/commands'
+import { storeGet, storeSet } from './lib/format'
+import { PackIcon } from './lib/icons'
+import { navigate, paths, useRoute } from './lib/router'
+import { saveSettings, usePack, usePacks, useSettings } from './lib/study'
+import { setThemeMode, useTheme } from './lib/theme'
+import { TutorContextProvider } from './lib/tutorContext'
+import { Library } from './pages/Library'
+import { PackLayout } from './pages/pack/PackLayout'
+import { Settings } from './pages/Settings'
+import { Studio } from './pages/studio/Studio'
+import { EmptyState, ToastProvider } from './ui'
 
-const BANNER_KEY = 'ssg.welcome.dismissed'
+const DevKit = import.meta.env.VITE_WEB_PREVIEW ? lazy(() => import('./pages/DevKit')) : null
 
-// App shell: sidebar · top bar · notices · tab panes · collapsible AI tutor.
-// Tabs stay mounted once visited (hidden when inactive) so editors keep their text.
-export function App(): JSX.Element {
-  const [tab, setTab] = useState<TabId>('learn')
-  const [visited, setVisited] = useState<Set<TabId>>(new Set<TabId>(['learn']))
-  const [db, setDb] = useState<DbStatus | null>(null)
-  const [ai, setAi] = useState<AiStatus | null>(null)
-  const [progress, setProgress] = useState<Progress | null>(null)
-  const [bootErr, setBootErr] = useState<string | null>(null)
-  const [ctx, setCtx] = useState<TutorCtx>({})
-  const [tutorOpen, setTutorOpen] = useState(false)
-  const [presenting, setPresenting] = useState(false)
-  const [seed, setSeed] = useState<{ sql: string; nonce: number } | null>(null)
-  const [welcome, setWelcome] = useState(() => storeGet(BANNER_KEY) !== '1')
+const RAIL_KEY = 'payirchi.rail.collapsed'
+const TUTOR_KEY = 'payirchi.tutor.open'
+
+function isTyping(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null
+  if (!el) return false
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable || !!el.closest?.('.cm-editor')
+}
+
+function Shell(): JSX.Element {
+  const route = useRoute()
+  const settings = useSettings()
+  const packs = usePacks()
+  const theme = useTheme()
+  const [collapsed, setCollapsed] = useState(() => storeGet(RAIL_KEY) === '1')
+  const [tutorOpen, setTutorOpen] = useState(() => storeGet(TUTOR_KEY) === '1')
+  const [palette, setPalette] = useState(false)
+  const currentPackId = route.name === 'pack' ? route.packId ?? null : null
+  const currentPack = usePack(currentPackId ?? undefined)
+  const lastPackId = settings.data?.lastPackId ?? null
 
   useEffect(() => {
-    let alive = true
-    const fail = (e: unknown): void => {
-      if (alive) setBootErr(errMsg(e))
-    }
-    window.ssg.dbStatus().then((s) => alive && setDb(s)).catch(fail)
-    window.ssg.aiStatus().then((s) => alive && setAi(s)).catch(fail)
-    window.ssg.progress().then((p) => alive && setProgress(p)).catch(fail)
-    return () => {
-      alive = false
-    }
+    document.title = APP_NAME
   }, [])
+  // theme from persisted settings
+  useEffect(() => {
+    if (settings.data) setThemeMode(settings.data.theme)
+  }, [settings.data?.theme]) // eslint-disable-line react-hooks/exhaustive-deps
+  // remember the last pack
+  useEffect(() => {
+    if (currentPackId && settings.data && settings.data.lastPackId !== currentPackId) void saveSettings({ lastPackId: currentPackId })
+  }, [currentPackId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const go = useCallback((t: TabId): void => {
-    setTab(t)
-    setVisited((v) => (v.has(t) ? v : new Set(v).add(t)))
-    if (t !== 'playground') setPresenting(false)
-  }, [])
+  const toggleTutor = (): void =>
+    setTutorOpen((o) => {
+      storeSet(TUTOR_KEY, o ? '0' : '1')
+      return !o
+    })
+  const toggleRail = (): void =>
+    setCollapsed((c) => {
+      storeSet(RAIL_KEY, c ? '0' : '1')
+      return !c
+    })
 
-  const openInPlayground = useCallback(
-    (sql: string): void => {
-      setSeed((s) => ({ sql, nonce: (s?.nonce ?? 0) + 1 }))
-      go('playground')
-    },
-    [go]
-  )
+  const reviewPackId = currentPackId ?? lastPackId ?? packs.data?.[0]?.manifest.id ?? null
 
+  // Global shortcuts: ctrl+k palette, ctrl+/ tutor, g l / g r chords.
+  const chord = useRef<number>(0)
+  const stateRef = useRef({ reviewPackId, isPack: route.name === 'pack' })
+  stateRef.current = { reviewPackId, isPack: route.name === 'pack' }
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && presenting) setPresenting(false)
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
-        const n = Number(e.key)
-        if (n >= 1 && n <= NAV.length) {
-          e.preventDefault()
-          go(NAV[n - 1].id)
-        }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPalette((p) => !p)
+        return
       }
+      if ((e.ctrlKey || e.metaKey) && e.key === '/') {
+        e.preventDefault()
+        if (stateRef.current.isPack) toggleTutor()
+        return
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return
+      const k = e.key.toLowerCase()
+      if (chord.current && Date.now() - chord.current < 900) {
+        chord.current = 0
+        if (k === 'l') { e.preventDefault(); navigate(paths.library()) }
+        else if (k === 'r' && stateRef.current.reviewPackId) { e.preventDefault(); navigate(paths.pack(stateRef.current.reviewPackId, 'review')) }
+        return
+      }
+      if (k === 'g') chord.current = Date.now()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [presenting, go])
+  }, [])
 
-  const dialect = db?.active ?? 'pglite'
-  const dismissWelcome = (): void => {
-    setWelcome(false)
-    storeSet(BANNER_KEY, '1')
-  }
-  const pane = (id: TabId, node: JSX.Element, scroll = false): JSX.Element | null =>
-    visited.has(id) ? (
-      <div className={'pane' + (tab === id ? '' : ' hidden')} key={id}>
-        {scroll ? <div className="pane-scroll">{node}</div> : node}
-      </div>
-    ) : null
-  const work = (id: TabId): { active: boolean; dialect: typeof dialect; onCtx: typeof setCtx } => ({
-    active: tab === id,
-    dialect,
-    onCtx: setCtx
-  })
+  // Built-in palette commands.
+  useCommands(
+    () => [
+      { id: 'go:library', title: 'Go to Library', group: 'Navigate', icon: <Home size={15} />, shortcut: 'g l', run: () => navigate(paths.library()) },
+      { id: 'go:settings', title: 'Open Settings', group: 'Navigate', icon: <SettingsIcon size={15} />, run: () => navigate(paths.settings()) },
+      { id: 'go:studio', title: 'New pack with Pack Studio', group: 'Actions', icon: <Sparkles size={15} />, keywords: 'create generate', run: () => navigate(paths.studio()) },
+      { id: 'act:theme', title: theme.dark ? 'Switch to light theme' : 'Switch to dark theme', group: 'Actions', icon: theme.dark ? <Sun size={15} /> : <Moon size={15} />, run: () => { const m = theme.dark ? 'light' : 'dark'; setThemeMode(m); void saveSettings({ theme: m }) } },
+      ...(packs.data ?? []).flatMap((p) => [
+        { id: `pack:${p.manifest.id}`, title: p.manifest.title, subtitle: 'Open pack', group: 'Packs', icon: <PackIcon name={p.manifest.icon} size={15} />, run: () => navigate(paths.pack(p.manifest.id)) },
+        { id: `review:${p.manifest.id}`, title: `Review: ${p.manifest.title}`, subtitle: `${p.progress.dueNow} due`, group: 'Actions', icon: <RotateCcw size={15} />, keywords: 'spaced review due', run: () => navigate(paths.pack(p.manifest.id, 'review')) }
+      ])
+    ],
+    [packs.data, theme.dark]
+  )
+  const cp = currentPack.data
+  useCommands(
+    () =>
+      cp
+        ? [
+            ...(['overview', 'learn', 'practise', 'review', 'interview', 'reference', 'notes'] as const).map((t) => ({ id: `tab:${t}`, title: `${cp.manifest.title}: ${t[0].toUpperCase() + t.slice(1)}`, group: 'Navigate', run: () => navigate(paths.pack(cp.manifest.id, t)) })),
+            ...cp.lessons.map((l) => ({ id: `lesson:${l.id}`, title: l.title, subtitle: `Lesson · ${cp.manifest.title}`, group: 'Lessons', run: () => navigate(paths.pack(cp.manifest.id, 'learn', l.id)) })),
+            ...cp.items.map((i) => ({ id: `item:${i.id}`, title: i.title, subtitle: `${i.type} · ${cp.manifest.title}`, group: 'Practice items', run: () => navigate(paths.pack(cp.manifest.id, 'practise', i.id)) })),
+            { id: 'act:tutor', title: 'Toggle tutor panel', group: 'Actions', icon: <PanelRight size={15} />, shortcut: 'Ctrl /', run: toggleTutor }
+          ]
+        : [],
+    [cp]
+  )
+  const content = useMemo(() => {
+    switch (route.name) {
+      case 'library':
+        return <Library />
+      case 'settings':
+        return <Settings />
+      case 'studio':
+        return <Studio packId={route.packId} />
+      case 'pack':
+        return <PackLayout packId={route.packId as string} tab={route.tab ?? 'overview'} rest={route.rest} />
+      default:
+        if (DevKit && route.path === '/_kit') return <Suspense fallback={null}><DevKit /></Suspense>
+        return <EmptyState title="Page not found" description="That address does not match anything in the app." />
+    }
+  }, [route.path]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className={'shell' + (presenting ? ' presenting' : '')}>
-      <Sidebar active={tab} onNavigate={go} />
+    <div className="shell">
+      <Rail route={route} collapsed={collapsed} onToggle={toggleRail} reviewPackId={reviewPackId} />
       <div className="main-col">
-        <TopBar
-          tab={tab}
-          db={db}
-          ai={ai}
-          tutorOpen={tutorOpen}
-          onToggleTutor={() => setTutorOpen((o) => !o)}
-          onSettings={() => go('settings')}
-        />
-        {bootErr && (
-          <div className="banner err" style={{ margin: 0, borderRadius: 0 }} role="alert">
-            Could not talk to the app backend: {bootErr}
-          </div>
-        )}
-        {welcome && (
-          <div className="welcome" role="note">
-            <Info size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-            <div className="welcome-body">
-              <strong>Welcome. You can practise right away.</strong>
-              <p>
-                The built-in practice engine runs a PostgreSQL copy of the training database inside this app, offline, with
-                nothing to install. For real T-SQL behaviour, connect your own SQL Server (LocalDB or SQL Express) in Settings; the
-                same practice tables are created there and every lesson and exercise works against it.
-              </p>
-            </div>
-            <div className="welcome-actions">
-              <button
-                className="btn"
-                onClick={() => {
-                  go('settings')
-                  dismissWelcome()
-                }}
-              >
-                Connect SQL Server
-              </button>
-              <button className="btn primary" onClick={dismissWelcome}>
-                Got it
-              </button>
-            </div>
-          </div>
-        )}
-        {dialect === 'pglite' && EDITOR_TABS.includes(tab) && (
-          <div className="notice" role="note">
-            <AlertTriangle size={14} />
-            <span>
-              Practice engine is PostgreSQL — syntax differs from SQL Server in places. See{' '}
-              <button className="link-btn" onClick={() => go('reference')}>
-                Reference → T-SQL cheat sheet
-              </button>
-              , or connect SQL Server in{' '}
-              <button className="link-btn" onClick={() => go('settings')}>
-                Settings
-              </button>
-              .
-            </span>
-          </div>
-        )}
-        {!db && !bootErr && (
-          <div className="state-row" style={{ padding: '6px 20px' }}>
-            <Loader2 size={14} className="spin" /> Starting the practice engine…
-          </div>
-        )}
-        <div className="stage">
-          {pane('learn', <Learn {...work('learn')} progress={progress} onProgress={setProgress} onOpenInPlayground={openInPlayground} />)}
-          {pane('playground', <Playground {...work('playground')} seed={seed} presenting={presenting} onPresenting={setPresenting} />)}
-          {pane('exercises', <Exercises {...work('exercises')} progress={progress} onProgress={setProgress} />)}
-          {pane('scenarios', <Scenarios {...work('scenarios')} progress={progress} onProgress={setProgress} />)}
-          {pane('reference', <Reference />, true)}
-          {pane('settings', <Settings db={db} onDb={setDb} ai={ai} onAi={setAi} progress={progress} onProgress={setProgress} />, true)}
-        </div>
+        <AppBar route={route} tutorOpen={tutorOpen && route.name === 'pack'} onToggleTutor={toggleTutor} onPalette={() => setPalette(true)} />
+        <main className="view" id="main">
+          <ErrorBoundary resetKey={route.path}>{content}</ErrorBoundary>
+        </main>
       </div>
-      <TutorPanel open={tutorOpen} onClose={() => setTutorOpen(false)} ctx={ctx} ai={ai} onSettings={() => go('settings')} />
+      <TutorPanel open={tutorOpen && route.name === 'pack'} onClose={toggleTutor} packId={currentPackId} />
+      <CommandPalette open={palette} onClose={() => setPalette(false)} />
+      <Onboarding open={!!settings.data && !settings.data.onboarded} />
     </div>
+  )
+}
+
+export function App(): JSX.Element {
+  return (
+    <ToastProvider>
+      <TutorContextProvider>
+        <Shell />
+      </TutorContextProvider>
+    </ToastProvider>
   )
 }

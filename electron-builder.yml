@@ -1,6 +1,6 @@
 # Unsigned installers for personal use. No publish / auto-update section on purpose.
 appId: com.diwakar.sql-server-guide
-productName: SQL Server Guide
+productName: Payirchi
 directories:
   output: dist-installers
   buildResources: build
@@ -9,6 +9,10 @@ directories:
 # runtime and mssql/tedious are required from node_modules, so keep them as real files.
 asar: false
 npmRebuild: false
+
+extraResources:
+  - from: resources/packs
+    to: packs
 
 files:
   - out/**

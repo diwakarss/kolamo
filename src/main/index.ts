@@ -11,6 +11,8 @@ import { SCENARIOS } from './corpus/scenarios'
 import { aiStatus, aiUse, aiSetApiKey } from './engine/registry'
 import { tutorAsk } from './services/tutor'
 import * as store from './services/store'
+import { registerStudyIpc } from './study/ipc'
+import { APP_NAME } from '../shared/pack'
 
 // Dev/test harnesses can run against an isolated data dir.
 if (process.env['SSG_USERDATA']) app.setPath('userData', process.env['SSG_USERDATA'])
@@ -66,7 +68,7 @@ function createWindow(): void {
     minHeight: 700,
     show: false,
     autoHideMenuBar: true,
-    title: 'SQL Server Guide',
+    title: APP_NAME,
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       sandbox: true,
@@ -135,8 +137,9 @@ if (!gotLock) {
     }
   })
   void app.whenReady().then(() => {
-    if (process.platform === 'win32') app.setAppUserModelId('com.sqlserverguide.app')
+    if (process.platform === 'win32') app.setAppUserModelId('com.payirchi.app')
     registerIpc()
+    void registerStudyIpc()
     createWindow()
     void startBackground()
     app.on('activate', () => {

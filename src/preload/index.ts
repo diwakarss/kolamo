@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { SsgApi } from '../shared/ipc'
+import type { StudyApi, StudioJob } from '../shared/pack'
 
 const call =
   <K extends keyof SsgApi>(name: K) =>
@@ -29,5 +30,65 @@ const api: SsgApi = {
   resetProgress: call('resetProgress')
 }
 
+type StudyMethod = Exclude<keyof StudyApi, 'onJob'>
+const sc =
+  <K extends StudyMethod>(name: K) =>
+  (...args: Parameters<StudyApi[K]>): ReturnType<StudyApi[K]> =>
+    ipcRenderer.invoke(`study:${name}`, ...args) as ReturnType<StudyApi[K]>
+
+const study: StudyApi = {
+  listPacks: sc('listPacks'),
+  getPack: sc('getPack'),
+  deletePack: sc('deletePack'),
+  duplicatePack: sc('duplicatePack'),
+  exportPack: sc('exportPack'),
+  importPack: sc('importPack'),
+  validatePack: sc('validatePack'),
+  saveManifest: sc('saveManifest'),
+  saveLesson: sc('saveLesson'),
+  deleteLesson: sc('deleteLesson'),
+  saveItem: sc('saveItem'),
+  deleteItem: sc('deleteItem'),
+  saveCheatsheet: sc('saveCheatsheet'),
+  createEmptyPack: sc('createEmptyPack'),
+  getProgress: sc('getProgress'),
+  markLessonRead: sc('markLessonRead'),
+  setLessonVerified: sc('setLessonVerified'),
+  answer: sc('answer'),
+  dueItems: sc('dueItems'),
+  resetProgress: sc('resetProgress'),
+  stats: sc('stats'),
+  logStudyTime: sc('logStudyTime'),
+  startInterview: sc('startInterview'),
+  answerInterview: sc('answerInterview'),
+  skipInterviewQuestion: sc('skipInterviewQuestion'),
+  finishInterview: sc('finishInterview'),
+  listInterviews: sc('listInterviews'),
+  tutor: sc('tutor'),
+  fetchSources: sc('fetchSources'),
+  draftOutline: sc('draftOutline'),
+  generatePack: sc('generatePack'),
+  extendPack: sc('extendPack'),
+  moreItems: sc('moreItems'),
+  regenerateLesson: sc('regenerateLesson'),
+  verifySources: sc('verifySources'),
+  listJobs: sc('listJobs'),
+  cancelJob: sc('cancelJob'),
+  onJob: (listener) => {
+    const handler = (_e: unknown, job: StudioJob): void => listener(job)
+    ipcRenderer.on('study:job', handler)
+    return () => {
+      ipcRenderer.removeListener('study:job', handler)
+    }
+  },
+  getNotes: sc('getNotes'),
+  saveNotes: sc('saveNotes'),
+  getSettings: sc('getSettings'),
+  saveSettings: sc('saveSettings'),
+  openExternal: sc('openExternal'),
+  revealDataFolder: sc('revealDataFolder')
+}
+
 // contextIsolation is always on, so the bridge is the only path.
 contextBridge.exposeInMainWorld('ssg', api)
+contextBridge.exposeInMainWorld('study', study)

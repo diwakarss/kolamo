@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "ai-devtools-support",
+  "title": "Supporting AI and developer tools",
+  "subtitle": "Support lifecycle, AI workflows, builds and failures",
+  "description": "PLACEHOLDER pack (owner: CONTENT). Replace with the full pack.",
+  "goal": "interview",
+  "origin": "builtin",
+  "capabilities": [],
+  "accent": "#0ea5a4",
+  "icon": "Cpu",
+  "createdAt": "2026-12-16T00:00:00.000Z",
+  "updatedAt": "2026-12-16T00:00:00.000Z",
+  "version": 1,
+  "modules": [
+    { "id": "support-lifecycle", "title": "The support lifecycle", "summary": "How a case moves from report to resolution.", "order": 1 }
+  ]
+}

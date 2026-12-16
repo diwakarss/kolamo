@@ -1,0 +1,14 @@
+[
+  {
+    "id": "case-lifecycle",
+    "moduleId": "support-lifecycle",
+    "order": 1,
+    "title": "From report to resolution",
+    "minutes": 5,
+    "difficulty": "basic",
+    "bodyMd": "A support case moves through **intake, triage, reproduction, diagnosis, resolution and follow-up**. (Placeholder lesson.)",
+    "keyPoints": ["Reproduce before you theorise", "Write down what you ruled out", "Close the loop with the reporter"],
+    "sources": [],
+    "verified": false
+  }
+]

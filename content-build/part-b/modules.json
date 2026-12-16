@@ -1,0 +1,26 @@
+[
+  {
+    "id": "how-software-is-built",
+    "title": "How software is built",
+    "order": 6,
+    "summary": "From source to running program: preprocessing, compiling, linking, libraries, search paths, the loader, optimization levels and build systems."
+  },
+  {
+    "id": "reading-failures",
+    "title": "Reading Python and C++ failures",
+    "order": 7,
+    "summary": "Tell compile, link, load and run failures apart; read tracebacks and pip errors; build a minimal reproducer and collect the facts engineers need."
+  },
+  {
+    "id": "performance-and-profiling",
+    "title": "Performance and profiling",
+    "order": 8,
+    "summary": "Wall versus CPU time, hotspots, SIMD and instruction sets, threads and memory, math libraries, benchmark pitfalls and \"slower after upgrade\" cases."
+  },
+  {
+    "id": "intel-software-overview",
+    "title": "Intel software overview",
+    "order": 9,
+    "summary": "Intel's oneAPI toolkits, compilers, oneMKL, profilers, Python tools, OpenVINO, OPEA and enterprise RAG at overview level, drawn only from Intel pages read on 2026-12-16."
+  }
+]

@@ -1,20 +1,6 @@
 import type { Dialect } from '../../../shared/ipc'
 
-export type TabId = 'learn' | 'playground' | 'exercises' | 'scenarios' | 'reference' | 'settings'
-
-/** Tabs whose main surface is a SQL editor (they get the dialect notice). */
-export const EDITOR_TABS: TabId[] = ['learn', 'playground', 'exercises', 'scenarios']
-
-export const TAB_TITLES: Record<TabId, string> = {
-  learn: 'Learn',
-  playground: 'Playground',
-  exercises: 'Exercises',
-  scenarios: 'Scenarios',
-  reference: 'Reference',
-  settings: 'Settings'
-}
-
-/** What the AI tutor knows about what the learner is doing right now. */
+/** What the SQL sandbox reports to the tutor (legacy shape, adapted to the new tutor context by Sandbox.tsx). */
 export interface TutorCtx {
   sql?: string
   error?: string
@@ -22,7 +8,7 @@ export interface TutorCtx {
   exerciseId?: string
 }
 
-/** Props shared by every tab that works with SQL. */
+/** Props shared by the legacy SQL work surfaces. */
 export interface WorkProps {
   active: boolean
   dialect: Dialect

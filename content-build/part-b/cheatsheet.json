@@ -1,0 +1,278 @@
+[
+  {
+    "section": "How software is built",
+    "term": "Build stages",
+    "meaningMd": "Preprocess, compile, assemble, link; run later by the loader. Each stage has its own error style.",
+    "example": "g++ -E / -S / -c / (link)"
+  },
+  {
+    "section": "How software is built",
+    "term": "-E",
+    "meaningMd": "Stop after preprocessing; print the expanded source (all #includes pasted in).",
+    "example": "g++ -E main.cpp -o main.ii"
+  },
+  {
+    "section": "How software is built",
+    "term": "-S",
+    "meaningMd": "Stop after compilation proper; write assembly text.",
+    "example": "g++ -S main.cpp -o main.s"
+  },
+  {
+    "section": "How software is built",
+    "term": "-c",
+    "meaningMd": "Compile and assemble to an object file; do not link.",
+    "example": "g++ -c main.cpp -o main.o"
+  },
+  {
+    "section": "How software is built",
+    "term": "-o file",
+    "meaningMd": "Name the output file. Without it the executable is `a.out`.",
+    "example": "g++ main.o -o app"
+  },
+  {
+    "section": "How software is built",
+    "term": "-I dir",
+    "meaningMd": "Add a header search folder (compile time).",
+    "example": "g++ -I/opt/vendor/include -c main.cpp"
+  },
+  {
+    "section": "How software is built",
+    "term": "-L dir  /  -l name",
+    "meaningMd": "`-L` adds a library search folder; `-lname` links `libname.so` or `libname.a`. Put libraries after the objects that use them.",
+    "example": "g++ main.o -L/opt/vendor/lib -lvendor -o app"
+  },
+  {
+    "section": "How software is built",
+    "term": "nm / c++filt",
+    "meaningMd": "`nm` lists symbols in an object file (T defined, U undefined). `nm -C` or `c++filt` demangles C++ names.",
+    "example": "nm -C main.o | grep square"
+  },
+  {
+    "section": "How software is built",
+    "term": "ldd",
+    "meaningMd": "Lists shared libraries an executable needs; `not found` marks what the loader cannot locate.",
+    "example": "ldd ./app"
+  },
+  {
+    "section": "How software is built",
+    "term": "LD_LIBRARY_PATH / rpath",
+    "meaningMd": "Run-time search folders for shared libraries. rpath is stored in the executable at link time.",
+    "example": "g++ ... -Wl,-rpath,/opt/vendor/lib"
+  },
+  {
+    "section": "How software is built",
+    "term": "-O0 ... -O3, -g",
+    "meaningMd": "`-O0` default, no optimization; `-O2` common release level; `-O3` more aggressive; `-g` adds debug info (line numbers in backtraces).",
+    "example": "g++ -O2 -g app.cpp -o app"
+  },
+  {
+    "section": "How software is built",
+    "term": "CMake basics",
+    "meaningMd": "Generates build files from CMakeLists.txt; build in a separate folder. Configure then build.",
+    "example": "cmake -B build && cmake --build build"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "Error vs warning",
+    "meaningMd": "Error: no output produced. Warning: output produced but something looks suspicious. Read the first error first.",
+    "example": "file.cpp:8:9: error: ..."
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "'x' was not declared in this scope",
+    "meaningMd": "Compile error: a name used before declaration; typo, scope, or missing header. GCC often suggests \"did you mean\".",
+    "example": "totl += x;"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "'vector' is not a member of 'std'",
+    "meaningMd": "Compile error: missing `#include <vector>`. GCC's note tells you which header.",
+    "example": "#include <vector>"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "fatal error: x.h: No such file",
+    "meaningMd": "Preprocess stage: header not found. Check `-I` paths and that the package headers are installed.",
+    "example": "g++ -I/opt/vendor/include"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "internal compiler error",
+    "meaningMd": "The compiler crashed. Escalate with command line, versions and preprocessed source.",
+    "example": "g++ -E main.cpp -o main.ii"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "undefined reference to `f()`",
+    "meaningMd": "Link error: a name is used but no input defines it. Missing source/library, wrong order, or missing `extern \"C\"`.",
+    "example": "g++ main.cpp util.cpp -o app"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "multiple definition of `f()`",
+    "meaningMd": "Link error: two inputs define the same symbol. Duplicate file or function body in a header."
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "cannot find -lname",
+    "meaningMd": "Link error: no `libname.so`/`.a` on the search list. Check the install, `-L`, and any environment script.",
+    "example": "ld: cannot find -lmkl_rt"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "error while loading shared libraries",
+    "meaningMd": "Load-time error: the loader cannot find a shared library. Use `ldd`, `LD_LIBRARY_PATH`, rpath. Exit status 127.",
+    "example": "./app: error while loading shared libraries: libx.so"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "Segmentation fault (139)",
+    "meaningMd": "Signal 11: invalid memory access. Exit status 128 + 11. Get a backtrace from a `-g` build.",
+    "example": "gdb -batch -ex run -ex bt ./app"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "Illegal instruction",
+    "meaningMd": "Signal 4: CPU lacks an instruction the binary uses, often from `-march=native` or AVX-512 flags. Compare lscpu flags.",
+    "example": "lscpu | grep -i flags"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "Python traceback",
+    "meaningMd": "Read bottom-up: last line = exception type and message; the frame above it shows where. \"Most recent call last\".",
+    "example": "ModuleNotFoundError: No module named 'numpy'"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "python -m venv / pip",
+    "meaningMd": "Create an isolated environment, activate it, install with the same interpreter.",
+    "example": "python -m venv .venv; source .venv/bin/activate; python -m pip install -r requirements.txt"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "ResolutionImpossible",
+    "meaningMd": "pip cannot find versions satisfying all requirements; read \"The conflict is caused by\". Loosen pins.",
+    "example": "ERROR: ResolutionImpossible"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "What to collect",
+    "meaningMd": "OS, `lscpu`, compiler/linker versions, exact command line, full output saved to a file, environment variables, `ldd`, what changed.",
+    "example": "cmd > out.log 2>&1"
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "real / user / sys",
+    "meaningMd": "`real` = wall clock; `user` + `sys` = CPU time. real >> user+sys means waiting; user >> real means parallel threads.",
+    "example": "time ./app"
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "Hotspot",
+    "meaningMd": "Code where a large share of time is spent; found by a profiler. Optimize only what dominates."
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "Sampling profiler",
+    "meaningMd": "Interrupts the program regularly and records the running function and call stack. Low overhead, no code changes."
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "SIMD / vectorization",
+    "meaningMd": "One instruction on several values. Compilers vectorize loops automatically at higher -O levels when it is safe.",
+    "example": "g++ -O3 -fopt-info-vec"
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "-mavx2 / -mavx512f / -march=native",
+    "meaningMd": "Enable instruction sets. `-march=native` uses everything on the build machine and \"might not run on different machines\" (GCC).",
+    "example": "g++ -O2 -mavx2 app.cpp"
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "Memory-bound vs compute-bound",
+    "meaningMd": "Memory-bound: limited by data delivery; adding threads or -O3 helps little. Compute-bound: gains from vectorization and cores."
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "BLAS / LAPACK",
+    "meaningMd": "Standard linear algebra interfaces; many implementations. Check which library is loaded and its thread count.",
+    "example": "ldd ./app | grep -i blas"
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "Benchmark checklist",
+    "meaningMd": "Same machine, input, flags and build type; warm-up run; at least five repeats; report median; check variance."
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "Slower after upgrade",
+    "meaningMd": "Validate comparison, then change one factor at a time; profile both; read release notes; escalate with timings and profiles."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "oneAPI",
+    "meaningMd": "Intel page: \"a comprehensive set of libraries, open source repositories, SYCL-based C++ language extensions\" for a cross-architecture platform (page read 2026-12-16)."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "oneAPI Toolkit contents",
+    "meaningMd": "Compilers (DPC++/C++, Fortran); libraries (oneMKL, oneDNN, MPI, oneTBB, ...); VTune Profiler, Distribution for GDB; add-ons Advisor, SHMEM, oneDAL."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "setvars.sh",
+    "meaningMd": "Environment script; `source` it. Defines only ONEAPI_ROOT itself; per-session; `--force` to run twice. Default `/opt/intel/oneapi/setvars.sh`.",
+    "example": "source /opt/intel/oneapi/setvars.sh"
+  },
+  {
+    "section": "Intel software overview",
+    "term": "DPC++/C++ compiler",
+    "meaningMd": "Compiles ISO C, C++ and SYCL for CPUs and GPUs; SYCL 2020, OpenMP offload; release 2026.2 on the page read 2026-12-16. Driver names: see \"Compiler Drivers\" in the guide."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "Intel Fortran Compiler",
+    "meaningMd": "Standards up to 2018 fully plus many 2023 features; OpenMP, coarrays, DO CONCURRENT offload; Windows and Linux (page read 2026-12-16)."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "oneMKL",
+    "meaningMd": "BLAS, LAPACK, sparse, FFT, random numbers, data fitting, vector math, statistics; OpenMP and oneTBB threading."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "VTune Profiler",
+    "meaningMd": "Analyses named on the page: Hotspots, Microarchitecture, Memory, Threading, GPU/XPU offload, NPU, Platform and I/O, Multi-node, Power."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "Intel Advisor",
+    "meaningMd": "Vectorization, Roofline and offload modeling; listed as an add-on download."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "OpenVINO Model Server",
+    "meaningMd": "\"Production-grade, C++ inference server\" with OpenAI-compatible and KServe APIs; runs on Docker, bare metal, Kubernetes, Windows."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "OPEA ChatQnA",
+    "meaningMd": "RAG example: data preparation, embedding, retrieval, optional reranker, LLM microservices tied by a megaservice."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "Enterprise RAG repository",
+    "meaningMd": "opea-project/Enterprise-RAG archived Oct 12, 2026; points to github.com/intel/enterprise-rag (README there read as \"Intel Chatbot Toolkit\"). Record repository and release."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "Where to ask",
+    "meaningMd": "Intel community forums (Software Development Tools board and sub-boards), product documentation, release notes, Priority Support (paid), GitHub issues for OPEA/OpenVINO repos."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "Release note sections",
+    "meaningMd": "Toolkit notes: component versions, New in this Release, Known Issues and Limitations, Deprecations and Removals, System Requirements."
+  }
+]
