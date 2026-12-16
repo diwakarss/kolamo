@@ -1,1 +1,547 @@
-[{"section":"Lifecycle","term":"Triage","meaningMd":"Deciding severity and ownership of a new case."}]
+[
+  {
+    "section": "The support lifecycle",
+    "term": "Severity",
+    "meaningMd": "Impact on the customer: scope, data risk, workaround available. Set from facts, not tone.",
+    "example": "Sev 1 = production down, no workaround"
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Intake fields",
+    "meaningMd": "What happened, expected, scope, start time (with timezone), recent change, environment, evidence, business impact."
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Reproduction",
+    "meaningMd": "Same version, model and config; smallest failing input; record steps and result. A failed attempt is still data."
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Escalation packet",
+    "meaningMd": "Summary, impact, environment, timeline, evidence, tried so far, labeled hypotheses, exact ask, customer state and next update.",
+    "example": "Ask: \"Confirm whether this is a known defect in 2.3.1 and give a workaround.\""
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Customer update",
+    "meaningMd": "Status; known vs unknown; next action; what we need from you; time of next update."
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Closure checklist",
+    "meaningMd": "Customer confirmed or waiting period elapsed; accurate resolution code; knowledge article; bug linked; follow-ups owned."
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Blameless review",
+    "meaningMd": "Record impact, actions, root causes and owned follow-ups; focus on systems, not individuals. Define triggers in advance."
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "First response time",
+    "meaningMd": "Creation to first meaningful human reply. Auto-acknowledgments inflate it; pair with reopen rate."
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Median and p90 resolution",
+    "meaningMd": "Report these, not only the mean; a few old cases skew the mean.",
+    "example": "2,3,3,4,5,6,6,8,9,400 h: mean 44.6, median 5.5"
+  },
+  {
+    "section": "The support lifecycle",
+    "term": "Reopen rate and CSAT",
+    "meaningMd": "Quality checks on closure; low reopen can also mean customers gave up."
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Assist patterns",
+    "meaningMd": "Summarisation, routing and classification, duplicate detection, knowledge suggestion, draft replies, backlog reporting."
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Draft, do not send",
+    "meaningMd": "Human review is the control for hallucination, tone and commitments. Start with assist mode."
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Agent loop",
+    "meaningMd": "Model proposes; your code runs the tool; result returns; repeat until final answer or a cap on iterations, time and tokens."
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "MCP",
+    "meaningMd": "Open protocol connecting AI applications to external systems. Host, one client per server, server exposing tools, resources, prompts over JSON-RPC (stdio or Streamable HTTP).",
+    "example": "tools/list, tools/call"
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Least privilege",
+    "meaningMd": "Narrow, mostly read-only tools; own credentials for the agent; approval for state-changing or externally visible actions."
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Golden set and replay",
+    "meaningMd": "Versioned real cases with known good outputs; rerun on every model, prompt, index or tool change."
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Precision and recall",
+    "meaningMd": "Precision = TP/(TP+FP); recall = TP/(TP+FN). Report per class; favor recall for Sev 1.",
+    "example": "8 TP, 4 FP, 2 FN: precision 0.67, recall 0.80"
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Prompt injection",
+    "meaningMd": "Direct: user input alters behavior. Indirect: external content (ticket text, pages) carries instructions. Reduce impact; no method is foolproof."
+  },
+  {
+    "section": "AI-assisted support workflows",
+    "term": "Rollout stages",
+    "meaningMd": "Shadow mode, assist with review, limited automation, wider scope; feature flags and a kill switch."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "RAG pipeline",
+    "meaningMd": "Parse, chunk, embed, index; query: embed, retrieve, rerank, assemble prompt, generate, cite."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Chunking",
+    "meaningMd": "Split by structure, size in tokens, small overlap (about 10 percent in the HF example), prefix heading path, keep tables and code whole."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Embedding",
+    "meaningMd": "Vector for text so similar meaning is near. Same model for documents and queries; changing it needs re-embedding."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Hybrid search",
+    "meaningMd": "Vector plus keyword (BM25-style) results merged, e.g. reciprocal rank fusion; fixes exact codes and IDs."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Reranking",
+    "meaningMd": "A cross-encoder rescoring a larger candidate set (e.g. 30) down to a few (e.g. 5)."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Hit rate at k",
+    "meaningMd": "Share of questions with a correct passage in the top k. Measures retrieval alone."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Groundedness",
+    "meaningMd": "Every claim in the answer is supported by the supplied passages."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Retrieval vs generation fault",
+    "meaningMd": "Could a person given only the retrieved passages answer correctly? No: retrieval. Yes: generation."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Retrieval ladder",
+    "meaningMd": "In index? In candidates? After rerank? After cutoff? The first \"no\" shows what to fix."
+  },
+  {
+    "section": "Retrieval-augmented generation (RAG)",
+    "term": "Freshness and access",
+    "meaningMd": "Re-ingest on change, delete orphan chunks, store version and date; enforce permissions in the retrieval filter, not in the prompt."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "Token",
+    "meaningMd": "Unit a model reads and writes; count with the model's own tokenizer. Context window = input plus output."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "Prefill and decode",
+    "meaningMd": "Prefill processes the prompt in parallel; decode generates one token at a time."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "TTFT",
+    "meaningMd": "Time to first token: queue plus prefill. Grows with prompt length and load."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "Tokens per second",
+    "meaningMd": "Decode speed per request. Total time = TTFT + output_tokens / tokens_per_s.",
+    "example": "0.8 + 300/40 = 8.3 s"
+  },
+  {
+    "section": "Inference and serving",
+    "term": "Latency vs throughput",
+    "meaningMd": "Batching lowers each user's speed but raises aggregate tokens per second.",
+    "example": "8 x 25 = 200 tok/s vs 40 tok/s alone"
+  },
+  {
+    "section": "Inference and serving",
+    "term": "Weight memory",
+    "meaningMd": "Parameters x bytes: fp32 4, fp16/bf16 2, int8 1, int4 about 0.5 bytes per parameter. Add overhead.",
+    "example": "13B fp16 about 26 GB"
+  },
+  {
+    "section": "Inference and serving",
+    "term": "KV cache",
+    "meaningMd": "2 x tokens x layers x KV heads x head dim x bytes, per sequence; grows with concurrency. GQA/MQA shrink it.",
+    "example": "32 layers, 32 heads, 128 dim, fp16: 0.5 MiB per token"
+  },
+  {
+    "section": "Inference and serving",
+    "term": "Quantisation",
+    "meaningMd": "Lower-bit weights cut memory; may change quality; speed depends on kernels."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "Continuous batching",
+    "meaningMd": "Requests join and leave the batch each step; keeps the device busy."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "vLLM",
+    "meaningMd": "Open-source LLM serving: PagedAttention, continuous batching, prefix caching, OpenAI-compatible server (vllm serve)."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "OpenVINO Model Server",
+    "meaningMd": "Serves OpenVINO-optimized models; OpenAI-style chat, completions, embeddings, rerank; TFS and KServe APIs; metrics."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "vLLM cache shortage",
+    "meaningMd": "Preempts and recomputes. Remedies: more cache memory, lower max_num_seqs or max_num_batched_tokens, more tensor_parallel_size."
+  },
+  {
+    "section": "Inference and serving",
+    "term": "What to collect",
+    "meaningMd": "Versions, hardware, model and precision, launch args, token counts, concurrency, logs with timezone, metrics, change history."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Roles",
+    "meaningMd": "system sets rules; user and assistant carry the conversation; tool results return tool output. The API is stateless."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Sampling",
+    "meaningMd": "temperature and top_p control randomness; lower is more deterministic but not guaranteed identical."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Stop reason",
+    "meaningMd": "end_turn, max_tokens, stop_sequence, tool_use, pause_turn, refusal, model_context_window_exceeded (Anthropic). Not an error."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Streaming",
+    "meaningMd": "Server-sent events; improves perceived latency. Errors can arrive after a 200; stop_reason appears late in the stream."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Tool round trip",
+    "meaningMd": "Request with tools; response stop_reason tool_use; app runs tool; send history, assistant tool_use, user tool_result (same id)."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Structured output",
+    "meaningMd": "Schema-constrained JSON (output_config.format with json_schema in Anthropic). Check stop_reason; validate anyway."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Status codes",
+    "meaningMd": "400 bad request or prompt too long; 401 credentials; 403 permission; 404 not found; 413 too large; 429 limits; 500/504/529 provider or overload."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "429 kinds",
+    "meaningMd": "Rate limit (retry-after), ramp limit, spend cap (no retry-after, error_code enforced_spend_limit_reached), credit exhausted. Do not retry spend or credit errors."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Retry policy",
+    "meaningMd": "Honor retry-after; exponential backoff with jitter; cap attempts; do not stack SDK and app retries; idempotency for side effects."
+  },
+  {
+    "section": "LLM APIs in practice",
+    "term": "Cost accounting",
+    "meaningMd": "input_tokens x input price + output_tokens x output price; use the usage field; input dominates in RAG and agents."
+  },
+  {
+    "section": "How software is built",
+    "term": "Build stages",
+    "meaningMd": "Preprocess, compile, assemble, link; run later by the loader. Each stage has its own error style.",
+    "example": "g++ -E / -S / -c / (link)"
+  },
+  {
+    "section": "How software is built",
+    "term": "-E",
+    "meaningMd": "Stop after preprocessing; print the expanded source (all #includes pasted in).",
+    "example": "g++ -E main.cpp -o main.ii"
+  },
+  {
+    "section": "How software is built",
+    "term": "-S",
+    "meaningMd": "Stop after compilation proper; write assembly text.",
+    "example": "g++ -S main.cpp -o main.s"
+  },
+  {
+    "section": "How software is built",
+    "term": "-c",
+    "meaningMd": "Compile and assemble to an object file; do not link.",
+    "example": "g++ -c main.cpp -o main.o"
+  },
+  {
+    "section": "How software is built",
+    "term": "-o file",
+    "meaningMd": "Name the output file. Without it the executable is `a.out`.",
+    "example": "g++ main.o -o app"
+  },
+  {
+    "section": "How software is built",
+    "term": "-I dir",
+    "meaningMd": "Add a header search folder (compile time).",
+    "example": "g++ -I/opt/vendor/include -c main.cpp"
+  },
+  {
+    "section": "How software is built",
+    "term": "-L dir  /  -l name",
+    "meaningMd": "`-L` adds a library search folder; `-lname` links `libname.so` or `libname.a`. Put libraries after the objects that use them.",
+    "example": "g++ main.o -L/opt/vendor/lib -lvendor -o app"
+  },
+  {
+    "section": "How software is built",
+    "term": "nm / c++filt",
+    "meaningMd": "`nm` lists symbols in an object file (T defined, U undefined). `nm -C` or `c++filt` demangles C++ names.",
+    "example": "nm -C main.o | grep square"
+  },
+  {
+    "section": "How software is built",
+    "term": "ldd",
+    "meaningMd": "Lists shared libraries an executable needs; `not found` marks what the loader cannot locate.",
+    "example": "ldd ./app"
+  },
+  {
+    "section": "How software is built",
+    "term": "LD_LIBRARY_PATH / rpath",
+    "meaningMd": "Run-time search folders for shared libraries. rpath is stored in the executable at link time.",
+    "example": "g++ ... -Wl,-rpath,/opt/vendor/lib"
+  },
+  {
+    "section": "How software is built",
+    "term": "-O0 ... -O3, -g",
+    "meaningMd": "`-O0` default, no optimization; `-O2` common release level; `-O3` more aggressive; `-g` adds debug info (line numbers in backtraces).",
+    "example": "g++ -O2 -g app.cpp -o app"
+  },
+  {
+    "section": "How software is built",
+    "term": "CMake basics",
+    "meaningMd": "Generates build files from CMakeLists.txt; build in a separate folder. Configure then build.",
+    "example": "cmake -B build && cmake --build build"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "Error vs warning",
+    "meaningMd": "Error: no output produced. Warning: output produced but something looks suspicious. Read the first error first.",
+    "example": "file.cpp:8:9: error: ..."
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "'x' was not declared in this scope",
+    "meaningMd": "Compile error: a name used before declaration; typo, scope, or missing header. GCC often suggests \"did you mean\".",
+    "example": "totl += x;"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "'vector' is not a member of 'std'",
+    "meaningMd": "Compile error: missing `#include <vector>`. GCC's note tells you which header.",
+    "example": "#include <vector>"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "fatal error: x.h: No such file",
+    "meaningMd": "Preprocess stage: header not found. Check `-I` paths and that the package headers are installed.",
+    "example": "g++ -I/opt/vendor/include"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "internal compiler error",
+    "meaningMd": "The compiler crashed. Escalate with command line, versions and preprocessed source.",
+    "example": "g++ -E main.cpp -o main.ii"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "undefined reference to `f()`",
+    "meaningMd": "Link error: a name is used but no input defines it. Missing source/library, wrong order, or missing `extern \"C\"`.",
+    "example": "g++ main.cpp util.cpp -o app"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "multiple definition of `f()`",
+    "meaningMd": "Link error: two inputs define the same symbol. Duplicate file or function body in a header."
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "cannot find -lname",
+    "meaningMd": "Link error: no `libname.so`/`.a` on the search list. Check the install, `-L`, and any environment script.",
+    "example": "ld: cannot find -lmkl_rt"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "error while loading shared libraries",
+    "meaningMd": "Load-time error: the loader cannot find a shared library. Use `ldd`, `LD_LIBRARY_PATH`, rpath. Exit status 127.",
+    "example": "./app: error while loading shared libraries: libx.so"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "Segmentation fault (139)",
+    "meaningMd": "Signal 11: invalid memory access. Exit status 128 + 11. Get a backtrace from a `-g` build.",
+    "example": "gdb -batch -ex run -ex bt ./app"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "Illegal instruction",
+    "meaningMd": "Signal 4: CPU lacks an instruction the binary uses, often from `-march=native` or AVX-512 flags. Compare lscpu flags.",
+    "example": "lscpu | grep -i flags"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "Python traceback",
+    "meaningMd": "Read bottom-up: last line = exception type and message; the frame above it shows where. \"Most recent call last\".",
+    "example": "ModuleNotFoundError: No module named 'numpy'"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "python -m venv / pip",
+    "meaningMd": "Create an isolated environment, activate it, install with the same interpreter.",
+    "example": "python -m venv .venv; source .venv/bin/activate; python -m pip install -r requirements.txt"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "ResolutionImpossible",
+    "meaningMd": "pip cannot find versions satisfying all requirements; read \"The conflict is caused by\". Loosen pins.",
+    "example": "ERROR: ResolutionImpossible"
+  },
+  {
+    "section": "Reading Python and C++ failures",
+    "term": "What to collect",
+    "meaningMd": "OS, `lscpu`, compiler/linker versions, exact command line, full output saved to a file, environment variables, `ldd`, what changed.",
+    "example": "cmd > out.log 2>&1"
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "real / user / sys",
+    "meaningMd": "`real` = wall clock; `user` + `sys` = CPU time. real >> user+sys means waiting; user >> real means parallel threads.",
+    "example": "time ./app"
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "Hotspot",
+    "meaningMd": "Code where a large share of time is spent; found by a profiler. Optimize only what dominates."
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "Sampling profiler",
+    "meaningMd": "Interrupts the program regularly and records the running function and call stack. Low overhead, no code changes."
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "SIMD / vectorization",
+    "meaningMd": "One instruction on several values. Compilers vectorize loops automatically at higher -O levels when it is safe.",
+    "example": "g++ -O3 -fopt-info-vec"
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "-mavx2 / -mavx512f / -march=native",
+    "meaningMd": "Enable instruction sets. `-march=native` uses everything on the build machine and \"might not run on different machines\" (GCC).",
+    "example": "g++ -O2 -mavx2 app.cpp"
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "Memory-bound vs compute-bound",
+    "meaningMd": "Memory-bound: limited by data delivery; adding threads or -O3 helps little. Compute-bound: gains from vectorization and cores."
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "BLAS / LAPACK",
+    "meaningMd": "Standard linear algebra interfaces; many implementations. Check which library is loaded and its thread count.",
+    "example": "ldd ./app | grep -i blas"
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "Benchmark checklist",
+    "meaningMd": "Same machine, input, flags and build type; warm-up run; at least five repeats; report median; check variance."
+  },
+  {
+    "section": "Performance and profiling",
+    "term": "Slower after upgrade",
+    "meaningMd": "Validate comparison, then change one factor at a time; profile both; read release notes; escalate with timings and profiles."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "oneAPI",
+    "meaningMd": "Intel page: \"a comprehensive set of libraries, open source repositories, SYCL-based C++ language extensions\" for a cross-architecture platform (page read 2026-12-16)."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "oneAPI Toolkit contents",
+    "meaningMd": "Compilers (DPC++/C++, Fortran); libraries (oneMKL, oneDNN, MPI, oneTBB, ...); VTune Profiler, Distribution for GDB; add-ons Advisor, SHMEM, oneDAL."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "setvars.sh",
+    "meaningMd": "Environment script; `source` it. Defines only ONEAPI_ROOT itself; per-session; `--force` to run twice. Default `/opt/intel/oneapi/setvars.sh`.",
+    "example": "source /opt/intel/oneapi/setvars.sh"
+  },
+  {
+    "section": "Intel software overview",
+    "term": "DPC++/C++ compiler",
+    "meaningMd": "Compiles ISO C, C++ and SYCL for CPUs and GPUs; SYCL 2020, OpenMP offload; release 2026.2 on the page read 2026-12-16. Driver names: see \"Compiler Drivers\" in the guide."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "Intel Fortran Compiler",
+    "meaningMd": "Standards up to 2018 fully plus many 2023 features; OpenMP, coarrays, DO CONCURRENT offload; Windows and Linux (page read 2026-12-16)."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "oneMKL",
+    "meaningMd": "BLAS, LAPACK, sparse, FFT, random numbers, data fitting, vector math, statistics; OpenMP and oneTBB threading."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "VTune Profiler",
+    "meaningMd": "Analyses named on the page: Hotspots, Microarchitecture, Memory, Threading, GPU/XPU offload, NPU, Platform and I/O, Multi-node, Power."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "Intel Advisor",
+    "meaningMd": "Vectorization, Roofline and offload modeling; listed as an add-on download."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "OpenVINO Model Server",
+    "meaningMd": "\"Production-grade, C++ inference server\" with OpenAI-compatible and KServe APIs; runs on Docker, bare metal, Kubernetes, Windows."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "OPEA ChatQnA",
+    "meaningMd": "RAG example: data preparation, embedding, retrieval, optional reranker, LLM microservices tied by a megaservice."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "Enterprise RAG repository",
+    "meaningMd": "opea-project/Enterprise-RAG archived Oct 12, 2026; points to github.com/intel/enterprise-rag (README there read as \"Intel Chatbot Toolkit\"). Record repository and release."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "Where to ask",
+    "meaningMd": "Intel community forums (Software Development Tools board and sub-boards), product documentation, release notes, Priority Support (paid), GitHub issues for OPEA/OpenVINO repos."
+  },
+  {
+    "section": "Intel software overview",
+    "term": "Release note sections",
+    "meaningMd": "Toolkit notes: component versions, New in this Release, Known Issues and Limitations, Deprecations and Removals, System Requirements."
+  }
+]

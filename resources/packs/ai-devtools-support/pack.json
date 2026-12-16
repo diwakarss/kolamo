@@ -2,17 +2,70 @@
   "schema": 1,
   "id": "ai-devtools-support",
   "title": "Supporting AI and developer tools",
-  "subtitle": "Support lifecycle, AI workflows, builds and failures",
-  "description": "PLACEHOLDER pack (owner: CONTENT). Replace with the full pack.",
+  "subtitle": "Support lifecycle, AI workflows, RAG, inference, builds and failures",
+  "description": "Prepare to support customers who build with AI and developer tools: run the support lifecycle, work with RAG and inference stacks, and read build and runtime failures. Every lesson cites official documentation, and the practice mixes recall, scenarios, diagnosis of real-looking logs and mock-interview questions.",
   "goal": "interview",
   "origin": "builtin",
   "capabilities": [],
-  "accent": "#0ea5a4",
+  "accent": "#0d9488",
   "icon": "Cpu",
   "createdAt": "2026-12-16T00:00:00.000Z",
   "updatedAt": "2026-12-16T00:00:00.000Z",
   "version": 1,
   "modules": [
-    { "id": "support-lifecycle", "title": "The support lifecycle", "summary": "How a case moves from report to resolution.", "order": 1 }
+    {
+      "id": "support-lifecycle",
+      "title": "The support lifecycle",
+      "summary": "Intake and triage, severity versus priority, environment collection, reproduction, escalation packets, customer updates, closure, knowledge capture and support metrics.",
+      "order": 1
+    },
+    {
+      "id": "ai-support-workflows",
+      "title": "AI-assisted support workflows",
+      "summary": "Summarisation, routing, duplicate detection, drafting with human review, agents with tools and MCP, evaluating an assistant, failure modes, rollout and measuring impact.",
+      "order": 2
+    },
+    {
+      "id": "rag",
+      "title": "Retrieval-augmented generation (RAG)",
+      "summary": "Why RAG, ingestion and chunking, embeddings, hybrid search and reranking, prompt assembly and citations, evaluation, telling retrieval faults from generation faults, freshness and access control.",
+      "order": 3
+    },
+    {
+      "id": "inference",
+      "title": "Inference and serving",
+      "summary": "Tokens and context, latency versus throughput, KV cache, quantisation, memory sizing, serving stacks such as vLLM and OpenVINO Model Server, scaling, and troubleshooting memory and slowness.",
+      "order": 4
+    },
+    {
+      "id": "llm-apis",
+      "title": "LLM APIs in practice",
+      "summary": "Messages and roles, sampling, streaming, tool calling and structured output, status codes and rate limits, retries, cost accounting and reading an API trace.",
+      "order": 5
+    },
+    {
+      "id": "how-software-is-built",
+      "title": "How software is built",
+      "summary": "From source to running program: preprocessing, compiling, linking, libraries, search paths, the loader, optimization levels and build systems.",
+      "order": 6
+    },
+    {
+      "id": "reading-failures",
+      "title": "Reading Python and C++ failures",
+      "summary": "Tell compile, link, load and run failures apart; read tracebacks and pip errors; build a minimal reproducer and collect the facts engineers need.",
+      "order": 7
+    },
+    {
+      "id": "performance-and-profiling",
+      "title": "Performance and profiling",
+      "summary": "Wall versus CPU time, hotspots, SIMD and instruction sets, threads and memory, math libraries, benchmark pitfalls and \"slower after upgrade\" cases.",
+      "order": 8
+    },
+    {
+      "id": "intel-software-overview",
+      "title": "Intel software overview",
+      "summary": "Intel's oneAPI toolkits, compilers, oneMKL, profilers, Python tools, OpenVINO, OPEA and enterprise RAG at overview level, drawn only from Intel pages read on 2026-12-16.",
+      "order": 9
+    }
   ]
 }

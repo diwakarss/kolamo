@@ -1,0 +1,3 @@
+I considered [1] several options. The answer follows.
+[{"term": "ls", "meaningMd": "list"}, {"term": "cd", "meaningMd": "change dir"}]
+Hope that helps {not json}.

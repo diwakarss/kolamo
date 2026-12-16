@@ -1,0 +1,6 @@
+{"points":[
+ {"point":"States that the index key order defines physical row order","verdict":"covered","note":"Said rows are stored in key order."},
+ {"point":"Notes only one clustered index per table","verdict":"partial","note":"Mentioned uniqueness but not why."},
+ {"point":"Names the cost on inserts","verdict":"missed","note":"No mention of page splits."}],
+ "feedback":"You explained the ordering well but skipped the write cost.\n\n**What a stronger answer adds**\n- Page splits on random inserts",
+ "followUp":"What happens to inserts when the key is a random GUID?"}

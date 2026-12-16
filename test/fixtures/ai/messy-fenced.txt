@@ -1,0 +1,11 @@
+Sure! Here is the pack fragment you asked for:
+
+```json
+{
+  "lessons": [
+    {"title": "One", "bodyMd": "Body with a } brace and a \"quote\"", "keyPoints": ["a", "b",],},
+  ],
+}
+```
+
+Let me know if you want changes.

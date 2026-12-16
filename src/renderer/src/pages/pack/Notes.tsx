@@ -1,11 +1,82 @@
-// OWNER: UI-LEARN. STUB created by the foundation phase: replace the contents of this file, keep the export and props.
-import { NotebookPen } from 'lucide-react'
+import { AlertTriangle, Check, Eye, Loader2, Lock, NotebookPen, PenLine } from 'lucide-react'
+import { useState } from 'react'
 import type { Pack } from '../../../../shared/pack'
-import { EmptyState } from '../../ui'
-export function Notes(_props: { pack: Pack }): JSX.Element {
+import { useStudyTimer } from '../../lib/useStudyTimer'
+import { Button, EmptyState, MarkdownView, SegmentedControl, Skeleton, Textarea } from '../../ui'
+import { Stories } from './learn/Stories'
+import { useNotes, type SaveState } from './learn/useNotes'
+import { usePackCommands } from './learn/usePackCommands'
+import './learn.css'
+
+function SaveBadge({ state, error, retry }: { state: SaveState; error: string | null; retry: () => void }): JSX.Element {
+  if (state === 'saving') return <span className="nt-save"><Loader2 size={13} className="ui-spin" /> Saving…</span>
+  if (state === 'dirty') return <span className="nt-save is-dirty">Unsaved changes</span>
+  if (state === 'saved') return <span className="nt-save is-ok"><Check size={13} /> Saved</span>
+  if (state === 'error') return <span className="nt-save is-bad" title={error ?? undefined}><AlertTriangle size={13} /> Not saved <button type="button" onClick={retry}>Retry</button></span>
+  return <span className="nt-save is-idle">Autosaves as you type</span>
+}
+
+export function Notes({ pack }: { pack: Pack }): JSX.Element {
+  const m = pack.manifest
+  const n = useNotes(m.id)
+  const [tab, setTab] = useState<'notes' | 'stories'>('notes')
+  const [view, setView] = useState<'split' | 'edit' | 'preview'>('split')
+  useStudyTimer(m.id)
+  usePackCommands(m.id, m.title)
+
   return (
-    <div className="page">
-      <EmptyState icon={<NotebookPen size={22} />} title="Coming in this build" description="Notes: private notes and your stories." />
+    <div className="lc lc-notes">
+      <div className="nt-wrap">
+        <div className="nt-head">
+          <div>
+            <p className="t-eyebrow">Private workspace</p>
+            <h1 className="t-title">Notes and stories</h1>
+          </div>
+          <SegmentedControl value={tab} onChange={setTab} ariaLabel="Notes sections" options={[{ value: 'notes', label: 'Notes' }, { value: 'stories', label: `My stories${n.doc && n.doc.stories.length ? ` (${n.doc.stories.length})` : ''}` }]} />
+        </div>
+        <div className="nt-privacy" role="note">
+          <Lock size={15} />
+          <p><b>This stays on this computer.</b> Your notes and stories are stored outside the pack, are never sent anywhere, and are not included when you export or share it.</p>
+        </div>
+
+        {n.error ? (
+          <EmptyState tone="error" icon={<AlertTriangle size={22} />} title="Could not load your notes" description={n.error} action={<Button onClick={n.reload}>Try again</Button>} />
+        ) : n.loading || !n.doc ? (
+          <div className="u-stack-lg"><Skeleton height={36} width={240} /><Skeleton height={320} radius={12} /></div>
+        ) : tab === 'notes' ? (
+          <section className="nt-notes" aria-label="Notes">
+            <div className="nt-bar">
+              <SegmentedControl size="sm" value={view} onChange={setView} ariaLabel="Editor layout" options={[{ value: 'edit', label: 'Write', icon: <PenLine size={13} /> }, { value: 'split', label: 'Split' }, { value: 'preview', label: 'Preview', icon: <Eye size={13} /> }]} />
+              <span className="u-spacer" />
+              <SaveBadge state={n.save} error={n.saveError} retry={n.flush} />
+            </div>
+            <div className={'nt-panes is-' + view}>
+              {view !== 'preview' && (
+                <Textarea
+                  className="nt-editor"
+                  mono
+                  value={n.doc.notesMd}
+                  onChange={(e) => n.update({ notesMd: e.target.value })}
+                  onBlur={n.flush}
+                  placeholder={'# What I want to remember\n\n- Markdown works: **bold**, `code`, lists, tables\n- Jot down questions to ask, gaps to close, phrases to reuse'}
+                  aria-label="Notes in markdown"
+                  spellCheck
+                />
+              )}
+              {view !== 'edit' && (
+                <div className="nt-preview" aria-label="Preview">
+                  {n.doc.notesMd.trim() ? <MarkdownView source={n.doc.notesMd} /> : <EmptyState compact icon={<NotebookPen size={20} />} title="Nothing to preview yet" description="Write on the left; formatting appears here as you type." />}
+                </div>
+              )}
+            </div>
+          </section>
+        ) : (
+          <>
+            <div className="nt-bar nt-bar-s"><span className="t-muted t-small">Situation, action, result. Tag a story to match it to interview questions.</span><span className="u-spacer" /><SaveBadge state={n.save} error={n.saveError} retry={n.flush} /></div>
+            <Stories pack={pack} stories={n.doc.stories} onChange={(stories) => n.update({ stories })} />
+          </>
+        )}
+      </div>
     </div>
   )
 }

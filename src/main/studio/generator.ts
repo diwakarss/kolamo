@@ -1,23 +1,568 @@
-// OWNER: AI. Outline / generate / extend / moreItems / regenerateLesson / verifySources. STUBS.
-import type { ItemType, PackBrief, PackOutline, StudioJob } from '../../shared/pack'
+// OWNER: AI. Pack Studio pipeline: outline / generate / extend / moreItems / regenerateLesson / verifySources.
+import type {
+  CheatEntry, ItemType, Pack, PackBrief, PackItem, PackLesson, PackOutline, OutlineModule, SourceRef, StudioJob, StudioStep, ValidationIssue
+} from '../../shared/pack'
+import { PACK_SCHEMA_VERSION } from '../../shared/pack'
+import { getLlm } from '../study/llm'
+import { isBuiltin, loadPack, packExists, uniquePackId, updatePack, writePack } from '../study/packStore'
+import { validateCheatsheet, validateItems, validateLessons, validateOutline, validatePackData } from '../study/validate'
+import { checkReachable, fetchSourceTexts, type FetchedText } from './fetchSources'
+import { enqueue, type JobCtx } from './jobs'
+import { extractJson } from './json'
+import {
+  DEPTH_TARGETS, MAX_LESSONS_PER_CALL, batchPlan, cheatsheetPrompt, defaultItemPlan, extendOutlinePrompt, itemsPrompt, lessonsPrompt,
+  outlinePrompt, regenerateLessonPrompt, repairPrompt, sum, type GenItemType, type LessonRef, type ModuleContext, type Prompt, type SourceText
+} from './prompts'
 
-export async function draftOutline(_brief: PackBrief): Promise<StudioJob> {
-  throw new Error('not implemented: draftOutline')
+const nowIso = (): string => new Date().toISOString()
+const errorsOf = (issues: ValidationIssue[]): ValidationIssue[] => issues.filter((i) => i.severity === 'error')
+
+function slug(s: string): string {
+  return String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48).replace(/-+$/g, '')
 }
-export async function generatePack(_brief: PackBrief, _outline: PackOutline): Promise<StudioJob> {
-  throw new Error('not implemented: generatePack')
+function uniqueSlug(base: string, taken: Set<string>): string {
+  const b = slug(base) || 'module'
+  let id = b
+  for (let n = 2; taken.has(id); n++) id = `${b}-${n}`
+  taken.add(id)
+  return id
 }
-export async function extendPack(_packId: string, _request: string): Promise<StudioJob> {
-  throw new Error('not implemented: extendPack')
+const normTitle = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+// ───────────────────────── LLM fragment calls ─────────────────────────
+
+interface Checked<T> { ok: T[]; issues: ValidationIssue[] }
+interface FragmentResult<T> { ok: T[]; issues: ValidationIssue[]; failed?: string; calls: number }
+
+async function attempt(prompt: Prompt): Promise<{ raw: string | null; parsed?: unknown; error?: string }> {
+  let raw: string | null = null
+  try {
+    raw = await getLlm().complete(prompt.system, prompt.user)
+  } catch (e) {
+    return { raw, error: `The AI engine failed: ${e instanceof Error ? e.message : String(e)}` }
+  }
+  try {
+    return { raw, parsed: extractJson(raw) }
+  } catch (e) {
+    return { raw, error: e instanceof Error ? e.message : String(e) }
+  }
 }
-export async function moreItems(
-  _packId: string, _moduleId: string, _type: Exclude<ItemType, 'sql'>, _count: number, _focus: string
-): Promise<StudioJob> {
-  throw new Error('not implemented: moreItems')
+
+/** One call, validate, and at most ONE repair call that carries the problems and the previous output. */
+async function callFragment<T>(ctx: JobCtx, prompt: Prompt, check: (parsed: unknown) => Checked<T>): Promise<FragmentResult<T>> {
+  let calls = 0
+  const run = async (p: Prompt): Promise<{ raw: string | null; res?: Checked<T>; problems: string[] }> => {
+    calls++
+    const a = await attempt(p)
+    if (a.error) return { raw: a.raw, problems: [a.error] }
+    const res = check(a.parsed)
+    const problems = errorsOf(res.issues).map((i) => `${i.where}: ${i.message}`)
+    if (!res.ok.length && !problems.length) problems.push('The list was empty.')
+    return { raw: a.raw, res, problems }
+  }
+  if (ctx.cancelled()) return { ok: [], issues: [], failed: 'Cancelled', calls }
+  const first = await run(prompt)
+  if (first.res && first.problems.length === 0) return { ok: first.res.ok, issues: first.res.issues, calls }
+  if (ctx.cancelled()) return { ok: first.res?.ok ?? [], issues: first.res?.issues ?? [], failed: 'Cancelled', calls }
+  const second = await run(repairPrompt(prompt, first.raw, first.problems))
+  const a = first.res?.ok ?? []
+  const b = second.res?.ok ?? []
+  const best = b.length >= a.length ? second : first
+  const ok = best.res?.ok ?? []
+  const issues = best.res?.issues ?? []
+  if (!ok.length) return { ok: [], issues, failed: (second.problems[0] ?? first.problems[0] ?? 'No usable output').slice(0, 240), calls }
+  return { ok, issues, calls }
 }
-export async function regenerateLesson(_packId: string, _lessonId: string, _instruction: string): Promise<StudioJob> {
-  throw new Error('not implemented: regenerateLesson')
+
+function listFrom(parsed: unknown, key: string): unknown {
+  if (Array.isArray(parsed)) return parsed
+  if (parsed && typeof parsed === 'object') {
+    const o = parsed as Record<string, unknown>
+    if (Array.isArray(o[key])) return o[key]
+    const arrays = Object.values(o).filter(Array.isArray)
+    if (arrays.length === 1) return arrays[0]
+  }
+  return parsed
 }
-export async function verifySources(_packId: string): Promise<StudioJob> {
-  throw new Error('not implemented: verifySources')
+
+// ───────────────────────── sources ─────────────────────────
+
+interface SourceState {
+  texts: SourceText[]
+  /** url -> fetched title and reachability; the only URLs lessons may cite. */
+  allowed: Map<string, { title: string; ok: boolean }>
+}
+
+const urlKey = (u: string): string => u.trim().replace(/#.*$/, '').replace(/\/+$/, '').toLowerCase()
+
+function sourceState(fetched: FetchedText[]): SourceState {
+  const allowed = new Map<string, { title: string; ok: boolean }>()
+  for (const f of fetched) allowed.set(urlKey(f.url), { title: f.title || f.url, ok: f.ok })
+  return { texts: fetched.map((f) => ({ url: f.url, title: f.title, ok: f.ok, text: f.text })), allowed }
+}
+
+/** Keeps only sources whose URL is in the fetched set; reachability comes from the fetch result. */
+export function filterSources(raw: unknown, st: SourceState, extra?: SourceRef[]): SourceRef[] {
+  const out: SourceRef[] = []
+  const seen = new Set<string>()
+  const canonical = new Map(st.texts.map((t) => [urlKey(t.url), t.url]))
+  const list = Array.isArray(raw) ? raw : []
+  for (const r of list) {
+    const o = (typeof r === 'string' ? { url: r, title: '' } : r) as { url?: unknown; title?: unknown }
+    if (!o || typeof o.url !== 'string') continue
+    const k = urlKey(o.url)
+    if (seen.has(k)) continue
+    const hit = st.allowed.get(k)
+    const prior = extra?.find((e) => urlKey(e.url) === k)
+    if (!hit && !prior) continue
+    seen.add(k)
+    out.push({
+      title: (typeof o.title === 'string' && o.title.trim()) || hit?.title || prior?.title || o.url,
+      url: canonical.get(k) ?? prior?.url ?? o.url.trim(),
+      reachable: hit ? hit.ok : (prior?.reachable ?? null),
+      checkedAt: nowIso()
+    })
+  }
+  return out
+}
+
+async function fetchStep(ctx: JobCtx, urls: string[]): Promise<SourceState> {
+  ctx.step('fetch', 'running')
+  if (!urls.length) {
+    ctx.step('fetch', 'done', 'No URLs supplied')
+    return sourceState([])
+  }
+  try {
+    const fetched = await fetchSourceTexts(urls)
+    const ok = fetched.filter((f) => f.ok).length
+    const bad = fetched.filter((f) => !f.ok)
+    ctx.step('fetch', 'done', `${ok} of ${fetched.length} page${fetched.length === 1 ? '' : 's'} read${bad.length ? `; failed: ${bad.map((b) => `${b.url} (${b.error})`).join(', ').slice(0, 300)}` : ''}`)
+    return sourceState(fetched)
+  } catch (e) {
+    ctx.step('fetch', 'failed', e instanceof Error ? e.message : String(e))
+    return sourceState([])
+  }
+}
+
+function ensureStep(ctx: JobCtx, key: string, label: string): void {
+  if (!ctx.job.steps.some((s) => s.key === key)) ctx.job.steps.push({ key, label, state: 'pending' })
+  ctx.step(key, 'pending')
+}
+
+function requireEditable(packId: string): Pack {
+  if (!packExists(packId)) throw new Error(`Pack not found: ${packId}`)
+  if (isBuiltin(packId)) throw new Error('Built-in packs are read-only. Duplicate the pack first, then edit the copy.')
+  return loadPack(packId)
+}
+
+function briefOf(pack: Pack, extra = ''): PackBrief {
+  return (
+    pack.manifest.brief ?? { topic: pack.manifest.title, goal: pack.manifest.goal, material: '', urls: [], level: 'some', depth: 'standard', emphasis: extra }
+  )
+}
+
+// ───────────────────────── outline ─────────────────────────
+
+function fillPlans(o: PackOutline, brief: PackBrief): PackOutline {
+  const t = DEPTH_TARGETS[brief.depth]
+  const per = Math.max(4, Math.round(t.items / Math.max(1, o.modules.length)))
+  for (const m of o.modules) if (sum(m.itemPlan) === 0) m.itemPlan = defaultItemPlan(brief.goal, per)
+  return o
+}
+
+export async function draftOutline(brief: PackBrief): Promise<StudioJob> {
+  const steps: StudioStep[] = [
+    { key: 'fetch', label: 'Fetch sources', state: 'pending' },
+    { key: 'outline', label: 'Draft outline', state: 'pending' }
+  ]
+  return enqueue('outline', `Outline: ${brief.topic}`.slice(0, 80), null, steps, async (ctx) => {
+    const src = await fetchStep(ctx, brief.urls)
+    if (ctx.cancelled()) return
+    ctx.step('outline', 'running')
+    const r = await callFragment<PackOutline>(ctx, outlinePrompt(brief, src.texts), (parsed) => {
+      const v = validateOutline(parsed)
+      return { ok: v.ok ? [v.ok] : [], issues: v.issues }
+    })
+    if (ctx.cancelled()) return
+    if (!r.ok.length) {
+      ctx.step('outline', 'failed', r.failed)
+      throw new Error(`Could not draft an outline: ${r.failed ?? 'no usable output'}`)
+    }
+    const outline = fillPlans(r.ok[0], brief)
+    ctx.setOutline(outline)
+    const lessons = outline.modules.reduce((a, m) => a + m.lessons.length, 0)
+    ctx.step('outline', 'done', `${outline.modules.length} modules, ${lessons} lessons`)
+  })
+}
+
+// ───────────────────────── module generation ─────────────────────────
+
+interface Gen {
+  packId: string
+  brief: PackBrief
+  src: SourceState
+}
+
+function moduleCtx(pack: Pack, brief: PackBrief, moduleId: string, plannedTitles: string[]): ModuleContext {
+  const mod = pack.manifest.modules.find((m) => m.id === moduleId)!
+  return {
+    packTitle: pack.manifest.title,
+    brief,
+    module: { id: mod.id, title: mod.title, summary: mod.summary },
+    moduleLessonTitles: plannedTitles,
+    otherLessonTitles: pack.lessons.filter((l) => l.moduleId !== moduleId).map((l) => l.title)
+  }
+}
+
+function lessonRefs(pack: Pack, moduleId: string): LessonRef[] {
+  return pack.lessons.filter((l) => l.moduleId === moduleId).sort((a, b) => a.order - b.order).map((l) => ({ id: l.id, title: l.title, keyPoints: l.keyPoints }))
+}
+
+function lessonExcerpts(pack: Pack, moduleId: string): string {
+  const ls = pack.lessons.filter((l) => l.moduleId === moduleId).sort((a, b) => a.order - b.order)
+  if (!ls.length) return ''
+  const each = Math.floor(6000 / ls.length)
+  return ls.map((l) => `## ${l.title}\n${l.bodyMd.slice(0, each)}`).join('\n\n')
+}
+
+/** Validates lessons coming from the model: forces module/order/verified and drops uncited URLs. */
+function checkLessons(parsed: unknown, g: Gen, moduleId: string, startOrder: number, where: string, keepId?: string) {
+  const pack = loadPack(g.packId)
+  const list = listFrom(parsed, 'lessons')
+  const entries = Array.isArray(list)
+    ? list.map((raw, i) => {
+        if (!raw || typeof raw !== 'object') return raw
+        const r = raw as Record<string, unknown>
+        return { ...r, ...(keepId ? { id: keepId } : { id: undefined }), moduleId, order: startOrder + i + 1, verified: false, sources: filterSources(r.sources, g.src) }
+      })
+    : list
+  const taken = pack.lessons.map((l) => l.id).filter((id) => id !== keepId)
+  const v = validateLessons(entries, pack.manifest.modules.map((m) => m.id), where, { takenIds: taken })
+  v.ok.forEach((l) => {
+    l.verified = false
+    l.moduleId = moduleId
+    l.sources = filterSources(l.sources, g.src)
+  })
+  return v
+}
+
+async function lessonsStep(ctx: JobCtx, g: Gen, om: OutlineModule, moduleId: string, key: string): Promise<void> {
+  ctx.step(key, 'running')
+  const planned = om.lessons
+  if (!planned.length) return ctx.step(key, 'done', 'No lessons planned')
+  let written = 0
+  let lastFail: string | undefined
+  let dropped = 0
+  for (let i = 0; i < planned.length; i += MAX_LESSONS_PER_CALL) {
+    if (ctx.cancelled()) return
+    const batch = planned.slice(i, i + MAX_LESSONS_PER_CALL)
+    try {
+      const pack = loadPack(g.packId)
+      const start = pack.lessons.filter((l) => l.moduleId === moduleId).length
+      const prompt = lessonsPrompt(moduleCtx(pack, g.brief, moduleId, planned.map((l) => l.title)), batch, g.src.texts)
+      const r = await callFragment<PackLesson>(ctx, prompt, (p) => checkLessons(p, g, moduleId, start, `${moduleId}.lessons`))
+      if (!r.ok.length) {
+        lastFail = r.failed
+        continue
+      }
+      const ok = r.ok.slice(0, batch.length)
+      updatePack(g.packId, (p) => void p.lessons.push(...ok))
+      written += ok.length
+      dropped += Math.max(0, batch.length - ok.length)
+    } catch (e) {
+      lastFail = e instanceof Error ? e.message : String(e)
+    }
+  }
+  if (written === 0) ctx.step(key, 'failed', `No lessons written: ${lastFail ?? 'unknown error'}`)
+  else ctx.step(key, 'done', `${written} of ${planned.length} lessons${dropped || written < planned.length ? ` (${planned.length - written} missing${lastFail ? `: ${lastFail}` : ''})` : ''}`)
+}
+
+function checkItems(parsed: unknown, g: Gen, moduleId: string, total: number, where: string, onlyType?: GenItemType) {
+  const pack = loadPack(g.packId)
+  const list = listFrom(parsed, 'items')
+  const entries = Array.isArray(list)
+    ? list.map((raw) => (raw && typeof raw === 'object' ? { ...(raw as Record<string, unknown>), moduleId } : raw))
+    : list
+  const v = validateItems(entries, pack.manifest.modules.map((m) => m.id), pack.lessons.map((l) => l.id), where, { takenIds: pack.items.map((i) => i.id) })
+  const have = new Set(pack.items.filter((i) => i.moduleId === moduleId).map((i) => normTitle(i.title)))
+  const ok: PackItem[] = []
+  const issues = [...v.issues]
+  for (const it of v.ok) {
+    if (onlyType && it.type !== onlyType) continue
+    const k = normTitle(it.title)
+    if (have.has(k)) {
+      issues.push({ severity: 'warning', where, message: `duplicate item "${it.title}" dropped` })
+      continue
+    }
+    have.add(k)
+    ok.push(it)
+  }
+  return { ok: ok.slice(0, total), issues }
+}
+
+async function itemsStep(ctx: JobCtx, g: Gen, moduleId: string, plan: Partial<Record<GenItemType, number>>, key: string, focus = '', throwOnFail = false): Promise<number> {
+  ctx.step(key, 'running')
+  const batches = batchPlan(plan)
+  if (!batches.length) {
+    ctx.step(key, 'done', 'No items planned')
+    return 0
+  }
+  let written = 0
+  const planned = sum(plan)
+  let lastFail: string | undefined
+  for (const b of batches) {
+    if (ctx.cancelled()) return written
+    try {
+      const pack = loadPack(g.packId)
+      const titles = pack.items.filter((i) => i.moduleId === moduleId).map((i) => i.title)
+      const mctx = moduleCtx(pack, g.brief, moduleId, pack.lessons.filter((l) => l.moduleId === moduleId).map((l) => l.title))
+      const prompt = itemsPrompt(mctx, lessonRefs(pack, moduleId), b, titles, g.src.texts, focus, lessonExcerpts(pack, moduleId))
+      const only = Object.keys(b).length === 1 ? (Object.keys(b)[0] as GenItemType) : undefined
+      const r = await callFragment<PackItem>(ctx, prompt, (p) => checkItems(p, g, moduleId, sum(b), `${moduleId}.items`, only))
+      if (!r.ok.length) {
+        lastFail = r.failed
+        continue
+      }
+      updatePack(g.packId, (p) => void p.items.push(...r.ok))
+      written += r.ok.length
+    } catch (e) {
+      lastFail = e instanceof Error ? e.message : String(e)
+    }
+  }
+  if (written === 0) {
+    ctx.step(key, 'failed', `No items written: ${lastFail ?? 'unknown error'}`)
+    if (throwOnFail) throw new Error(`No items could be generated: ${lastFail ?? 'unknown error'}`)
+  } else ctx.step(key, 'done', `${written} of ${planned} items${written < planned ? ` (${planned - written} missing${lastFail ? `: ${lastFail}` : ''})` : ''}`)
+  return written
+}
+
+async function referenceStep(ctx: JobCtx, g: Gen, moduleId: string, key: string): Promise<void> {
+  ctx.step(key, 'running')
+  try {
+    const pack = loadPack(g.packId)
+    const refs = lessonRefs(pack, moduleId)
+    if (!refs.length) return ctx.step(key, 'done', 'Skipped: no lessons to summarise')
+    const mctx = moduleCtx(pack, g.brief, moduleId, refs.map((l) => l.title))
+    const r = await callFragment<CheatEntry>(ctx, cheatsheetPrompt(mctx, refs, g.src.texts), (p) => validateCheatsheet(listFrom(p, 'entries'), `${moduleId}.reference`))
+    if (!r.ok.length) return ctx.step(key, 'failed', `No reference entries: ${r.failed ?? 'unknown error'}`)
+    updatePack(g.packId, (p) => {
+      const have = new Set(p.cheatsheet.map((c) => `${c.section}|${c.term}`.toLowerCase()))
+      for (const e of r.ok) if (!have.has(`${e.section}|${e.term}`.toLowerCase())) p.cheatsheet.push(e)
+    })
+    ctx.step(key, 'done', `${r.ok.length} entries`)
+  } catch (e) {
+    ctx.step(key, 'failed', e instanceof Error ? e.message : String(e))
+  }
+}
+
+function moduleSteps(id: string, title: string): StudioStep[] {
+  return [
+    { key: `${id}:lessons`, label: `Lessons: ${title}`, state: 'pending' },
+    { key: `${id}:items`, label: `Practice items: ${title}`, state: 'pending' },
+    { key: `${id}:reference`, label: `Reference: ${title}`, state: 'pending' }
+  ]
+}
+
+async function generateModule(ctx: JobCtx, g: Gen, om: OutlineModule, moduleId: string): Promise<void> {
+  await lessonsStep(ctx, g, om, moduleId, `${moduleId}:lessons`)
+  if (ctx.cancelled()) return
+  const per = Math.max(4, Math.round(DEPTH_TARGETS[g.brief.depth].items / DEPTH_TARGETS[g.brief.depth].modules))
+  const plan = sum(om.itemPlan) > 0 ? om.itemPlan : defaultItemPlan(g.brief.goal, per)
+  await itemsStep(ctx, g, moduleId, plan as Partial<Record<GenItemType, number>>, `${moduleId}:items`)
+  if (ctx.cancelled()) return
+  await referenceStep(ctx, g, moduleId, `${moduleId}:reference`)
+}
+
+function validateStep(ctx: JobCtx, packId: string): void {
+  ctx.step('validate', 'running')
+  try {
+    const pack = loadPack(packId)
+    const issues = validatePackData(pack)
+    const errs = issues.filter((i) => i.severity === 'error').length
+    const unverified = pack.lessons.filter((l) => !l.verified).length
+    ctx.step('validate', 'done', `${issues.length} validation issue${issues.length === 1 ? '' : 's'} (${errs} error${errs === 1 ? '' : 's'}); ${unverified} lesson${unverified === 1 ? '' : 's'} unverified`)
+  } catch (e) {
+    ctx.step('validate', 'failed', e instanceof Error ? e.message : String(e))
+  }
+}
+
+// ───────────────────────── generate ─────────────────────────
+
+const okAccent = (a: string): string => (/^#[0-9a-f]{3,8}$/i.test(a ?? '') ? a : '#4f7cff')
+
+export async function generatePack(brief: PackBrief, outline: PackOutline): Promise<StudioJob> {
+  const taken = new Set<string>()
+  const moduleIds = outline.modules.map((m) => uniqueSlug(m.id || m.title, taken))
+  const packId = uniquePackId(outline.title)
+  const created = nowIso()
+  writePack({
+    manifest: {
+      schema: PACK_SCHEMA_VERSION,
+      id: packId,
+      title: outline.title,
+      subtitle: outline.subtitle ?? '',
+      description: outline.description ?? '',
+      goal: brief.goal,
+      origin: 'generated',
+      capabilities: [],
+      accent: okAccent(outline.accent),
+      icon: outline.icon || 'BookOpen',
+      createdAt: created,
+      updatedAt: created,
+      version: 1,
+      brief,
+      modules: outline.modules.map((m, i) => ({ id: moduleIds[i], title: m.title, summary: m.summary ?? '', order: i + 1 }))
+    },
+    lessons: [],
+    items: [],
+    cheatsheet: []
+  })
+  const steps: StudioStep[] = [{ key: 'fetch', label: 'Fetch sources', state: 'pending' }]
+  outline.modules.forEach((m, i) => steps.push(...moduleSteps(moduleIds[i], m.title)))
+  steps.push({ key: 'validate', label: 'Validate pack', state: 'pending' })
+  return enqueue('generate', `Generate: ${outline.title}`.slice(0, 80), packId, steps, async (ctx) => {
+    ctx.setPackId(packId)
+    const src = await fetchStep(ctx, brief.urls)
+    const g: Gen = { packId, brief, src }
+    for (let i = 0; i < outline.modules.length; i++) {
+      if (ctx.cancelled()) return
+      await generateModule(ctx, g, outline.modules[i], moduleIds[i])
+    }
+    if (ctx.cancelled()) return
+    validateStep(ctx, packId)
+  })
+}
+
+// ───────────────────────── extend ─────────────────────────
+
+export async function extendPack(packId: string, request: string): Promise<StudioJob> {
+  const pack = requireEditable(packId)
+  const brief = briefOf(pack, request)
+  const steps: StudioStep[] = [
+    { key: 'fetch', label: 'Fetch sources', state: 'pending' },
+    { key: 'outline', label: 'Outline new module', state: 'pending' }
+  ]
+  return enqueue('extend', `Extend: ${request}`.slice(0, 80), packId, steps, async (ctx) => {
+    const src = await fetchStep(ctx, brief.urls)
+    if (ctx.cancelled()) return
+    ctx.step('outline', 'running')
+    const fresh = loadPack(packId)
+    const existing = fresh.manifest.modules.map((m) => ({ title: m.title, lessons: fresh.lessons.filter((l) => l.moduleId === m.id).map((l) => l.title) }))
+    const r = await callFragment<OutlineModule>(ctx, extendOutlinePrompt(brief, request, existing, src.texts), (parsed) => {
+      const o = parsed as Record<string, unknown> | null
+      const mod = o && typeof o === 'object' ? (o.module ?? (Array.isArray(o.modules) ? o.modules[0] : o)) : o
+      const v = validateOutline({ title: fresh.manifest.title, modules: [mod] })
+      return { ok: v.ok ? [v.ok.modules[0]] : [], issues: v.issues }
+    })
+    if (ctx.cancelled()) return
+    if (!r.ok.length) {
+      ctx.step('outline', 'failed', r.failed)
+      throw new Error(`Could not outline the new module: ${r.failed ?? 'no usable output'}`)
+    }
+    const om = fillPlans({ title: '', subtitle: '', description: '', icon: '', accent: '', modules: [r.ok[0]] }, brief).modules[0]
+    let moduleId = ''
+    updatePack(packId, (p) => {
+      moduleId = uniqueSlug(om.id || om.title, new Set(p.manifest.modules.map((m) => m.id)))
+      p.manifest.modules.push({ id: moduleId, title: om.title, summary: om.summary, order: Math.max(0, ...p.manifest.modules.map((m) => m.order)) + 1 })
+    })
+    ctx.step('outline', 'done', `New module "${om.title}" with ${om.lessons.length} lessons`)
+    for (const s of moduleSteps(moduleId, om.title)) ensureStep(ctx, s.key, s.label)
+    ensureStep(ctx, 'validate', 'Validate pack')
+    await generateModule(ctx, { packId, brief, src }, om, moduleId)
+    if (ctx.cancelled()) return
+    validateStep(ctx, packId)
+  })
+}
+
+// ───────────────────────── more items ─────────────────────────
+
+export async function moreItems(packId: string, moduleId: string, type: Exclude<ItemType, 'sql'>, count: number, focus: string): Promise<StudioJob> {
+  const pack = requireEditable(packId)
+  if (!pack.manifest.modules.some((m) => m.id === moduleId)) throw new Error(`Module not found: ${moduleId}`)
+  if (!['recall', 'mcq', 'explain', 'diagnose', 'sequence'].includes(type)) throw new Error('Only recall, mcq, explain, diagnose and sequence items can be generated')
+  const n = Math.max(1, Math.min(30, Math.round(Number(count)) || 1))
+  const brief = briefOf(pack)
+  const steps: StudioStep[] = [{ key: 'items', label: `More ${type} items`, state: 'pending' }]
+  return enqueue('more-items', `More ${type} items`.slice(0, 80), packId, steps, async (ctx) => {
+    const added = await itemsStep(ctx, { packId, brief, src: sourceState([]) }, moduleId, { [type]: n }, 'items', focus, true)
+    if (ctx.cancelled()) return
+    ctx.step('items', 'done', `${added} of ${n} ${type} items added`)
+  })
+}
+
+// ───────────────────────── regenerate lesson ─────────────────────────
+
+export async function regenerateLesson(packId: string, lessonId: string, instruction: string): Promise<StudioJob> {
+  const pack = requireEditable(packId)
+  const lesson = pack.lessons.find((l) => l.id === lessonId)
+  if (!lesson) throw new Error(`Lesson not found: ${lessonId}`)
+  const brief = briefOf(pack)
+  const steps: StudioStep[] = [
+    { key: 'fetch', label: 'Fetch sources', state: 'pending' },
+    { key: 'lesson', label: `Rewrite: ${lesson.title}`, state: 'pending' }
+  ]
+  return enqueue('regenerate-lesson', `Rewrite: ${lesson.title}`.slice(0, 80), packId, steps, async (ctx) => {
+    const urls = [...new Set([...lesson.sources.map((s) => s.url), ...brief.urls])].slice(0, 6)
+    const src = await fetchStep(ctx, urls)
+    if (ctx.cancelled()) return
+    ctx.step('lesson', 'running')
+    const g: Gen = { packId, brief, src }
+    const fresh = loadPack(packId)
+    const mctx = moduleCtx(fresh, brief, lesson.moduleId, fresh.lessons.filter((l) => l.moduleId === lesson.moduleId).map((l) => l.title))
+    const r = await callFragment<PackLesson>(ctx, regenerateLessonPrompt(mctx, lesson, instruction, src.texts), (p) => {
+      const v = checkLessons(p, g, lesson.moduleId, lesson.order - 1, `${lessonId}`, lesson.id)
+      // sources cited before this rewrite stay citable
+      v.ok.forEach((l) => (l.sources = l.sources.length ? l.sources : lesson.sources))
+      return v
+    })
+    if (ctx.cancelled()) return
+    if (!r.ok.length) {
+      ctx.step('lesson', 'failed', r.failed)
+      throw new Error(`Could not rewrite the lesson: ${r.failed ?? 'no usable output'}`)
+    }
+    const next = { ...r.ok[0], id: lesson.id, moduleId: lesson.moduleId, order: lesson.order, verified: false }
+    updatePack(packId, (p) => {
+      const i = p.lessons.findIndex((l) => l.id === lessonId)
+      if (i === -1) throw new Error('The lesson was deleted while it was being rewritten')
+      p.lessons[i] = next
+    })
+    ctx.step('lesson', 'done', 'Lesson rewritten; marked unverified')
+  })
+}
+
+// ───────────────────────── verify sources ─────────────────────────
+
+export async function verifySources(packId: string): Promise<StudioJob> {
+  if (!packExists(packId)) throw new Error(`Pack not found: ${packId}`)
+  const builtin = isBuiltin(packId)
+  const steps: StudioStep[] = [{ key: 'verify', label: 'Check source links', state: 'pending' }]
+  return enqueue('verify-sources', 'Check source links', packId, steps, async (ctx) => {
+    ctx.step('verify', 'running')
+    const pack = loadPack(packId)
+    const urls = [...new Set(pack.lessons.flatMap((l) => l.sources.map((s) => s.url)))]
+    if (!urls.length) return ctx.step('verify', 'done', 'No source links to check')
+    const status = new Map<string, boolean>()
+    let next = 0
+    const worker = async (): Promise<void> => {
+      while (next < urls.length && !ctx.cancelled()) {
+        const u = urls[next++]
+        status.set(u, await checkReachable(u))
+        ctx.progress(status.size / urls.length)
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(4, urls.length) }, worker))
+    if (ctx.cancelled()) return
+    const good = [...status.values()].filter(Boolean).length
+    const summary = `${good} of ${urls.length} links reachable${good < urls.length ? `; broken: ${[...status].filter(([, v]) => !v).map(([u]) => u).join(', ').slice(0, 300)}` : ''}`
+    if (builtin) return ctx.step('verify', 'done', `${summary} (built-in pack: results not stored)`)
+    const checkedAt = nowIso()
+    try {
+      updatePack(packId, (p) => {
+        for (const l of p.lessons) for (const s of l.sources) if (status.has(s.url)) Object.assign(s, { reachable: status.get(s.url), checkedAt })
+      })
+      ctx.step('verify', 'done', summary)
+    } catch (e) {
+      ctx.step('verify', 'failed', `${summary}; could not save: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  })
 }

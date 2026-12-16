@@ -1,7 +1,525 @@
-// OWNER: CORE. Pack validator. STUB created by the foundation phase.
-import type { Pack, ValidationIssue } from '../../shared/pack'
+// OWNER: CORE. Pack validation: strict whole-pack checks plus lenient fragment validators for model output.
+import type {
+  CheatEntry, Difficulty, ItemType, OutlineModule, Pack, PackItem, PackLesson, PackOutline, RubricPoint, SourceRef, ValidationIssue
+} from '../../shared/pack'
 
-/** Pure structural + referential validation of a pack. Returns [] for a clean pack. */
-export function validatePackData(_pack: Pack): ValidationIssue[] {
-  return []
+const DIFFICULTIES: Difficulty[] = ['basic', 'intermediate', 'advanced', 'expert']
+const GOALS = ['interview', 'skill', 'exam', 'general']
+const ORIGINS = ['builtin', 'generated', 'imported', 'manual']
+const ITEM_TYPES: ItemType[] = ['recall', 'mcq', 'explain', 'diagnose', 'sequence', 'sql']
+const ARTIFACT_KINDS = ['log', 'error', 'ticket', 'code', 'config', 'output']
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const OUTLINE_TYPES = ['recall', 'mcq', 'explain', 'diagnose', 'sequence']
+
+export interface FragmentOpts {
+  /** Ids already present in the pack, so new ids are de-duplicated against them. */
+  takenIds?: Iterable<string>
+  /** Allow `sql` items (imports of packs with the sql capability). Model fragments never allow them. */
+  allowSql?: boolean
+}
+
+// ───────────────────────── helpers ─────────────────────────
+
+export function slugify(s: string): string {
+  return String(s ?? '')
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/g, '')
+}
+
+/** Returns `base`, or `base-2`, `base-3` ... the first not in `taken`. Adds the result to `taken`. */
+export function dedupeId(base: string, taken: Set<string>): string {
+  const b = base || 'item'
+  let id = b
+  for (let n = 2; taken.has(id); n++) id = `${b}-${n}`
+  taken.add(id)
+  return id
+}
+
+const isRec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '')
+const rawStr = (v: unknown): string => (typeof v === 'string' ? v : '')
+const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0
+const words = (s: string): number => (s.match(/\S+/g) ?? []).length
+const num = (v: unknown): number | null => {
+  if (typeof v === 'number' && Number.isFinite(v)) return v
+  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return Number(v)
+  return null
+}
+const isHttp = (u: unknown): boolean => {
+  if (typeof u !== 'string') return false
+  try {
+    const p = new URL(u.trim())
+    return p.protocol === 'http:' || p.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+const diff = (v: unknown): Difficulty | null => (DIFFICULTIES.includes(v as Difficulty) ? (v as Difficulty) : null)
+const strArray = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => str(x)).filter(Boolean) : [])
+const err = (where: string, message: string): ValidationIssue => ({ severity: 'error', where, message })
+const warn = (where: string, message: string): ValidationIssue => ({ severity: 'warning', where, message })
+
+// ───────────────────────── whole-pack validation (strict) ─────────────────────────
+
+function checkRubric(rubric: unknown, label: string, where: string, out: ValidationIssue[]): void {
+  if (!Array.isArray(rubric) || rubric.length === 0) {
+    out.push(err(where, `${label} must be a non-empty list`))
+    return
+  }
+  rubric.forEach((r, i) => {
+    if (!isRec(r) || !nonEmpty(r.point)) out.push(err(where, `${label}[${i}] needs a point`))
+    else if (typeof r.weight !== 'number' || !(r.weight > 0)) out.push(err(where, `${label}[${i}] weight must be a positive number`))
+  })
+}
+
+function checkSources(sources: unknown, where: string, out: ValidationIssue[]): void {
+  if (!Array.isArray(sources)) {
+    out.push(err(where, 'sources must be a list'))
+    return
+  }
+  sources.forEach((s, i) => {
+    if (!isRec(s) || !nonEmpty(s.title)) out.push(err(where, `sources[${i}] needs a title`))
+    if (!isRec(s) || !isHttp(s.url)) out.push(err(where, `sources[${i}] url must be an http(s) link`))
+  })
+}
+
+/** Pure structural + referential validation of a pack. Returns [] for a clean pack. Never throws. */
+export function validatePackData(pack: Pack): ValidationIssue[] {
+  const out: ValidationIssue[] = []
+  const m = pack?.manifest
+  if (!isRec(m)) return [err('manifest', 'Pack has no manifest')]
+  if (typeof m.schema !== 'number') out.push(err('manifest', 'schema version missing'))
+  else if (m.schema > 1) out.push(err('manifest', `schema ${m.schema} is newer than this app understands`))
+  if (!nonEmpty(m.id) || !SLUG.test(m.id)) out.push(err('manifest', 'id must be a lowercase slug (letters, digits, hyphens)'))
+  for (const k of ['title', 'subtitle', 'description', 'accent', 'icon'] as const) {
+    if (typeof m[k] !== 'string') out.push(err('manifest', `${k} is missing`))
+    else if (!m[k].trim()) out.push(k === 'title' ? err('manifest', 'title is empty') : warn('manifest', `${k} is empty`))
+  }
+  if (!GOALS.includes(m.goal)) out.push(err('manifest', `goal must be one of ${GOALS.join(', ')}`))
+  if (!ORIGINS.includes(m.origin)) out.push(err('manifest', `origin must be one of ${ORIGINS.join(', ')}`))
+  if (!Array.isArray(m.capabilities) || m.capabilities.some((c) => c !== 'sql')) out.push(err('manifest', 'capabilities may only contain "sql"'))
+  if (typeof m.version !== 'number') out.push(err('manifest', 'version must be a number'))
+  if (!nonEmpty(m.createdAt) || !nonEmpty(m.updatedAt)) out.push(err('manifest', 'createdAt and updatedAt are required'))
+  const hasSql = Array.isArray(m.capabilities) && m.capabilities.includes('sql')
+
+  // modules
+  const moduleIds = new Set<string>()
+  const modules = Array.isArray(m.modules) ? m.modules : []
+  if (!Array.isArray(m.modules)) out.push(err('manifest', 'modules must be a list'))
+  let prevOrder = -Infinity
+  modules.forEach((mod, i) => {
+    const w = `module:${mod?.id ?? i}`
+    if (!nonEmpty(mod?.id) || !SLUG.test(mod.id)) out.push(err(w, 'module id must be a slug'))
+    else if (moduleIds.has(mod.id)) out.push(err(w, 'duplicate module id'))
+    else moduleIds.add(mod.id)
+    if (!nonEmpty(mod?.title)) out.push(err(w, 'module title is empty'))
+    if (typeof mod?.summary !== 'string') out.push(err(w, 'module summary is missing'))
+    if (typeof mod?.order !== 'number') out.push(err(w, 'module order must be a number'))
+    else {
+      if (mod.order <= prevOrder) out.push(err(w, 'modules must be in ascending, distinct order'))
+      prevOrder = mod.order
+    }
+  })
+
+  // lessons
+  const lessons = Array.isArray(pack.lessons) ? pack.lessons : []
+  if (!Array.isArray(pack.lessons)) out.push(err('lessons', 'lessons must be a list'))
+  const lessonIds = new Set<string>()
+  const lessonsPerModule = new Map<string, number>()
+  for (const [i, l] of lessons.entries()) {
+    const w = `lesson:${l?.id ?? i}`
+    if (!nonEmpty(l?.id) || !SLUG.test(l.id)) out.push(err(w, 'lesson id must be a slug'))
+    else if (lessonIds.has(l.id)) out.push(err(w, 'duplicate lesson id'))
+    else lessonIds.add(l.id)
+    if (!moduleIds.has(l?.moduleId)) out.push(err(w, `moduleId "${l?.moduleId}" does not exist`))
+    else lessonsPerModule.set(l.moduleId, (lessonsPerModule.get(l.moduleId) ?? 0) + 1)
+    if (!nonEmpty(l?.title)) out.push(err(w, 'title is empty'))
+    if (typeof l?.order !== 'number') out.push(err(w, 'order must be a number'))
+    if (typeof l?.minutes !== 'number' || !(l.minutes > 0)) out.push(err(w, 'minutes must be a positive number'))
+    if (!diff(l?.difficulty)) out.push(err(w, 'difficulty is invalid'))
+    if (!nonEmpty(l?.bodyMd)) out.push(err(w, 'lesson body is empty'))
+    else if (words(l.bodyMd) < 120) out.push(warn(w, `lesson body is very short (${words(l.bodyMd)} words)`))
+    if (!Array.isArray(l?.keyPoints)) out.push(err(w, 'keyPoints must be a list'))
+    if (typeof l?.verified !== 'boolean') out.push(err(w, 'verified must be true or false'))
+    checkSources(l?.sources, w, out)
+    // Verified built-in lessons (the legacy SQL pack) intentionally carry no external sources.
+    if (Array.isArray(l?.sources) && l.sources.length === 0 && !(m.origin === 'builtin' && l.verified)) out.push(warn(w, 'lesson has no sources'))
+  }
+
+  // items
+  const items = Array.isArray(pack.items) ? pack.items : []
+  if (!Array.isArray(pack.items)) out.push(err('items', 'items must be a list'))
+  const itemIds = new Set<string>()
+  const itemsPerModule = new Map<string, number>()
+  const prompts = new Map<string, string>()
+  for (const [i, it] of items.entries()) {
+    const w = `item:${it?.id ?? i}`
+    if (!nonEmpty(it?.id) || !/^[a-z0-9][a-z0-9_-]*$/i.test(it.id)) out.push(err(w, 'item id must be a slug'))
+    else if (itemIds.has(it.id)) out.push(err(w, 'duplicate item id'))
+    else itemIds.add(it.id)
+    if (!moduleIds.has(it?.moduleId)) out.push(err(w, `moduleId "${it?.moduleId}" does not exist`))
+    else itemsPerModule.set(it.moduleId, (itemsPerModule.get(it.moduleId) ?? 0) + 1)
+    if (it?.lessonId !== undefined && !lessonIds.has(it.lessonId)) out.push(err(w, `lessonId "${it.lessonId}" does not exist`))
+    if (!diff(it?.difficulty)) out.push(err(w, 'difficulty is invalid'))
+    if (!Array.isArray(it?.tags)) out.push(err(w, 'tags must be a list'))
+    if (!nonEmpty(it?.title)) out.push(err(w, 'title is empty'))
+    if (!ITEM_TYPES.includes(it?.type)) {
+      out.push(err(w, `unknown item type "${it?.type}"`))
+      continue
+    }
+    let promptText = ''
+    switch (it.type) {
+      case 'recall':
+        if (!nonEmpty(it.promptMd)) out.push(err(w, 'promptMd is empty'))
+        if (!nonEmpty(it.answerMd)) out.push(err(w, 'answerMd is empty'))
+        promptText = it.promptMd
+        break
+      case 'mcq': {
+        if (!nonEmpty(it.promptMd)) out.push(err(w, 'promptMd is empty'))
+        if (!Array.isArray(it.choices) || it.choices.length < 2 || it.choices.some((c) => !nonEmpty(c))) out.push(err(w, 'mcq needs at least 2 non-empty choices'))
+        const n = Array.isArray(it.choices) ? it.choices.length : 0
+        if (!Array.isArray(it.correct) || it.correct.length === 0) out.push(err(w, 'mcq.correct must not be empty'))
+        else if (it.correct.some((c) => !Number.isInteger(c) || c < 0 || c >= n)) out.push(err(w, 'mcq.correct has an index outside the choices'))
+        else if (new Set(it.correct).size !== it.correct.length) out.push(err(w, 'mcq.correct has duplicate indexes'))
+        if (typeof it.explainMd !== 'string') out.push(err(w, 'explainMd is missing'))
+        promptText = it.promptMd
+        break
+      }
+      case 'explain':
+        if (!nonEmpty(it.promptMd)) out.push(err(w, 'promptMd is empty'))
+        checkRubric(it.rubric, 'rubric', w, out)
+        if (!nonEmpty(it.modelAnswerMd)) out.push(err(w, 'modelAnswerMd is empty'))
+        if (!Array.isArray(it.followUps)) out.push(err(w, 'followUps must be a list'))
+        if (typeof it.personal !== 'boolean') out.push(err(w, 'personal must be true or false'))
+        promptText = it.promptMd
+        break
+      case 'diagnose':
+        if (!isRec(it.artifact) || !nonEmpty(it.artifact.text)) out.push(err(w, 'artifact.text is empty'))
+        else if (!ARTIFACT_KINDS.includes(it.artifact.kind)) out.push(err(w, 'artifact.kind is invalid'))
+        if (!nonEmpty(it.questionMd)) out.push(err(w, 'questionMd is empty'))
+        checkRubric(it.expectedFindings, 'expectedFindings', w, out)
+        if (!Array.isArray(it.askFor)) out.push(err(w, 'askFor must be a list'))
+        if (!nonEmpty(it.modelAnswerMd)) out.push(err(w, 'modelAnswerMd is empty'))
+        promptText = `${it.questionMd}\n${it.artifact?.text ?? ''}`
+        break
+      case 'sequence':
+        if (!nonEmpty(it.promptMd)) out.push(err(w, 'promptMd is empty'))
+        if (!Array.isArray(it.steps) || it.steps.length < 3 || it.steps.some((s) => !nonEmpty(s))) out.push(err(w, 'sequence needs at least 3 non-empty steps'))
+        promptText = it.promptMd
+        break
+      case 'sql':
+        if (!hasSql) out.push(err(w, 'sql items need the "sql" capability'))
+        if (!nonEmpty(it.promptMd)) out.push(err(w, 'promptMd is empty'))
+        if (!isRec(it.solution) || !nonEmpty(it.solution.pglite) || !nonEmpty(it.solution.mssql)) out.push(err(w, 'solution needs pglite and mssql queries'))
+        promptText = it.promptMd
+        break
+    }
+    const key = String(promptText ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+    if (key) {
+      const first = prompts.get(key)
+      if (first) out.push(warn(w, `same prompt as item ${first}`))
+      else prompts.set(key, it.id)
+    }
+  }
+
+  // cheat sheet
+  const cheats = Array.isArray(pack.cheatsheet) ? pack.cheatsheet : []
+  if (!Array.isArray(pack.cheatsheet)) out.push(err('cheatsheet', 'cheatsheet must be a list'))
+  cheats.forEach((c, i) => {
+    const w = `cheatsheet[${i}]`
+    if (!nonEmpty(c?.section)) out.push(err(w, 'section is empty'))
+    if (!nonEmpty(c?.term)) out.push(err(w, 'term is empty'))
+    if (!nonEmpty(c?.meaningMd)) out.push(err(w, 'meaningMd is empty'))
+    if (c?.example !== undefined && typeof c.example !== 'string') out.push(err(w, 'example must be text'))
+  })
+
+  // structure warnings
+  for (const mod of modules) {
+    if (!mod?.id) continue
+    if (!lessonsPerModule.get(mod.id)) out.push(warn(`module:${mod.id}`, 'module has no lessons'))
+    if (!itemsPerModule.get(mod.id)) out.push(warn(`module:${mod.id}`, 'module has no practice items'))
+  }
+  return out
+}
+
+// ───────────────────────── fragment validators (lenient) ─────────────────────────
+
+function takenSet(opts?: FragmentOpts): Set<string> {
+  return new Set(opts?.takenIds ?? [])
+}
+
+function coerceSources(raw: unknown, where: string, issues: ValidationIssue[]): SourceRef[] {
+  if (!Array.isArray(raw)) return []
+  const out: SourceRef[] = []
+  raw.forEach((s, i) => {
+    const url = isRec(s) ? str(s.url) : ''
+    if (!isHttp(url)) {
+      issues.push(warn(where, `source ${i + 1} dropped: url is not an http(s) link`))
+      return
+    }
+    const ref: SourceRef = {
+      title: (isRec(s) ? str(s.title) : '') || new URL(url).hostname,
+      url,
+      reachable: isRec(s) && typeof s.reachable === 'boolean' ? s.reachable : null
+    }
+    if (isRec(s) && nonEmpty(s.checkedAt)) ref.checkedAt = s.checkedAt
+    out.push(ref)
+  })
+  return out
+}
+
+/** Coerce and validate lessons returned by the model (or imported). Unrepairable entries are dropped and reported. */
+export function validateLessons(lessons: unknown, moduleIds: string[], where: string, opts?: FragmentOpts): { ok: PackLesson[]; issues: ValidationIssue[] } {
+  const issues: ValidationIssue[] = []
+  const ok: PackLesson[] = []
+  if (!Array.isArray(lessons)) return { ok, issues: [err(where, 'expected a list of lessons')] }
+  const taken = takenSet(opts)
+  const mods = new Set(moduleIds)
+  lessons.forEach((raw, i) => {
+    const w = `${where}[${i}]`
+    if (!isRec(raw)) return void issues.push(err(w, 'lesson is not an object'))
+    const title = str(raw.title)
+    if (!title) return void issues.push(err(w, 'lesson dropped: title is empty'))
+    const bodyMd = rawStr(raw.bodyMd).trim()
+    if (!bodyMd) return void issues.push(err(w, `lesson "${title}" dropped: body is empty`))
+    const moduleId = str(raw.moduleId)
+    if (!mods.has(moduleId)) return void issues.push(err(w, `lesson "${title}" dropped: moduleId "${moduleId}" does not exist`))
+    const given = nonEmpty(raw.id)
+    const id = dedupeId(slugify(str(raw.id)) || slugify(title) || 'lesson', taken)
+    if (given && id !== str(raw.id)) issues.push(warn(w, `lesson id "${str(raw.id)}" changed to "${id}"`))
+    const bodyWords = words(bodyMd)
+    const sources = coerceSources(raw.sources, w, issues)
+    if (bodyWords < 120) issues.push(warn(w, `lesson "${title}" is very short (${bodyWords} words)`))
+    if (sources.length === 0) issues.push(warn(w, `lesson "${title}" has no sources`))
+    const lesson: PackLesson = {
+      id,
+      moduleId,
+      order: num(raw.order) ?? i + 1,
+      title,
+      minutes: Math.max(1, Math.round(num(raw.minutes) ?? Math.ceil(bodyWords / 200))),
+      difficulty: diff(raw.difficulty) ?? 'intermediate',
+      bodyMd,
+      keyPoints: strArray(raw.keyPoints),
+      sources,
+      verified: raw.verified === true
+    }
+    if (Array.isArray(raw.sqlExamples)) lesson.sqlExamples = raw.sqlExamples as PackLesson['sqlExamples']
+    if (nonEmpty(raw.legacyDiagram)) lesson.legacyDiagram = raw.legacyDiagram
+    ok.push(lesson)
+  })
+  return { ok, issues }
+}
+
+function coerceRubric(raw: unknown, w: string, label: string, issues: ValidationIssue[]): RubricPoint[] {
+  if (!Array.isArray(raw)) return []
+  const out: RubricPoint[] = []
+  raw.forEach((r, i) => {
+    const point = typeof r === 'string' ? r.trim() : isRec(r) ? str(r.point) : ''
+    if (!point) return void issues.push(warn(w, `${label}[${i}] dropped: no point text`))
+    const weight = isRec(r) && r.weight !== undefined ? num(r.weight) : 1
+    if (weight === null || weight <= 0) return void issues.push(warn(w, `${label}[${i}] dropped: weight must be positive`))
+    out.push({ point, weight })
+  })
+  return out
+}
+
+function coerceIndexes(raw: unknown): number[] {
+  const arr = Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw]
+  const out: number[] = []
+  for (const v of arr) {
+    const n = num(v)
+    if (n !== null && Number.isInteger(n) && !out.includes(n)) out.push(n)
+  }
+  return out
+}
+
+/** Coerce and validate practice items. `sql` items are rejected unless `opts.allowSql`. */
+export function validateItems(
+  items: unknown, moduleIds: string[], lessonIds: string[], where: string, opts?: FragmentOpts
+): { ok: PackItem[]; issues: ValidationIssue[] } {
+  const issues: ValidationIssue[] = []
+  const ok: PackItem[] = []
+  if (!Array.isArray(items)) return { ok, issues: [err(where, 'expected a list of items')] }
+  const taken = takenSet(opts)
+  const mods = new Set(moduleIds)
+  const lessons = new Set(lessonIds)
+  items.forEach((raw, i) => {
+    const w = `${where}[${i}]`
+    if (!isRec(raw)) return void issues.push(err(w, 'item is not an object'))
+    const type = str(raw.type) as ItemType
+    if (!ITEM_TYPES.includes(type)) return void issues.push(err(w, `item dropped: unknown type "${str(raw.type)}"`))
+    if (type === 'sql' && !opts?.allowSql) return void issues.push(err(w, 'item dropped: sql items are not allowed here'))
+    const moduleId = str(raw.moduleId)
+    if (!mods.has(moduleId)) return void issues.push(err(w, `item dropped: moduleId "${moduleId}" does not exist`))
+    let lessonId: string | undefined
+    if (nonEmpty(raw.lessonId)) {
+      if (lessons.has(str(raw.lessonId))) lessonId = str(raw.lessonId)
+      else issues.push(warn(w, `lessonId "${str(raw.lessonId)}" does not exist and was removed`))
+    }
+    const promptMd = rawStr(raw.promptMd).trim()
+    const modelAnswerMd = rawStr(raw.modelAnswerMd).trim()
+    const drop = (why: string): void => void issues.push(err(w, `${type} item dropped: ${why}`))
+
+    // type-specific body (built first so an unusable item does not consume an id)
+    let body: Record<string, unknown>
+    let titleSource = promptMd
+    switch (type) {
+      case 'recall': {
+        const answerMd = rawStr(raw.answerMd).trim()
+        if (!promptMd || !answerMd) return drop('promptMd and answerMd are required')
+        body = { promptMd, answerMd }
+        break
+      }
+      case 'mcq': {
+        const choices = Array.isArray(raw.choices) ? raw.choices.map((c) => str(c)) : []
+        if (!promptMd) return drop('promptMd is required')
+        if (choices.length < 2 || choices.some((c) => !c)) return drop('needs at least 2 non-empty choices')
+        const correct = coerceIndexes(raw.correct).sort((a, b) => a - b)
+        if (correct.length === 0) return drop('correct must list at least one choice')
+        if (correct.some((c) => c < 0 || c >= choices.length)) return drop('correct has an index outside the choices')
+        body = { promptMd, choices, correct, explainMd: rawStr(raw.explainMd).trim() }
+        break
+      }
+      case 'explain': {
+        const rubric = coerceRubric(raw.rubric, w, 'rubric', issues)
+        if (!promptMd) return drop('promptMd is required')
+        if (rubric.length === 0) return drop('rubric needs at least one weighted point')
+        if (!modelAnswerMd) return drop('modelAnswerMd is required')
+        body = { promptMd, rubric, modelAnswerMd, followUps: strArray(raw.followUps), personal: raw.personal === true }
+        break
+      }
+      case 'diagnose': {
+        const a = isRec(raw.artifact) ? raw.artifact : {}
+        const text = rawStr(a.text).trim()
+        const questionMd = rawStr(raw.questionMd).trim()
+        const expectedFindings = coerceRubric(raw.expectedFindings, w, 'expectedFindings', issues)
+        if (!text) return drop('artifact.text is required')
+        if (!questionMd) return drop('questionMd is required')
+        if (expectedFindings.length === 0) return drop('expectedFindings needs at least one weighted point')
+        if (!modelAnswerMd) return drop('modelAnswerMd is required')
+        let kind = str(a.kind)
+        if (!ARTIFACT_KINDS.includes(kind)) {
+          issues.push(warn(w, `artifact.kind "${kind}" replaced by "output"`))
+          kind = 'output'
+        }
+        const artifact: { kind: string; language?: string; text: string } = { kind, text }
+        if (nonEmpty(a.language)) artifact.language = str(a.language)
+        body = { artifact, questionMd, expectedFindings, askFor: strArray(raw.askFor), modelAnswerMd }
+        titleSource = questionMd
+        break
+      }
+      case 'sequence': {
+        const steps = Array.isArray(raw.steps) ? raw.steps.map((s) => str(s)) : []
+        if (!promptMd) return drop('promptMd is required')
+        if (steps.length < 3 || steps.some((s) => !s)) return drop('needs at least 3 non-empty steps')
+        body = { promptMd, steps, explainMd: rawStr(raw.explainMd).trim() }
+        break
+      }
+      case 'sql': {
+        const sol = isRec(raw.solution) ? raw.solution : {}
+        if (!promptMd || !nonEmpty(sol.pglite) || !nonEmpty(sol.mssql)) return drop('promptMd and both solutions are required')
+        body = {
+          kind: raw.kind === 'scenario' ? 'scenario' : 'exercise',
+          promptMd,
+          hint: rawStr(raw.hint),
+          solution: { pglite: str(sol.pglite), mssql: str(sol.mssql) },
+          orderMatters: raw.orderMatters === true,
+          explainMd: rawStr(raw.explainMd).trim()
+        }
+        break
+      }
+    }
+    const given = nonEmpty(raw.id)
+    const title = str(raw.title) || titleSource.replace(/\s+/g, ' ').slice(0, 70)
+    const id = dedupeId(slugify(str(raw.id)) || slugify(title).slice(0, 40) || type, taken)
+    if (given && id !== str(raw.id)) issues.push(warn(w, `item id "${str(raw.id)}" changed to "${id}"`))
+    const item = {
+      id,
+      moduleId,
+      ...(lessonId ? { lessonId } : {}),
+      difficulty: diff(raw.difficulty) ?? 'intermediate',
+      tags: strArray(raw.tags),
+      title,
+      type,
+      ...body
+    } as unknown as PackItem
+    ok.push(item)
+  })
+  return { ok, issues }
+}
+
+export function validateCheatsheet(entries: unknown, where: string): { ok: CheatEntry[]; issues: ValidationIssue[] } {
+  const issues: ValidationIssue[] = []
+  const ok: CheatEntry[] = []
+  if (!Array.isArray(entries)) return { ok, issues: [err(where, 'expected a list of cheat-sheet entries')] }
+  entries.forEach((raw, i) => {
+    const w = `${where}[${i}]`
+    if (!isRec(raw)) return void issues.push(err(w, 'entry is not an object'))
+    const section = str(raw.section)
+    const term = str(raw.term)
+    const meaningMd = rawStr(raw.meaningMd).trim()
+    if (!term || !meaningMd) return void issues.push(err(w, 'entry dropped: term and meaningMd are required'))
+    const e: CheatEntry = { section: section || 'General', term, meaningMd }
+    if (!section) issues.push(warn(w, 'section missing; "General" used'))
+    if (nonEmpty(raw.example)) e.example = raw.example.trim()
+    ok.push(e)
+  })
+  return { ok, issues }
+}
+
+/** Validate the AI-drafted outline. `ok` is null when nothing usable remains. */
+export function validateOutline(outline: unknown): { ok: PackOutline | null; issues: ValidationIssue[] } {
+  const issues: ValidationIssue[] = []
+  if (!isRec(outline)) return { ok: null, issues: [err('outline', 'outline is not an object')] }
+  const title = str(outline.title)
+  if (!title) issues.push(err('outline', 'title is required'))
+  if (!Array.isArray(outline.modules) || outline.modules.length === 0) issues.push(err('outline', 'at least one module is required'))
+  if (issues.length) return { ok: null, issues }
+  const taken = new Set<string>()
+  const modules: OutlineModule[] = []
+  ;(outline.modules as unknown[]).forEach((raw, i) => {
+    const w = `outline.modules[${i}]`
+    if (!isRec(raw)) return void issues.push(err(w, 'module is not an object'))
+    const mt = str(raw.title)
+    if (!mt) return void issues.push(err(w, 'module dropped: title is required'))
+    const lessons: OutlineModule['lessons'] = []
+    if (Array.isArray(raw.lessons)) {
+      raw.lessons.forEach((l, j) => {
+        const lt = isRec(l) ? str(l.title) : typeof l === 'string' ? l.trim() : ''
+        if (!lt) return void issues.push(warn(`${w}.lessons[${j}]`, 'lesson dropped: title is required'))
+        const mins = isRec(l) ? num(l.minutes) : null
+        lessons.push({ title: lt, summary: isRec(l) ? str(l.summary) : '', minutes: mins && mins > 0 ? Math.round(mins) : 8 })
+      })
+    }
+    if (lessons.length === 0) issues.push(warn(w, `module "${mt}" has no lessons`))
+    const itemPlan: OutlineModule['itemPlan'] = {}
+    if (isRec(raw.itemPlan)) {
+      for (const [k, v] of Object.entries(raw.itemPlan)) {
+        if (!OUTLINE_TYPES.includes(k)) {
+          issues.push(warn(w, `itemPlan type "${k}" ignored`))
+          continue
+        }
+        const n = num(v)
+        if (n !== null && n >= 0) itemPlan[k as keyof OutlineModule['itemPlan']] = Math.round(n)
+      }
+    }
+    modules.push({ id: dedupeId(slugify(str(raw.id)) || slugify(mt) || `module-${i + 1}`, taken), title: mt, summary: str(raw.summary), lessons, itemPlan })
+  })
+  if (modules.length === 0) return { ok: null, issues: [...issues, err('outline', 'no usable modules remain')] }
+  return {
+    ok: {
+      title,
+      subtitle: str(outline.subtitle),
+      description: str(outline.description),
+      icon: str(outline.icon) || 'BookOpen',
+      accent: str(outline.accent) || '#4f7cff',
+      modules
+    },
+    issues
+  }
 }
