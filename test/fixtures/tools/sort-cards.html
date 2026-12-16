@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sort into groups</title>
+<style>
+  .pool { min-height: 44px; }
+  .card-btn { margin: 0 6px 6px 0; }
+  .card-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+  .group h3 { display: flex; justify-content: space-between; align-items: center; }
+  .group ul { list-style: none; padding: 0; margin: 8px 0 0; min-height: 28px; }
+  .group li { display: flex; justify-content: space-between; gap: 6px; align-items: center; padding: 2px 0; }
+  .x { min-height: 28px; padding: 0 8px; }
+  #hint { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="stack">
+  <div id="prompt">Sort the cards into the groups.</div>
+  <div class="card"><strong>Cards left</strong> <span id="hint">Pick a card, then pick the group it belongs to.</span><div class="pool" id="pool" role="group" aria-label="Cards left to sort"></div></div>
+  <div class="groups" id="groups"></div>
+  <div class="row"><button class="primary" id="done" disabled>Finish sorting</button><span class="muted" id="status" role="status"></span></div>
+</div>
+<script>
+  // Judged tool: it reports WHAT the learner did as plain text; the rubric decides the score. No score is computed here.
+  var cats = [], cards = [], placed = {}, sel = null, finished = false;
+
+  function summarise(cats, placed, cards) {
+    var lines = cats.map(function (c) {
+      var inside = cards.filter(function (x) { return placed[x] === c; });
+      return '- ' + c + ': ' + (inside.length ? inside.join(', ') : '(nothing)');
+    });
+    var left = cards.filter(function (x) { return !placed[x]; });
+    return 'The learner arranged the cards like this.\n' + lines.join('\n') + '\nNot placed: ' + (left.length ? left.join(', ') : 'none');
+  }
+
+  function render() {
+    var pool = document.getElementById('pool'); pool.innerHTML = '';
+    cards.filter(function (c) { return !placed[c]; }).forEach(function (c) {
+      var b = document.createElement('button'); b.className = 'card-btn'; b.textContent = c; b.setAttribute('aria-pressed', String(sel === c));
+      b.addEventListener('click', function () { if (!finished) { sel = sel === c ? null : c; render(); } });
+      pool.appendChild(b);
+    });
+    var g = document.getElementById('groups'); g.innerHTML = '';
+    cats.forEach(function (cat) {
+      var box = document.createElement('div'); box.className = 'card group';
+      var h = document.createElement('h3'); h.textContent = cat;
+      var put = document.createElement('button'); put.textContent = sel ? 'Put "' + sel + '" here' : 'Place here'; put.disabled = !sel || finished;
+      put.addEventListener('click', function () { placed[sel] = cat; sel = null; save(); render(); });
+      var ul = document.createElement('ul');
+      cards.filter(function (c) { return placed[c] === cat; }).forEach(function (c) {
+        var li = document.createElement('li'); li.appendChild(document.createTextNode(c));
+        var x = document.createElement('button'); x.className = 'x'; x.textContent = 'Remove'; x.setAttribute('aria-label', 'Remove ' + c); x.disabled = finished;
+        x.addEventListener('click', function () { delete placed[c]; save(); render(); });
+        li.appendChild(x); ul.appendChild(li);
+      });
+      box.appendChild(h); box.appendChild(ul); box.appendChild(put); g.appendChild(box);
+    });
+    var left = cards.filter(function (c) { return !placed[c]; }).length;
+    document.getElementById('done').disabled = left > 0 || finished;
+    document.getElementById('status').textContent = left ? left + ' card' + (left === 1 ? '' : 's') + ' left' : 'All sorted';
+    tool.resize();
+  }
+  function save() { tool.saveState({ placed: placed }); }
+
+  document.getElementById('done').addEventListener('click', function () {
+    finished = true; render();
+    tool.submit({ submission: { placed: placed }, summary: summarise(cats, placed, cards) });
+  });
+
+  tool.onInit(function (init) {
+    var c = init.config || {};
+    if (typeof c.prompt === 'string') document.getElementById('prompt').textContent = c.prompt;
+    cats = Array.isArray(c.categories) ? c.categories.map(String) : [];
+    cards = Array.isArray(c.cards) ? c.cards.map(String) : [];
+    if (init.saved && init.saved.placed) placed = init.saved.placed;
+    render();
+  });
+
+  tool.selfTest = function () {
+    var s = summarise(['A', 'B'], { x: 'A', y: 'B', z: 'B' }, ['x', 'y', 'z', 'w']);
+    return s.indexOf('- A: x') >= 0 && s.indexOf('- B: y, z') >= 0 && s.indexOf('Not placed: w') >= 0 ? { ok: true } : { ok: false, message: 'summary does not list the arrangement' };
+  };
+</script>
+</body>
+</html>

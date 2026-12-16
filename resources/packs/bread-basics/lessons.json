@@ -1,0 +1,276 @@
+[
+  {
+    "id": "l-what-pct",
+    "moduleId": "m-bakers-pct",
+    "order": 1,
+    "title": "What baker's percentages are",
+    "minutes": 5,
+    "difficulty": "basic",
+    "bodyMd": "Bakers write a recipe as a **formula**: every ingredient is given as a percentage of the **flour weight**. The flour is always 100%, whatever the weight. All the other ingredients are measured against it.\n\nHere is the loaf this pack uses, for 500 g of flour:\n\n| Ingredient | Baker's % | Weight |\n|---|---|---|\n| Flour | 100% | 500 g |\n| Water | 70% | 350 g |\n| Salt | 2% | 10 g |\n| Instant yeast | 1% | 5 g |\n\nTo get a weight, multiply the percentage by the flour weight: salt at 2% of 500 g is 0.02 × 500 = 10 g. To get a percentage, divide the ingredient's weight by the flour weight.\n\n## Two things to know\n\n- **All the flours count.** If a recipe uses white and rye flour, the flour total is both added together and equals 100%.\n- **The percentages do not add up to 100.** Flour is 100% and everything else is added on top, so a whole formula often totals around 170-190%.\n\nBecause every amount is relative to the flour, the same formula works for one loaf or twenty. That is the main reason bakers use it.\n\n> Weigh your ingredients in grams. Cups and spoons vary too much for this method to be useful.\n",
+    "keyPoints": [
+      "Flour is always 100%; every other ingredient is a percentage of the flour weight.",
+      "Weight = percentage × flour weight; percentage = ingredient ÷ flour × 100.",
+      "All flours in the recipe are added together to make the 100%.",
+      "The percentages of a formula add up to more than 100%."
+    ],
+    "sources": [
+      {
+        "title": "King Arthur Baking: What is baker's math?",
+        "url": "https://www.kingarthurbaking.com/blog/2022/04/28/what-is-bakers-math-and-how-can-i-use-it-in-my-everyday-bread-baking",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "l-hydration",
+    "moduleId": "m-bakers-pct",
+    "order": 2,
+    "title": "Hydration",
+    "minutes": 6,
+    "difficulty": "basic",
+    "bodyMd": "**Hydration** is the water in the dough as a percentage of the flour: **water ÷ flour × 100**.\n\n- 1000 g flour and 750 g water is **75%** hydration.\n- 750 g flour and 750 g water is **100%**.\n\n## What counts as water\n\nLiquids that are mostly water count: water, milk, juice. Flour and water in a **starter or preferment** count toward the totals too, so add them to the main dough before you divide. Eggs, butter and fruit contain some water, but the usual convention does not count them in the percentage (they still change how the dough behaves).\n\n## What the number tells you\n\nKing Arthur Baking describes doughs around **60%** as low hydration, or stiff, and says that with all-purpose flour **55-65%** will probably feel firm or stiff while **75-85%** will probably feel slack or sticky. High hydration is often above **80%**. Whole-grain flours are thirstier, so a 75% whole wheat dough feels firmer than a 75% all-purpose dough.\n\nFor a first loaf, a dough somewhere around **65-75%** is a sensible place to start. The loaf in this pack uses **70%**. That range is a practical starting point, not a rule: flours differ, so adjust by feel.\n\nKing Arthur Baking says wetter doughs offer better extensibility, crumb moisture and keeping quality, but they are harder to handle and need longer bakes.\n\nTry it:\n\n```instrument\n{ \"instrument\": \"numeric\", \"caption\": \"Nothing here is saved.\", \"config\": { \"prompt\": \"A dough has 1000 g of flour at 65% hydration. How many grams of water?\", \"answer\": 650, \"tolerance\": { \"abs\": 1 }, \"unit\": \"g\", \"workedSolutionMd\": \"Water = 0.65 × 1000 g = 650 g.\" } }\n```\n",
+    "keyPoints": [
+      "Hydration = water ÷ flour × 100.",
+      "Water-like liquids and the flour and water in a starter count; eggs and butter do not.",
+      "Around 60% feels stiff and 75-85% feels slack or sticky (all-purpose flour).",
+      "Whole-grain flours absorb more water, so the same percentage feels firmer."
+    ],
+    "sources": [
+      {
+        "title": "King Arthur Baking: Hydration in bread dough, explained",
+        "url": "https://www.kingarthurbaking.com/blog/2023/01/11/bread-hydration",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "l-scaling",
+    "moduleId": "m-bakers-pct",
+    "order": 3,
+    "title": "Scaling a recipe",
+    "minutes": 6,
+    "difficulty": "basic",
+    "bodyMd": "Because every ingredient is a percentage of the flour, **scaling is one multiplication**: change the flour weight and recompute the rest.\n\n## Making two loaves\n\nThe formula is flour 100%, water 70%, salt 2%, yeast 1%. For two loaves use 1000 g of flour: water 700 g, salt 20 g, yeast 10 g. Nothing else changes.\n\n## Starting from a dough weight\n\nIf you know how much dough you want, King Arthur Baking's method is:\n\n1. Write the formula as percentages of the flour.\n2. Add the percentages up (here 100 + 70 + 2 + 1 = 173%).\n3. Divide the target dough weight by the total as a decimal: 1000 g ÷ 1.73 gives about 578 g of flour.\n4. Multiply each percentage by that flour weight.\n\n## Salt and yeast\n\nSalt is the one ingredient with a usual range: King Arthur Baking gives **1.8% to 2.2%**. Yeast has no fixed rule; bakers choose by the dough and how long it will ferment (their examples use 1.2% and 0.5%). This pack uses 1%, which is a moderate choice for a loaf that rises in a few hours.\n\n## What does not scale\n\nWeights scale; **times and temperatures do not scale in step**. A double batch may need a little longer to bake and the dough in a bigger bowl may rise at a different speed. Cook to the visual checkpoints, not only to the clock.\n\nHere is the loaf recipe. Use the scale control to see the weights change; the baker's percentage column stays the same.\n\n```instrument\n{ \"instrument\": \"procedure\", \"caption\": \"Read-only: cook it in the Practise tab.\", \"config\": { \"itemId\": \"p-loaf\" } }\n```\n",
+    "keyPoints": [
+      "Scaling is changing the flour weight and recomputing every other amount from its percentage.",
+      "Flour for a target dough weight = target ÷ (sum of the percentages ÷ 100).",
+      "Salt is usually 1.8-2.2% of the flour; yeast has no fixed percentage.",
+      "Times and temperatures do not scale like weights; use the checkpoints."
+    ],
+    "sources": [
+      {
+        "title": "King Arthur Baking: What is baker's math?",
+        "url": "https://www.kingarthurbaking.com/blog/2022/04/28/what-is-bakers-math-and-how-can-i-use-it-in-my-everyday-bread-baking",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "l-formula-mixing",
+    "moduleId": "m-loaf",
+    "order": 4,
+    "title": "The formula and mixing",
+    "minutes": 6,
+    "difficulty": "basic",
+    "bodyMd": "This is a **straight dough**: all ingredients go in at once and the dough is made and baked on the same day. The formula (for one loaf) is **500 g bread flour, 350 g water (70%), 10 g salt (2%) and 5 g instant yeast (1%)**.\n\n## Before you start\n\n- **Wash your hands** and the bowl before and after baking. The CDC advises **never tasting raw dough or batter**, because flour is not treated to kill germs: bake it before eating.\n- Use **lukewarm** water. King Arthur Baking's loaf uses water at 90-110 °F (32-43 °C). K-State Extension lists **135 °F (about 57 °C)** as the temperature at which yeast is killed, so hot water is worse than cold.\n- Instant yeast can go straight into the flour. Active dry yeast can replace it in an equal amount.\n\n## Mixing and kneading\n\nStir the flour, salt and yeast together, add the water, and mix to a **shaggy dough**. Knead by hand for about **6 minutes** (King Arthur Baking's loaf); use a dough hook for a little longer. The aim is a dough that is **smooth, elastic and no longer sticky**. Add flour only as needed, a little at a time: extra flour is extra dryness.\n\n> Safety: a stand mixer with a dough hook can catch fingers and hair. Switch it off before you touch the bowl.\n",
+    "keyPoints": [
+      "Straight dough: everything is mixed at once and the loaf is baked the same day.",
+      "Never taste raw dough: raw flour can carry harmful germs (CDC).",
+      "Use lukewarm water: yeast is killed at about 57 °C (135 °F).",
+      "Knead until smooth, elastic and no longer sticky; add flour only as needed."
+    ],
+    "sources": [
+      {
+        "title": "King Arthur Baking: The easiest loaf of bread you'll ever bake",
+        "url": "https://kingarthurbaking.com/recipes/the-easiest-loaf-of-bread-youll-ever-bake-recipe",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "King Arthur Baking: Yeast bread primer",
+        "url": "https://www.kingarthurbaking.com/yeast-bread-primer",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "K-State Research and Extension: Key breadmaking temperatures",
+        "url": "https://www.rrc.k-state.edu/doc/judging/Key%20Breadmaking%20Temperatures.pdf",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "CDC: Raw flour and raw dough (2019 outbreak notice)",
+        "url": "https://archive.cdc.gov/www_cdc_gov/ecoli/2019/flour-05-19/index.html",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "l-bulk",
+    "moduleId": "m-loaf",
+    "order": 5,
+    "title": "Bulk fermentation",
+    "minutes": 5,
+    "difficulty": "basic",
+    "bodyMd": "After kneading, the dough rests in a covered bowl and **rises**. This first rise is called the **bulk fermentation**.\n\n- **Where:** a warm spot. King Arthur Baking suggests about 75-85 °F (24-29 °C), and K-State Extension lists 80-85 °F as an ideal rising temperature. In a kitchen below 65 °F (18 °C), King Arthur Baking suggests using the oven with only its light on.\n- **How long:** King Arthur Baking gives **1 to 2 hours** at room temperature for a loaf like this. That is a range because kitchens differ: a cool kitchen takes longer, a warm one shorter.\n- **When it is done:** the dough has **doubled**. Poke it with a floured finger: if the dent **stays** and the dough does not spring back, it has doubled.\n\nUse the timer as a reminder to **look**, not as the answer. If the dough has not doubled after an hour, give it more time and check again.\n",
+    "keyPoints": [
+      "Bulk fermentation is the first rise, in a covered bowl in a warm spot.",
+      "King Arthur Baking gives 1-2 hours at room temperature; temperature changes the time.",
+      "It is done when the dough has doubled and a poked dent stays."
+    ],
+    "sources": [
+      {
+        "title": "King Arthur Baking: The easiest loaf of bread you'll ever bake",
+        "url": "https://kingarthurbaking.com/recipes/the-easiest-loaf-of-bread-youll-ever-bake-recipe",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "King Arthur Baking: Yeast bread primer",
+        "url": "https://www.kingarthurbaking.com/yeast-bread-primer",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "K-State Research and Extension: Key breadmaking temperatures",
+        "url": "https://www.rrc.k-state.edu/doc/judging/Key%20Breadmaking%20Temperatures.pdf",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "l-shaping",
+    "moduleId": "m-loaf",
+    "order": 6,
+    "title": "Shaping",
+    "minutes": 4,
+    "difficulty": "basic",
+    "bodyMd": "Shaping gives the loaf a **tight surface** that holds the rise in, so it climbs in the oven instead of spreading.\n\n1. **Deflate** the risen dough gently (press out the biggest bubbles).\n2. Pat it into a rough **oval**.\n3. **Fold it like a letter**: bring one end to the middle, then the other over it.\n4. **Pinch the seam shut** and roll the dough into a log.\n5. Place the loaf **seam-side down** on a tray dusted with cornmeal or flour.\n\nKing Arthur Baking's loaf is shaped exactly this way. If the seam is not sealed it can open in the oven.\n\nCheckpoint: the top is smooth and taut, the seam is underneath, and the loaf holds its shape when you set it down.\n",
+    "keyPoints": [
+      "Deflate, pat to an oval, fold like a letter, seal the seam and roll to a log.",
+      "Place the loaf seam-side down.",
+      "A taut surface helps the loaf rise upward."
+    ],
+    "sources": [
+      {
+        "title": "King Arthur Baking: The easiest loaf of bread you'll ever bake",
+        "url": "https://kingarthurbaking.com/recipes/the-easiest-loaf-of-bread-youll-ever-bake-recipe",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "King Arthur Baking: Yeast bread primer",
+        "url": "https://www.kingarthurbaking.com/yeast-bread-primer",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "l-proofing",
+    "moduleId": "m-loaf",
+    "order": 7,
+    "title": "Final proof",
+    "minutes": 5,
+    "difficulty": "basic",
+    "bodyMd": "The shaped loaf rises a second time. This is the **final proof**.\n\n- King Arthur Baking's loaf proofs for **about 45 minutes** until **puffy**; their hearth bread takes about an hour. Treat both as guides.\n- **Test by poking** gently at the side. The recipes describe the dent a little differently: one says a dent that stays means ready, the other that the dent should **spring back slightly and leave a faint impression**. A reliable middle: the dent **fills back slowly and not completely**. A dent that bounces straight back means it needs longer.\n- **Do not overproof.** King Arthur Baking warns not to let the loaf become **billowy**, because over-risen dough can **collapse**.\n\nPractise this poke test on every loaf and write down what you saw; it is the most useful skill in bread baking, and no timer can replace it.\n",
+    "keyPoints": [
+      "The final proof is the second rise, after shaping.",
+      "About 45-60 minutes is typical; check by poking, not by the clock.",
+      "A ready loaf is puffy and a poked dent fills back slowly.",
+      "Overproofed dough looks billowy and can collapse."
+    ],
+    "sources": [
+      {
+        "title": "King Arthur Baking: The easiest loaf of bread you'll ever bake",
+        "url": "https://kingarthurbaking.com/recipes/the-easiest-loaf-of-bread-youll-ever-bake-recipe",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "King Arthur Baking: Yeast bread primer",
+        "url": "https://www.kingarthurbaking.com/yeast-bread-primer",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "l-baking",
+    "moduleId": "m-loaf",
+    "order": 8,
+    "title": "Baking and cooling",
+    "minutes": 6,
+    "difficulty": "basic",
+    "bodyMd": "**Heat and steam.** King Arthur Baking's loaf bakes at **450 °F (about 230 °C)** with an empty cast-iron skillet on the lowest rack. Just after the loaf goes in, **boiling water** is poured into the hot skillet and the door is shut quickly. King Arthur Baking adds steam this way for its crusty loaves.\n\n> **Oven safety.** Wear dry oven gloves; wet gloves conduct heat. Pour the boiling water slowly and **stand back**: the steam is scalding. Face away from the door when you open it. Keep children and pets out of the kitchen.\n\n**Slashing.** Cut three or four diagonal slashes about ½ inch (1 cm) deep with a sharp knife, cutting away from your hand. The cuts tell the loaf where to open.\n\n**How long.** King Arthur Baking gives **20 to 25 minutes**, then turning the oven off and leaving the loaf inside, door cracked, for 5 more minutes. Check from about 20 minutes: ovens vary.\n\n## How to know it is done\n\nKing Arthur Baking's cues are:\n\n- a **golden brown** crust,\n- a **hollow sound** when you tap the bottom of the loaf,\n- an **internal temperature of at least 190 °F (88 °C)**.\n\nK-State Extension lists a final internal temperature of **190-205 °F** for baked bread. If the bottom sounds dull, King Arthur Baking says to bake 5 more minutes. If the crust browns too fast, lower the oven temperature.\n\n## Cooling\n\nCool the loaf on a **wire rack before slicing**. The inside is still finishing; cutting too early squashes the crumb.\n",
+    "keyPoints": [
+      "Steam and 450 °F (230 °C) are used for a crusty loaf; boiling water and a hot oven need care.",
+      "Done = golden crust, hollow tap on the bottom, at least 190 °F (88 °C) inside.",
+      "A dull sound: bake 5 more minutes and check again.",
+      "Cool on a rack before slicing."
+    ],
+    "sources": [
+      {
+        "title": "King Arthur Baking: The easiest loaf of bread you'll ever bake",
+        "url": "https://kingarthurbaking.com/recipes/the-easiest-loaf-of-bread-youll-ever-bake-recipe",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "King Arthur Baking: Yeast bread primer",
+        "url": "https://www.kingarthurbaking.com/yeast-bread-primer",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "K-State Research and Extension: Key breadmaking temperatures",
+        "url": "https://www.rrc.k-state.edu/doc/judging/Key%20Breadmaking%20Temperatures.pdf",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "l-judging",
+    "moduleId": "m-judge",
+    "order": 9,
+    "title": "Judging crumb, crust and rise",
+    "minutes": 6,
+    "difficulty": "basic",
+    "bodyMd": "A photograph of the cut loaf is the best record of how a bake went. Look at three things and write one sentence about each.\n\n## Crust\n\nIs it an even golden brown, or pale in patches, or very dark? King Arthur Baking says to lower the oven if the crust browns too fast, and to bake on if the bottom sounds dull.\n\n## Crumb\n\nCut the loaf in half **after it has cooled** and photograph the cut face in daylight. Look for an even, springy crumb without a dense or damp-looking band. A dense or damp-looking band is something to investigate: it can come from baking too short a time or from too little rise. Change one thing and see.\n\n## Rise\n\nCompare the finished height with the shaped loaf. A loaf that collapsed or spread sideways may have been **overproofed** (King Arthur Baking warns that over-risen dough can collapse). A tight, low loaf may have needed more time to rise. These are explanations to **test**, not certainties: change **one thing per bake**, then compare your photos.\n\n## Make it a habit\n\nTake the same photo each time: the same light, the same angle, the cut face. In your note, record what you did differently. The Practice log tab shows your bakes in order, with your score for each, so you can see the changes add up. Photos stay on your computer and are never included when you export the pack.\n",
+    "keyPoints": [
+      "Judge crust, crumb and rise, and write a sentence about each.",
+      "Photograph the cut face of the cooled loaf in the same light each time.",
+      "Change one thing per bake and compare the photos.",
+      "Over-risen dough can collapse; a dull bottom sound means bake a little longer."
+    ],
+    "sources": [
+      {
+        "title": "King Arthur Baking: Yeast bread primer",
+        "url": "https://www.kingarthurbaking.com/yeast-bread-primer",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      },
+      {
+        "title": "King Arthur Baking: The easiest loaf of bread you'll ever bake",
+        "url": "https://kingarthurbaking.com/recipes/the-easiest-loaf-of-bread-youll-ever-bake-recipe",
+        "reachable": true,
+        "checkedAt": "2026-12-16"
+      }
+    ],
+    "verified": false
+  }
+]

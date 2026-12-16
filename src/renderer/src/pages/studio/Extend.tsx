@@ -9,6 +9,7 @@ import { PackIcon } from '../../lib/icons'
 import { link, navigate, paths } from '../../lib/router'
 import { hasAiEngine, invalidate, trackJob, useAiStatus, useJob, useJobs, usePack } from '../../lib/study'
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Skeleton, Textarea, useToast } from '../../ui'
+import { AddTool } from './AddTool'
 import { AiNeeded, Callout, ITEM_TYPES, JobStateBadge, JobSteps, JobSummaryBar, NumberStepper, plural, useElapsed, type GenItemType } from './common'
 
 /** One job, shown inline under the form that started it. */
@@ -108,6 +109,7 @@ export function Extend({ packId }: { packId: string }): JSX.Element {
             <RewriteLesson pack={p} disabled={!aiOk} cancel={(id) => void cancel(id)} />
             <CheckSources pack={p} cancel={(id) => void cancel(id)} />
           </div>
+          <AddTool pack={p} disabled={!aiOk} />
         </>
       )}
 

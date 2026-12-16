@@ -7,6 +7,7 @@ import { invalidatePack } from '../../../lib/study'
 import { Badge, Button, Card, Field, IconButton, Input, Modal, Select, Textarea, cx, useToast } from '../../../ui'
 import { ACCENTS, GOALS, ICON_CHOICES, PackCardPreview, plural, uniqueId } from '../../studio/common'
 import { SectionTitle, useDirtyGuard, type SectionProps } from './common'
+import { CustomToolsCard } from './CustomTools'
 import { InstrumentsCard } from './Instruments'
 
 interface Form { title: string; subtitle: string; description: string; goal: PackGoal; icon: string; accent: string; modules: PackModule[] }
@@ -166,6 +167,7 @@ export function Details({ pack, onDirty }: SectionProps & { pack: Pack }): JSX.E
           </Card>
 
           <InstrumentsCard pack={pack} />
+          <div id="custom-tools"><CustomToolsCard pack={pack} /></div>
         </div>
 
         <div className="ed-details-side">

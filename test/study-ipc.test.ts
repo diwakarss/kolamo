@@ -12,7 +12,7 @@ const EXPECTED = [
   'listJobs', 'cancelJob',
   'getNotes', 'saveNotes',
   'getSettings', 'saveSettings', 'openExternal', 'revealDataFolder',
-  'savePracticePhoto', 'getPracticePhoto', 'listPracticeLog', 'saveCustomInstrument', 'deleteCustomInstrument', 'generateInstrument', 'instrumentCatalog', 'saveItemScratch', 'getItemScratch'
+  'savePracticePhoto', 'getPracticePhoto', 'listPracticeLog', 'deletePracticeEntry', 'saveCustomInstrument', 'deleteCustomInstrument', 'revertCustomInstrument', 'verifyToolResult', 'generateInstrument', 'instrumentCatalog', 'saveItemScratch', 'getItemScratch'
 ]
 
 describe('study ipc', () => {

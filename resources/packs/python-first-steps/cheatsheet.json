@@ -1,0 +1,74 @@
+[
+  {
+    "section": "Operators",
+    "term": "// and %",
+    "meaningMd": "Floor division and remainder: `17 // 3` is 5 and `17 % 3` is 2.",
+    "example": "17 // 3  # 5\n17 % 3   # 2"
+  },
+  {
+    "section": "Operators",
+    "term": "**",
+    "meaningMd": "Power. Binds tighter than unary minus: `-3**2` is -9.",
+    "example": "2 ** 7  # 128"
+  },
+  {
+    "section": "Functions",
+    "term": "def / return",
+    "meaningMd": "`def` defines a function; `return` hands a value back. No `return` means `None`.",
+    "example": "def double(x):\n    return x * 2"
+  },
+  {
+    "section": "Control flow",
+    "term": "if / elif / else",
+    "meaningMd": "The first branch whose condition is true runs.",
+    "example": "if x < 0:\n    ...\nelif x == 0:\n    ...\nelse:\n    ..."
+  },
+  {
+    "section": "Control flow",
+    "term": "range()",
+    "meaningMd": "`range(start, stop, step)`; the stop value is never included.",
+    "example": "list(range(0, 10, 3))  # [0, 3, 6, 9]"
+  },
+  {
+    "section": "Lists",
+    "term": "slicing",
+    "meaningMd": "`s[a:b]` runs from `a` up to but not including `b`; negative indexes count from the end.",
+    "example": "[1, 4, 9, 16, 25][-3:]  # [9, 16, 25]"
+  },
+  {
+    "section": "Lists",
+    "term": "list comprehension",
+    "meaningMd": "Build a list in one expression, optionally filtered.",
+    "example": "[x**2 for x in range(10) if x % 2 == 0]"
+  },
+  {
+    "section": "Lists",
+    "term": "append / pop / sort",
+    "meaningMd": "`append(x)` adds to the end, `pop()` removes and returns the last item, `sort()` sorts in place. Methods that only modify a list return `None`.",
+    "example": "fruits.append('grape')\nfruits.sort()"
+  },
+  {
+    "section": "Dictionaries",
+    "term": "get()",
+    "meaningMd": "`d.get(key, default)` returns the default instead of raising `KeyError`.",
+    "example": "counts[w] = counts.get(w, 0) + 1"
+  },
+  {
+    "section": "Dictionaries",
+    "term": "items()",
+    "meaningMd": "Loop over key and value pairs.",
+    "example": "for k, v in d.items():\n    print(k, v)"
+  },
+  {
+    "section": "Loops",
+    "term": "enumerate / zip",
+    "meaningMd": "`enumerate` gives position and value, `zip` pairs two sequences.",
+    "example": "for i, v in enumerate(['tic', 'tac']):\n    ..."
+  },
+  {
+    "section": "Strings",
+    "term": "split / join",
+    "meaningMd": "`split()` breaks on runs of whitespace; `sep.join(list)` glues strings together.",
+    "example": "'-'.join('a b c'.split())  # 'a-b-c'"
+  }
+]

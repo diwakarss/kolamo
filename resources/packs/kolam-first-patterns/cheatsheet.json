@@ -1,0 +1,48 @@
+[
+  {
+    "section": "Grid",
+    "term": "Pulli",
+    "meaningMd": "A dot of the grid. The Wikipedia article on kolam uses this word for the dots that designs are drawn around or through."
+  },
+  {
+    "section": "Grid",
+    "term": "Row counts",
+    "meaningMd": "A grid is written as the number of dots in each row from the top, for example 3, 3, 3 or 1, 3, 5, 3, 1. Rows are centred on the widest row.",
+    "example": "1, 3, 5, 3, 1 = 13 dots"
+  },
+  {
+    "section": "Grid",
+    "term": "Coordinates",
+    "meaningMd": "Positions in grid units. The first dot is (0, 0); x grows to the right, y grows downwards."
+  },
+  {
+    "section": "Drawing",
+    "term": "Stroke",
+    "meaningMd": "One pen-down to pen-up movement. A pattern is a list of strokes; the order they are drawn in is its playback."
+  },
+  {
+    "section": "Drawing",
+    "term": "Snap to dots",
+    "meaningMd": "The pen jumps from dot to dot. Keyboard: arrow keys move a cursor, Enter starts a stroke and adds points, Escape ends it."
+  },
+  {
+    "section": "Drawing",
+    "term": "Snap to the points between",
+    "meaningMd": "The pen also lands on midpoints and half steps near the dots, used for loops around dots."
+  },
+  {
+    "section": "Loops",
+    "term": "Enclosed dot",
+    "meaningMd": "A dot that lies inside a closed line. A line whose ends meet counts as closed."
+  },
+  {
+    "section": "Scoring",
+    "term": "Overlap score",
+    "meaningMd": "Both drawings are rasterised and thickened a little; the score is the shared area divided by the combined area. Pass is 75% unless the exercise says otherwise."
+  },
+  {
+    "section": "Symmetry",
+    "term": "Mirror and turn",
+    "meaningMd": "Mirror left to right, mirror top to bottom, half-turn (180 degrees) and quarter-turn (90 degrees), all about the centre of the grid."
+  }
+]

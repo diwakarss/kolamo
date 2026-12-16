@@ -1,0 +1,3152 @@
+[
+  {
+    "id": "vocab-pulli",
+    "type": "recall",
+    "moduleId": "dots-and-lines",
+    "lessonId": "start-here",
+    "difficulty": "basic",
+    "tags": [
+      "vocabulary"
+    ],
+    "title": "What is a pulli?",
+    "promptMd": "In kolam, what is a *pulli*?",
+    "answerMd": "A dot. The Wikipedia article on kolam calls the dots of the grid *pulli*; kolam designs are drawn around or through a grid of them."
+  },
+  {
+    "id": "vocab-count-dots",
+    "type": "mcq",
+    "moduleId": "dots-and-lines",
+    "lessonId": "reading-the-grid",
+    "difficulty": "basic",
+    "tags": [
+      "grid"
+    ],
+    "title": "Counting a diamond grid",
+    "promptMd": "A grid has rows of 1, 3, 5, 3 and 1 dots. How many dots does it have?",
+    "choices": [
+      "9",
+      "13",
+      "15",
+      "25"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "1 + 3 + 5 + 3 + 1 = 13."
+  },
+  {
+    "id": "vocab-coordinates",
+    "type": "mcq",
+    "moduleId": "dots-and-lines",
+    "lessonId": "reading-the-grid",
+    "difficulty": "basic",
+    "tags": [
+      "grid"
+    ],
+    "title": "Which way is y?",
+    "promptMd": "In this app, in which direction does the y coordinate grow?",
+    "choices": [
+      "Upwards, like a graph",
+      "Downwards, like a page",
+      "To the right",
+      "Clockwise"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "The first row is at y = 0 and each following row has a larger y, so y grows downwards. x grows to the right."
+  },
+  {
+    "id": "method-draw-order",
+    "type": "sequence",
+    "moduleId": "dots-and-lines",
+    "lessonId": "straight-lines",
+    "difficulty": "basic",
+    "tags": [
+      "method"
+    ],
+    "title": "A way to approach a pattern",
+    "promptMd": "Put these steps of the method used in this pack in a sensible order.",
+    "steps": [
+      "Count the dots in each row of the grid",
+      "Say the pattern in words",
+      "Draw one shape at a time, in one direction",
+      "Check that every dot you meant to touch is touched",
+      "Compare with the reference"
+    ],
+    "explainMd": "This is the pack's own method for dot-grid geometry, not a traditional rule: understand the grid, plan, draw in a steady order, then check."
+  },
+  {
+    "id": "vocab-loop-kinds",
+    "type": "mcq",
+    "moduleId": "loops-around-dots",
+    "lessonId": "going-around-a-dot",
+    "difficulty": "basic",
+    "tags": [
+      "vocabulary"
+    ],
+    "title": "A stroke around each dot",
+    "promptMd": "According to the Wikipedia article on kolam, which description matches one kind of kolam pattern?",
+    "choices": [
+      "One stroke runs once around each dot and returns to its starting point",
+      "Every dot is joined to every other dot",
+      "Only the corner dots are used",
+      "The pattern is drawn without any dots"
+    ],
+    "correct": [
+      0
+    ],
+    "explainMd": "The article lists a pattern type where a stroke runs around each dot and returns to its start. This pack's loops are plain geometric examples of the idea, not traditional designs."
+  },
+  {
+    "id": "vocab-enclosed",
+    "type": "recall",
+    "moduleId": "loops-around-dots",
+    "lessonId": "going-around-a-dot",
+    "difficulty": "basic",
+    "tags": [
+      "method"
+    ],
+    "title": "When is a dot enclosed?",
+    "promptMd": "In this app, when does a loop count as enclosing a dot, and what counts as a closed line?",
+    "answerMd": "A dot is enclosed when it lies inside a closed line. A line counts as closed when it is marked closed or when its two ends meet (within about a third of a unit)."
+  },
+  {
+    "id": "vocab-symmetry-kinds",
+    "type": "mcq",
+    "moduleId": "symmetry",
+    "lessonId": "mirror-and-turn",
+    "difficulty": "basic",
+    "tags": [
+      "symmetry"
+    ],
+    "title": "Which symmetry?",
+    "promptMd": "A pattern looks the same after you turn it by 180 degrees about the centre, but not after 90 degrees. Which symmetry does it have?",
+    "choices": [
+      "Mirror left to right",
+      "Half-turn",
+      "Quarter-turn",
+      "None"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "Looking the same after 180 degrees is a half-turn symmetry. A quarter-turn symmetry needs it to look the same after 90 degrees too."
+  },
+  {
+    "id": "vocab-symmetry-score",
+    "type": "recall",
+    "moduleId": "symmetry",
+    "lessonId": "mirror-and-turn",
+    "difficulty": "intermediate",
+    "tags": [
+      "symmetry"
+    ],
+    "title": "How is symmetry measured?",
+    "promptMd": "How does this app measure how symmetric a drawing is, and does it change the pass mark?",
+    "answerMd": "It transforms the drawing (mirror or turn about the centre of the grid) and overlaps the copy with the original; 100% means they match. It is reported separately and does not change whether you pass."
+  },
+  {
+    "id": "dl-square-frame",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "dots-and-lines",
+    "lessonId": "straight-lines",
+    "difficulty": "basic",
+    "tags": [
+      "kolam",
+      "canvas",
+      "trace"
+    ],
+    "title": "Trace the square frame",
+    "promptMd": "Trace the **square frame**: join the four corner dots of the 3 by 3 grid with straight lines. Drag from dot to dot.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          3,
+          3,
+          3
+        ]
+      },
+      "task": "trace",
+      "snap": "dots",
+      "reference": [
+        {
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                2,
+                0
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                0
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                2
+              ],
+              [
+                0,
+                2
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                0,
+                2
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "id": "dl-diamond",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "dots-and-lines",
+    "lessonId": "straight-lines",
+    "difficulty": "basic",
+    "tags": [
+      "kolam",
+      "canvas",
+      "trace"
+    ],
+    "title": "Trace the diamond",
+    "promptMd": "Trace the **diamond**: join the middle dot of each side to the next, all the way round.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          3,
+          3,
+          3
+        ]
+      },
+      "task": "trace",
+      "snap": "dots",
+      "reference": [
+        {
+          "points": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              1,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                1,
+                0
+              ],
+              [
+                2,
+                1
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                1,
+                2
+              ],
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                0
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "id": "dl-envelope-reproduce",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "dots-and-lines",
+    "lessonId": "straight-lines",
+    "difficulty": "basic",
+    "tags": [
+      "kolam",
+      "canvas",
+      "reproduce"
+    ],
+    "title": "Draw the envelope from memory",
+    "promptMd": "Draw the **envelope** from the lesson: the square frame with the diamond inside it. The pattern is not shown; use **Show next stroke** if you get stuck.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          3,
+          3,
+          3
+        ]
+      },
+      "task": "reproduce",
+      "snap": "dots",
+      "reference": [
+        {
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              1,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                2,
+                0
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                0
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                2
+              ],
+              [
+                0,
+                2
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                0,
+                2
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                1,
+                0
+              ],
+              [
+                2,
+                1
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                1,
+                2
+              ],
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                0
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "id": "dl-cross-x",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "dots-and-lines",
+    "lessonId": "straight-lines",
+    "difficulty": "basic",
+    "tags": [
+      "kolam",
+      "canvas",
+      "trace"
+    ],
+    "title": "Trace the cross",
+    "promptMd": "Trace the two diagonal lines that cross at the centre dot.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          3,
+          3,
+          3
+        ]
+      },
+      "task": "trace",
+      "snap": "dots",
+      "reference": [
+        {
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                0
+              ],
+              [
+                0,
+                2
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "id": "dl-star-complete",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "dots-and-lines",
+    "lessonId": "nested-shapes",
+    "difficulty": "basic",
+    "tags": [
+      "kolam",
+      "canvas",
+      "complete"
+    ],
+    "title": "Complete the eight-spoke star",
+    "promptMd": "The vertical and horizontal lines are drawn and locked. Add the **two diagonals** to finish the eight-spoke star.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          3,
+          3,
+          3
+        ]
+      },
+      "task": "complete",
+      "snap": "dots",
+      "reference": [
+        {
+          "points": [
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                1,
+                0
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                2,
+                1
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                0
+              ],
+              [
+                0,
+                2
+              ]
+            ]
+          }
+        ]
+      ],
+      "given": [
+        {
+          "points": [
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "dl-nested-squares",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "dots-and-lines",
+    "lessonId": "nested-shapes",
+    "difficulty": "intermediate",
+    "tags": [
+      "kolam",
+      "canvas",
+      "reproduce"
+    ],
+    "title": "Draw the nested squares",
+    "promptMd": "On the 4 by 4 grid draw a **square round the outside** and a **small square** joining the four middle dots.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          4,
+          4,
+          4,
+          4
+        ]
+      },
+      "task": "reproduce",
+      "snap": "dots",
+      "reference": [
+        {
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ],
+          "closed": true
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                3,
+                0
+              ],
+              [
+                3,
+                3
+              ],
+              [
+                0,
+                3
+              ]
+            ],
+            "closed": true
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                1
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "closed": true
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "id": "dl-zigzag",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "dots-and-lines",
+    "lessonId": "nested-shapes",
+    "difficulty": "intermediate",
+    "tags": [
+      "kolam",
+      "canvas",
+      "reproduce"
+    ],
+    "title": "Draw the zigzag",
+    "promptMd": "Draw the zigzag: from the bottom-left dot up to the second dot of the top row, down to the third dot of the bottom row, and up to the top-right dot.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          4,
+          4,
+          4,
+          4
+        ]
+      },
+      "task": "reproduce",
+      "snap": "dots",
+      "reference": [
+        {
+          "points": [
+            [
+              0,
+              3
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              3
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ]
+          ]
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                0,
+                3
+              ],
+              [
+                1,
+                0
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                1,
+                0
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                0
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "id": "dl-diamond-outline-complete",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "dots-and-lines",
+    "lessonId": "nested-shapes",
+    "difficulty": "intermediate",
+    "tags": [
+      "kolam",
+      "canvas",
+      "complete"
+    ],
+    "title": "Add the inner diamond",
+    "promptMd": "The big diamond is locked. Draw the **inner diamond** that joins the four dots next to the centre dot.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          1,
+          3,
+          5,
+          3,
+          1
+        ]
+      },
+      "task": "complete",
+      "snap": "dots",
+      "reference": [
+        {
+          "points": [
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              4,
+              2
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            [
+              2,
+              1
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              1,
+              2
+            ]
+          ],
+          "closed": true
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                1
+              ],
+              [
+                4,
+                2
+              ],
+              [
+                3,
+                3
+              ],
+              [
+                2,
+                4
+              ],
+              [
+                1,
+                3
+              ],
+              [
+                0,
+                2
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "closed": true
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                1
+              ],
+              [
+                3,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "closed": true
+          }
+        ]
+      ],
+      "given": [
+        {
+          "points": [
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              4,
+              2
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          "closed": true
+        }
+      ],
+      "passScore": 0.9
+    }
+  },
+  {
+    "id": "lp-ring-plus",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "loops-around-dots",
+    "lessonId": "one-loop-many-dots",
+    "difficulty": "intermediate",
+    "tags": [
+      "kolam",
+      "canvas",
+      "trace"
+    ],
+    "title": "Trace a ring round five dots",
+    "promptMd": "Trace the **ring** that goes round all five dots. Draw it freehand in one movement; bring the end back to the start.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          1,
+          3,
+          1
+        ]
+      },
+      "task": "trace",
+      "snap": "free",
+      "reference": [
+        {
+          "points": [
+            [
+              1,
+              -0.5
+            ],
+            [
+              2.5,
+              1
+            ],
+            [
+              1,
+              2.5
+            ],
+            [
+              -0.5,
+              1
+            ]
+          ],
+          "closed": true,
+          "curve": true
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                1,
+                -0.5
+              ],
+              [
+                2.5,
+                1
+              ],
+              [
+                1,
+                2.5
+              ],
+              [
+                -0.5,
+                1
+              ]
+            ],
+            "closed": true,
+            "curve": true
+          }
+        ]
+      ],
+      "passScore": 0.65
+    }
+  },
+  {
+    "id": "lp-pill-row",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "loops-around-dots",
+    "lessonId": "one-loop-many-dots",
+    "difficulty": "intermediate",
+    "tags": [
+      "kolam",
+      "canvas",
+      "trace"
+    ],
+    "title": "Trace a loop round a row",
+    "promptMd": "Trace the **pill-shaped loop** round the three dots.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          3
+        ]
+      },
+      "task": "trace",
+      "snap": "free",
+      "reference": [
+        {
+          "points": [
+            [
+              0,
+              -0.5
+            ],
+            [
+              1,
+              -0.5
+            ],
+            [
+              2,
+              -0.5
+            ],
+            [
+              2.5,
+              0
+            ],
+            [
+              2,
+              0.5
+            ],
+            [
+              1,
+              0.5
+            ],
+            [
+              0,
+              0.5
+            ],
+            [
+              -0.5,
+              0
+            ]
+          ],
+          "closed": true,
+          "curve": true
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                0,
+                -0.5
+              ],
+              [
+                1,
+                -0.5
+              ],
+              [
+                2,
+                -0.5
+              ],
+              [
+                2.5,
+                0
+              ],
+              [
+                2,
+                0.5
+              ],
+              [
+                1,
+                0.5
+              ],
+              [
+                0,
+                0.5
+              ],
+              [
+                -0.5,
+                0
+              ]
+            ],
+            "closed": true,
+            "curve": true
+          }
+        ]
+      ],
+      "passScore": 0.65
+    }
+  },
+  {
+    "id": "lp-four-loops-reproduce",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "loops-around-dots",
+    "lessonId": "going-around-a-dot",
+    "difficulty": "intermediate",
+    "tags": [
+      "kolam",
+      "canvas",
+      "reproduce"
+    ],
+    "title": "One loop round each of four dots",
+    "promptMd": "Draw **a small loop round each of the four dots**. Choose \"snap to the points between\" and tap the points half a step above, right, below and left of a dot; the smooth-curve button rounds the corners.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          2,
+          2
+        ]
+      },
+      "task": "reproduce",
+      "snap": "between",
+      "reference": [
+        {
+          "points": [
+            [
+              0,
+              -0.5
+            ],
+            [
+              0.5,
+              0
+            ],
+            [
+              0,
+              0.5
+            ],
+            [
+              -0.5,
+              0
+            ]
+          ],
+          "closed": true,
+          "curve": true
+        },
+        {
+          "points": [
+            [
+              1,
+              -0.5
+            ],
+            [
+              1.5,
+              0
+            ],
+            [
+              1,
+              0.5
+            ],
+            [
+              0.5,
+              0
+            ]
+          ],
+          "closed": true,
+          "curve": true
+        },
+        {
+          "points": [
+            [
+              1,
+              0.5
+            ],
+            [
+              1.5,
+              1
+            ],
+            [
+              1,
+              1.5
+            ],
+            [
+              0.5,
+              1
+            ]
+          ],
+          "closed": true,
+          "curve": true
+        },
+        {
+          "points": [
+            [
+              0,
+              0.5
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0,
+              1.5
+            ],
+            [
+              -0.5,
+              1
+            ]
+          ],
+          "closed": true,
+          "curve": true
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                0,
+                -0.5
+              ],
+              [
+                0.5,
+                0
+              ],
+              [
+                0,
+                0.5
+              ],
+              [
+                -0.5,
+                0
+              ]
+            ],
+            "closed": true,
+            "curve": true
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                1,
+                -0.5
+              ],
+              [
+                1.5,
+                0
+              ],
+              [
+                1,
+                0.5
+              ],
+              [
+                0.5,
+                0
+              ]
+            ],
+            "closed": true,
+            "curve": true
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                1,
+                0.5
+              ],
+              [
+                1.5,
+                1
+              ],
+              [
+                1,
+                1.5
+              ],
+              [
+                0.5,
+                1
+              ]
+            ],
+            "closed": true,
+            "curve": true
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                0,
+                0.5
+              ],
+              [
+                0.5,
+                1
+              ],
+              [
+                0,
+                1.5
+              ],
+              [
+                -0.5,
+                1
+              ]
+            ],
+            "closed": true,
+            "curve": true
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lp-four-loops-complete",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "loops-around-dots",
+    "lessonId": "going-around-a-dot",
+    "difficulty": "intermediate",
+    "tags": [
+      "kolam",
+      "canvas",
+      "complete"
+    ],
+    "title": "Finish the four loops",
+    "promptMd": "Two loops are drawn and locked. Add **loops round the other two dots**.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          2,
+          2
+        ]
+      },
+      "task": "complete",
+      "snap": "between",
+      "reference": [
+        {
+          "points": [
+            [
+              0,
+              -0.5
+            ],
+            [
+              0.5,
+              0
+            ],
+            [
+              0,
+              0.5
+            ],
+            [
+              -0.5,
+              0
+            ]
+          ],
+          "closed": true,
+          "curve": true
+        },
+        {
+          "points": [
+            [
+              1,
+              -0.5
+            ],
+            [
+              1.5,
+              0
+            ],
+            [
+              1,
+              0.5
+            ],
+            [
+              0.5,
+              0
+            ]
+          ],
+          "closed": true,
+          "curve": true
+        },
+        {
+          "points": [
+            [
+              1,
+              0.5
+            ],
+            [
+              1.5,
+              1
+            ],
+            [
+              1,
+              1.5
+            ],
+            [
+              0.5,
+              1
+            ]
+          ],
+          "closed": true,
+          "curve": true
+        },
+        {
+          "points": [
+            [
+              0,
+              0.5
+            ],
+            [
+              0.5,
+              1
+            ],
+            [
+              0,
+              1.5
+            ],
+            [
+              -0.5,
+              1
+            ]
+          ],
+          "closed": true,
+          "curve": true
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                0,
+                -0.5
+              ],
+              [
+                0.5,
+                0
+              ],
+              [
+                0,
+                0.5
+              ],
+              [
+                -0.5,
+                0
+              ]
+            ],
+            "closed": true,
+            "curve": true
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                1,
+                -0.5
+              ],
+              [
+                1.5,
+                0
+              ],
+              [
+                1,
+                0.5
+              ],
+              [
+                0.5,
+                0
+              ]
+            ],
+            "closed": true,
+            "curve": true
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                1,
+                0.5
+              ],
+              [
+                1.5,
+                1
+              ],
+              [
+                1,
+                1.5
+              ],
+              [
+                0.5,
+                1
+              ]
+            ],
+            "closed": true,
+            "curve": true
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                0,
+                0.5
+              ],
+              [
+                0.5,
+                1
+              ],
+              [
+                0,
+                1.5
+              ],
+              [
+                -0.5,
+                1
+              ]
+            ],
+            "closed": true,
+            "curve": true
+          }
+        ]
+      ],
+      "given": [
+        {
+          "points": [
+            [
+              0,
+              -0.5
+            ],
+            [
+              0.5,
+              0
+            ],
+            [
+              0,
+              0.5
+            ],
+            [
+              -0.5,
+              0
+            ]
+          ],
+          "closed": true,
+          "curve": true
+        },
+        {
+          "points": [
+            [
+              1,
+              -0.5
+            ],
+            [
+              1.5,
+              0
+            ],
+            [
+              1,
+              0.5
+            ],
+            [
+              0.5,
+              0
+            ]
+          ],
+          "closed": true,
+          "curve": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "lp-ring-3x3",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "loops-around-dots",
+    "lessonId": "one-loop-many-dots",
+    "difficulty": "intermediate",
+    "tags": [
+      "kolam",
+      "canvas",
+      "trace"
+    ],
+    "title": "Trace a ring round nine dots",
+    "promptMd": "Trace the rounded ring that encloses **all nine dots**.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          3,
+          3,
+          3
+        ]
+      },
+      "task": "trace",
+      "snap": "free",
+      "reference": [
+        {
+          "points": [
+            [
+              0.5,
+              -0.5
+            ],
+            [
+              1.5,
+              -0.5
+            ],
+            [
+              2.5,
+              0.5
+            ],
+            [
+              2.5,
+              1.5
+            ],
+            [
+              1.5,
+              2.5
+            ],
+            [
+              0.5,
+              2.5
+            ],
+            [
+              -0.5,
+              1.5
+            ],
+            [
+              -0.5,
+              0.5
+            ]
+          ],
+          "closed": true,
+          "curve": true
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                0.5,
+                -0.5
+              ],
+              [
+                1.5,
+                -0.5
+              ],
+              [
+                2.5,
+                0.5
+              ],
+              [
+                2.5,
+                1.5
+              ],
+              [
+                1.5,
+                2.5
+              ],
+              [
+                0.5,
+                2.5
+              ],
+              [
+                -0.5,
+                1.5
+              ],
+              [
+                -0.5,
+                0.5
+              ]
+            ],
+            "closed": true,
+            "curve": true
+          }
+        ]
+      ],
+      "passScore": 0.65
+    }
+  },
+  {
+    "id": "lp-ring-diamond",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "loops-around-dots",
+    "lessonId": "one-loop-many-dots",
+    "difficulty": "advanced",
+    "tags": [
+      "kolam",
+      "canvas",
+      "reproduce"
+    ],
+    "title": "A ring round the whole diamond",
+    "promptMd": "Draw one closed line that goes round **all 13 dots** of the diamond without touching the outer dots. The feedback tells you how many dots are left outside.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          1,
+          3,
+          5,
+          3,
+          1
+        ]
+      },
+      "task": "reproduce",
+      "snap": "free",
+      "reference": [
+        {
+          "points": [
+            [
+              2,
+              -0.5
+            ],
+            [
+              4.5,
+              2
+            ],
+            [
+              2,
+              4.5
+            ],
+            [
+              -0.5,
+              2
+            ]
+          ],
+          "closed": true,
+          "curve": true
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                2,
+                -0.5
+              ],
+              [
+                4.5,
+                2
+              ],
+              [
+                2,
+                4.5
+              ],
+              [
+                -0.5,
+                2
+              ]
+            ],
+            "closed": true,
+            "curve": true
+          }
+        ]
+      ],
+      "passScore": 0.6
+    }
+  },
+  {
+    "id": "sy-tent",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "symmetry",
+    "lessonId": "mirror-and-turn",
+    "difficulty": "basic",
+    "tags": [
+      "kolam",
+      "canvas",
+      "trace"
+    ],
+    "title": "Trace the tent",
+    "promptMd": "Trace the **tent**: a triangle with its point at the top. The left and right halves should match.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          3,
+          3,
+          3
+        ]
+      },
+      "task": "trace",
+      "snap": "dots",
+      "reference": [
+        {
+          "points": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                0,
+                2
+              ],
+              [
+                1,
+                0
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                1,
+                0
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                2
+              ],
+              [
+                0,
+                2
+              ]
+            ]
+          }
+        ]
+      ],
+      "symmetry": "mirror-v"
+    }
+  },
+  {
+    "id": "sy-pinwheel",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "symmetry",
+    "lessonId": "mirror-and-turn",
+    "difficulty": "intermediate",
+    "tags": [
+      "kolam",
+      "canvas",
+      "reproduce"
+    ],
+    "title": "Draw the pinwheel",
+    "promptMd": "Draw the **pinwheel**: four identical arms, one starting at each corner dot. Each arm runs along the edge to the middle dot of that side, then diagonally to the middle dot of the next side. Together they make a diamond with a flag on each corner, all turning the same way.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          3,
+          3,
+          3
+        ]
+      },
+      "task": "reproduce",
+      "snap": "dots",
+      "reference": [
+        {
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              2
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                0
+              ],
+              [
+                2,
+                1
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                0
+              ],
+              [
+                2,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                2
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                0,
+                2
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                0
+              ]
+            ]
+          }
+        ]
+      ],
+      "symmetry": "rot-4"
+    }
+  },
+  {
+    "id": "sy-pinwheel-complete",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "symmetry",
+    "lessonId": "mirror-and-turn",
+    "difficulty": "intermediate",
+    "tags": [
+      "kolam",
+      "canvas",
+      "complete"
+    ],
+    "title": "Turn the pinwheel",
+    "promptMd": "Two arms of the pinwheel are drawn and locked. Add the **other two arms**: turn the two you can see by a half-turn about the centre dot.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          3,
+          3,
+          3
+        ]
+      },
+      "task": "complete",
+      "snap": "dots",
+      "reference": [
+        {
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              2
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                0
+              ],
+              [
+                2,
+                1
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                0
+              ],
+              [
+                2,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                2
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                0,
+                2
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                0
+              ]
+            ]
+          }
+        ]
+      ],
+      "given": [
+        {
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        }
+      ],
+      "symmetry": "rot-4"
+    }
+  },
+  {
+    "id": "sy-arch-assist",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "symmetry",
+    "lessonId": "mirror-and-turn",
+    "difficulty": "intermediate",
+    "tags": [
+      "kolam",
+      "canvas",
+      "reproduce"
+    ],
+    "title": "Draw the arch, with the mirror aid",
+    "promptMd": "Draw the **arch**. This exercise allows the **mirror my strokes** switch (in the toolbar): draw the left side and let the app draw the right side.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          4,
+          4,
+          4,
+          4
+        ]
+      },
+      "task": "reproduce",
+      "snap": "dots",
+      "reference": [
+        {
+          "points": [
+            [
+              0,
+              3
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              3
+            ]
+          ]
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                0,
+                3
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                0
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                1,
+                0
+              ],
+              [
+                2,
+                0
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                1
+              ],
+              [
+                3,
+                3
+              ]
+            ]
+          }
+        ]
+      ],
+      "symmetry": "mirror-v",
+      "assist": true
+    }
+  },
+  {
+    "id": "sy-hourglass",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "symmetry",
+    "lessonId": "mirror-and-turn",
+    "difficulty": "intermediate",
+    "tags": [
+      "kolam",
+      "canvas",
+      "reproduce"
+    ],
+    "title": "Draw the hourglass",
+    "promptMd": "Draw the **hourglass**: the top side, the diagonal down to the bottom-left, the bottom side, and the diagonal back up to the start. It looks the same after a half-turn.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          3,
+          3,
+          3
+        ]
+      },
+      "task": "reproduce",
+      "snap": "dots",
+      "reference": [
+        {
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              0,
+              2
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              2
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                2,
+                0
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                0
+              ],
+              [
+                0,
+                2
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                0,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                2
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          }
+        ]
+      ],
+      "symmetry": "rot-2"
+    }
+  },
+  {
+    "id": "sy-diamond-halves",
+    "type": "instrument",
+    "instrument": "canvas",
+    "moduleId": "symmetry",
+    "lessonId": "mirror-and-turn",
+    "difficulty": "advanced",
+    "tags": [
+      "kolam",
+      "canvas",
+      "complete"
+    ],
+    "title": "Mirror the left half",
+    "promptMd": "The **left half** of a diamond is drawn and locked. Draw the **right half** so that the two sides mirror each other.",
+    "config": {
+      "grid": {
+        "kind": "square",
+        "rows": [
+          1,
+          3,
+          5,
+          3,
+          1
+        ]
+      },
+      "task": "complete",
+      "snap": "dots",
+      "reference": [
+        {
+          "points": [
+            [
+              2,
+              0
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              4
+            ]
+          ]
+        },
+        {
+          "points": [
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              4,
+              2
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              2,
+              4
+            ]
+          ]
+        }
+      ],
+      "steps": [
+        [
+          {
+            "points": [
+              [
+                2,
+                0
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                2
+              ],
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                4
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "points": [
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                1
+              ],
+              [
+                4,
+                2
+              ],
+              [
+                3,
+                3
+              ],
+              [
+                2,
+                4
+              ]
+            ]
+          }
+        ]
+      ],
+      "given": [
+        {
+          "points": [
+            [
+              2,
+              0
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              4
+            ]
+          ]
+        }
+      ],
+      "symmetry": "mirror-v"
+    }
+  },
+  {
+    "id": "practice-log-frames",
+    "moduleId": "dots-and-lines",
+    "lessonId": "straight-lines",
+    "difficulty": "basic",
+    "tags": [
+      "practice"
+    ],
+    "title": "Draw a 3 by 3 pattern on paper",
+    "promptMd": "Away from the screen, make a 3 by 3 grid of dots on paper (or any surface you like) and draw the **envelope**: a square round the outside and a diamond joining the middle dots of the four sides. Write a line or two about how it went and add a photo if you want one.",
+    "config": {
+      "photo": "optional",
+      "guidanceMd": "Space the dots evenly, about the same distance apart in the rows and the columns. Draw the square first, then the diamond. If you want a photo, take it from straight above in good light."
+    },
+    "rubric": [
+      {
+        "point": "The dots form an even 3 by 3 grid",
+        "weight": 1
+      },
+      {
+        "point": "The outer shape is a square joining the four corner dots",
+        "weight": 2
+      },
+      {
+        "point": "The inner diamond joins the middle dot of each side",
+        "weight": 2
+      },
+      {
+        "point": "The lines are straight and end on the dots",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "An even 3 by 3 grid of dots, a square through the four corner dots, and a diamond inside it whose corners are the four dots in the middle of the sides.",
+    "type": "instrument",
+    "instrument": "practice-log"
+  },
+  {
+    "id": "practice-log-diamond",
+    "moduleId": "symmetry",
+    "lessonId": "add-your-own",
+    "difficulty": "intermediate",
+    "tags": [
+      "practice",
+      "symmetry"
+    ],
+    "title": "Design a symmetric pattern of your own",
+    "promptMd": "Make a diamond of 13 dots on paper (rows of 1, 3, 5, 3 and 1) and design a pattern of your own on it that is symmetric about at least one line or turn. Say in your note which symmetry you chose. A photo is optional.",
+    "config": {
+      "photo": "optional",
+      "guidanceMd": "Draw the dots first, in five rows centred on the middle row. Plan the pattern with light pencil, then go over it. Folding the paper along the centre line is a quick way to check a mirror symmetry."
+    },
+    "rubric": [
+      {
+        "point": "The dots are arranged as rows of 1, 3, 5, 3 and 1, evenly spaced",
+        "weight": 1
+      },
+      {
+        "point": "The pattern has a clear symmetry (mirror or turn) and the note says which one",
+        "weight": 2
+      },
+      {
+        "point": "Every dot is touched by a line or enclosed by a loop",
+        "weight": 1
+      },
+      {
+        "point": "The lines are tidy and the two matching parts look alike",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "A 13-dot diamond with a pattern whose left and right halves (or whose four quarters) match, with each dot either on a line or inside a loop, and a note naming the symmetry.",
+    "type": "instrument",
+    "instrument": "practice-log"
+  }
+]

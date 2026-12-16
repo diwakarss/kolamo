@@ -1,0 +1,56 @@
+[
+  {
+    "section": "Baker's percentages",
+    "term": "Flour",
+    "meaningMd": "Always 100%. All flours add together.",
+    "example": "500 g flour = 100%"
+  },
+  {
+    "section": "Baker's percentages",
+    "term": "Hydration",
+    "meaningMd": "Water ÷ flour × 100. Include liquid in starters.",
+    "example": "350 g ÷ 500 g = 70%"
+  },
+  {
+    "section": "Baker's percentages",
+    "term": "Salt",
+    "meaningMd": "Usually 1.8-2.2% of the flour (King Arthur Baking).",
+    "example": "2% of 500 g = 10 g"
+  },
+  {
+    "section": "Baker's percentages",
+    "term": "Flour for a target dough weight",
+    "meaningMd": "Target ÷ (sum of percentages ÷ 100).",
+    "example": "1000 g ÷ 1.73 ≈ 578 g"
+  },
+  {
+    "section": "This loaf",
+    "term": "Formula",
+    "meaningMd": "500 g flour, 350 g water, 10 g salt, 5 g instant yeast.",
+    "example": "100 / 70 / 2 / 1 %"
+  },
+  {
+    "section": "Checks",
+    "term": "Risen",
+    "meaningMd": "About doubled; a poked dent stays (first rise).",
+    "example": ""
+  },
+  {
+    "section": "Checks",
+    "term": "Baked",
+    "meaningMd": "Golden crust, hollow bottom, at least 88 °C (190 °F) inside.",
+    "example": "Dull sound: 5 more minutes"
+  },
+  {
+    "section": "Safety",
+    "term": "Raw dough",
+    "meaningMd": "Never taste raw dough; wash hands and bowls after.",
+    "example": ""
+  },
+  {
+    "section": "Safety",
+    "term": "Steam",
+    "meaningMd": "Dry gloves, pour slowly, stand back.",
+    "example": ""
+  }
+]

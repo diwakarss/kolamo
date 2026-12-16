@@ -6,6 +6,7 @@ import { isCustomInstrumentId, isNativeInstrumentId } from '../../../shared/inst
 import { Skeleton } from '../ui/Skeleton'
 import './index'
 import './instruments.css'
+import { CustomEmbed } from './custom/CustomEmbed'
 import { useInstrumentPack } from './PackContext'
 import { getInstrument } from './registry'
 
@@ -30,7 +31,10 @@ export function EmbedBlock({ source }: { source: string }): JSX.Element {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return <EmbedError message='A tool block must be a JSON object like { "instrument": "numeric", "config": { ... } }.' />
   const { instrument, config, caption } = parsed as { instrument?: unknown; config?: unknown; caption?: unknown }
   if (typeof instrument !== 'string' || !(isNativeInstrumentId(instrument) || isCustomInstrumentId(instrument))) return <EmbedError message={`Unknown tool "${String(instrument)}".`} />
-  if (isCustomInstrumentId(instrument)) return <EmbedError message="Custom tools run inside practice items, not inside lessons." />
+  if (isCustomInstrumentId(instrument)) {
+    if (!pack) return <EmbedError message="This tool block needs a pack, and none is open." />
+    return <CustomEmbed pack={pack} id={instrument} config={config ?? {}} caption={typeof caption === 'string' ? caption : undefined} />
+  }
   const inst = getInstrument(instrument)
   if (!inst?.Embed) return <EmbedError message={inst ? `The ${inst.title} tool cannot be shown inside a lesson.` : `The "${instrument}" tool is not available in this version of the app.`} />
   if (!pack) return <EmbedError message="This tool block needs a pack, and none is open." />

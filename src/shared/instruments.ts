@@ -55,7 +55,7 @@ export const INSTRUMENT_INFO: Record<NativeInstrumentId, InstrumentInfo> = {
     title: 'Drawing on a grid',
     description: 'Draw on a dot grid or a blank canvas. Trace or reproduce a reference pattern (scored by overlap), or draw freely (judged).',
     grading: 'compared',
-    goodFor: ['Kolam, rangoli and geometric patterns', 'Calligraphy and letterforms', 'Diagrams and sketches']
+    goodFor: ['Dot-grid patterns such as Kolam, when the exact reference can be drawn once by someone who knows it', 'Geometry, diagrams and circuit sketches (traced or judged)', 'Letterforms and handwriting strokes']
   },
   procedure: {
     id: 'procedure',
@@ -111,6 +111,8 @@ export interface CanvasConfig {
   snap: 'dots' | 'between' | 'free' // where the pen snaps
   symmetry?: 'none' | 'mirror-v' | 'mirror-h' | 'rot-2' | 'rot-4'
   passScore?: number // default 0.75
+  /** Optional addition (canvas builder): show the "mirror my strokes" drawing aid when `symmetry` is set. Off unless true. */
+  assist?: boolean
 }
 export interface CanvasSubmission { strokes: Stroke[]; pngDataUrl?: string }
 
@@ -120,8 +122,10 @@ export interface CanvasSubmission { strokes: Stroke[]; pngDataUrl?: string }
 export interface ProcedureConfig {
   title: string
   yield?: { amount: number; unit: string }
-  ingredients?: { name: string; qty: number; unit: string; bakersPct?: number; note?: string }[]
-  steps: { text: string; timerSeconds?: number; checkpoint?: string }[]
+  /** `base: true` marks the flour (the 100% of a baker's percentage). Optional additions: `base`, `passive` on steps. */
+  ingredients?: { name: string; qty: number; unit: string; bakersPct?: number; base?: boolean; note?: string }[]
+  /** `passive: true` = waiting (rising, baking), not hands-on work; used for the active-time estimate. */
+  steps: { text: string; timerSeconds?: number; checkpoint?: string; passive?: boolean }[]
   scalable?: boolean
 }
 export interface ProcedureSubmission { scale: number; completedSteps: number[]; notes: string; durationSeconds: number }
@@ -130,7 +134,8 @@ export interface ProcedureSubmission { scale: number; completedSteps: number[]; 
 // Owner: the practice-log builder. Photos are private and never exported.
 
 export interface PracticeLogConfig { photo: 'required' | 'optional' | 'none'; guidanceMd?: string }
-export interface PracticeLogSubmission { photoIds: string[]; notes: string }
+/** `selfPoints` (optional): the learner's own verdict per rubric point, in rubric order, when they assessed themselves. */
+export interface PracticeLogSubmission { photoIds: string[]; notes: string; selfPoints?: ('covered' | 'partial' | 'missed')[] }
 
 // ───────────────────────── custom instruments: limits, sealed frame, static scan ─────────────────────────
 
@@ -155,11 +160,18 @@ export type FrameMessage =
   | { t: 'resize'; height: number }
   | { t: 'state'; state: unknown }
   | { t: 'submit'; submission: unknown; score?: number; summary: string }
+  // Sent by the tool SDK (src/shared/toolSdk.ts). 'error' reports an uncaught error; the other two answer the live check.
+  | { t: 'error'; message: string }
+  | { t: 'probe-result'; height: number; text: number; controls: number; errors: number }
+  | { t: 'selftest-result'; ok: boolean; absent: boolean; message: string }
 
 /** host -> frame messages. */
 export type HostMessage =
   | { t: 'doc'; html: string }
   | { t: 'init'; config: unknown; theme: FrameTheme; accent: string; saved: unknown | null }
+  | { t: 'theme'; theme: FrameTheme; accent: string }
+  | { t: 'probe' }
+  | { t: 'selftest' }
 
 /** Strictly validates one message coming from a frame. Returns null for anything that is not exactly a known message. */
 export function parseFrameMessage(data: unknown): FrameMessage | null {
@@ -189,6 +201,17 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
       if (size === null || size > CUSTOM_STATE_MAX_BYTES * 4) return null
       return { t: 'submit', submission: d.submission, ...(d.score !== undefined ? { score: d.score as number } : {}), summary: d.summary }
     }
+    case 'error':
+      return only(['t', 'message']) && typeof d.message === 'string' ? { t: 'error', message: d.message.slice(0, 300) } : null
+    case 'probe-result': {
+      if (!only(['t', 'height', 'text', 'controls', 'errors'])) return null
+      const n = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1e7
+      return n(d.height) && n(d.text) && n(d.controls) && n(d.errors) ? { t: 'probe-result', height: d.height, text: d.text, controls: d.controls, errors: d.errors } : null
+    }
+    case 'selftest-result':
+      return only(['t', 'ok', 'absent', 'message']) && typeof d.ok === 'boolean' && typeof d.absent === 'boolean' && typeof d.message === 'string'
+        ? { t: 'selftest-result', ok: d.ok, absent: d.absent, message: d.message.slice(0, 300) }
+        : null
     default:
       return null
   }
@@ -225,6 +248,7 @@ const SCAN_RULES: ScanRule[] = [
   { id: 'base', re: /<base\b/gi, message: 'has <base>: not allowed' },
   { id: 'refresh', re: /<meta\b[^>]*http-equiv\s*=\s*["']?refresh/gi, message: 'has a meta refresh: navigation is not allowed' },
   { id: 'css-import', re: /@import\b/gi, message: 'uses @import: styles must be inline' },
+  { id: 'eval', re: /(?<![\w$])eval\s*\(|\bnew\s+Function\s*\(|\bset(?:Timeout|Interval)\s*\(\s*["'`]/g, message: 'uses eval, new Function or a string timer: the sealed frame forbids running text as code' },
   { id: 'window-top', re: /\bwindow\s*\.\s*top\b|(?<![\w$.])top\s*\.\s*(?:location|document|study|frames|parent)\b/g, message: 'reaches for window.top: the frame is sealed from the app' },
   { id: 'window-open', re: /\bwindow\s*\.\s*open\s*\(/g, message: 'opens a window: popups are not allowed' },
   { id: 'parent', re: /(?<![\w$.])(?:window\s*\.\s*)?parent\s*(?:\.\s*(?!postMessage\b)\w|\[)/g, message: 'uses parent other than parent.postMessage: the frame is sealed from the app' },

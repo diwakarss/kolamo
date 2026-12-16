@@ -1,12 +1,16 @@
 import { AlertTriangle, Check, Eye, Loader2, Lock, NotebookPen, PenLine } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { packInstruments } from '../../../../shared/instruments'
 import type { Pack } from '../../../../shared/pack'
+import { useRoute } from '../../lib/router'
 import { useStudyTimer } from '../../lib/useStudyTimer'
 import { Button, EmptyState, MarkdownView, PageHeader, SegmentedControl, Skeleton, Textarea } from '../../ui'
 import { Stories } from './learn/Stories'
 import { useNotes, type SaveState } from './learn/useNotes'
 import { usePackCommands } from './learn/usePackCommands'
 import './learn.css'
+
+const PracticeLogView = lazy(() => import('./log/PracticeLogView').then((m) => ({ default: m.PracticeLogView })))
 
 function SaveBadge({ state, error, retry }: { state: SaveState; error: string | null; retry: () => void }): JSX.Element {
   if (state === 'saving') return <span className="nt-save"><Loader2 size={13} className="ui-spin" /> Saving…</span>
@@ -19,7 +23,10 @@ function SaveBadge({ state, error, retry }: { state: SaveState; error: string | 
 export function Notes({ pack }: { pack: Pack }): JSX.Element {
   const m = pack.manifest
   const n = useNotes(m.id)
-  const [tab, setTab] = useState<'notes' | 'stories'>('notes')
+  const hasLog = packInstruments(pack).some((i) => i === 'procedure' || i === 'practice-log')
+  const route = useRoute()
+  const [tab, setTab] = useState<'notes' | 'stories' | 'log'>(hasLog && route.query.view === 'log' ? 'log' : 'notes')
+  useEffect(() => { if (hasLog && route.query.view === 'log') setTab('log') }, [hasLog, route.query.view])
   const [view, setView] = useState<'split' | 'edit' | 'preview'>('split')
   useStudyTimer(m.id)
   usePackCommands(m.id, m.title)
@@ -27,13 +34,15 @@ export function Notes({ pack }: { pack: Pack }): JSX.Element {
   return (
     <div className="lc lc-notes">
       <div className="nt-wrap">
-        <PageHeader className="nt-head" eyebrow="Private workspace" title="Notes and stories" actions={<SegmentedControl value={tab} onChange={setTab} ariaLabel="Notes sections" options={[{ value: 'notes', label: 'Notes' }, { value: 'stories', label: `My stories${n.doc && n.doc.stories.length ? ` (${n.doc.stories.length})` : ''}` }]} />} />
+        <PageHeader className="nt-head" eyebrow="Private workspace" title="Notes and stories" actions={<SegmentedControl value={tab} onChange={setTab} ariaLabel="Notes sections" options={[{ value: 'notes', label: 'Notes' }, { value: 'stories', label: `My stories${n.doc && n.doc.stories.length ? ` (${n.doc.stories.length})` : ''}` }, ...(hasLog ? [{ value: 'log' as const, label: 'Practice log' }] : [])]} />} />
         <div className="nt-privacy" role="note">
           <Lock size={15} />
-          <p><b>This stays on this computer.</b> Your notes and stories are stored outside the pack, are never sent anywhere, and are not included when you export or share it.</p>
+          <p><b>This stays on this computer.</b> Your notes{tab === 'log' ? ', photos' : ''} and stories are stored outside the pack, are never sent anywhere{tab === 'log' ? ' except to an AI engine you ask to assess a photo' : ''}, and are not included when you export or share it.</p>
         </div>
 
-        {n.error ? (
+        {tab === 'log' ? (
+          <Suspense fallback={<Skeleton height={240} radius={12} />}><PracticeLogView pack={pack} /></Suspense>
+        ) : n.error ? (
           <EmptyState tone="error" icon={<AlertTriangle size={22} />} title="Could not load your notes" description={n.error} action={<Button onClick={n.reload}>Try again</Button>} />
         ) : n.loading || !n.doc ? (
           <div className="u-stack-lg"><Skeleton height={36} width={240} /><Skeleton height={320} radius={12} /></div>

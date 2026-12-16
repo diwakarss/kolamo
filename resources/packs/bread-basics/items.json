@@ -1,0 +1,782 @@
+[
+  {
+    "id": "n-water-500",
+    "type": "instrument",
+    "instrument": "numeric",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-hydration",
+    "difficulty": "basic",
+    "tags": [
+      "baker's percentage"
+    ],
+    "title": "Water for 500 g flour at 70%",
+    "promptMd": "A dough uses **500 g** of flour at **70%** hydration. How many grams of water?",
+    "config": {
+      "answer": 350.0,
+      "tolerance": {
+        "abs": 1
+      },
+      "unit": "g",
+      "workedSolutionMd": "Hydration is water divided by flour, so water = 0.70 × 500 g = **350 g**."
+    }
+  },
+  {
+    "id": "n-salt-500",
+    "type": "instrument",
+    "instrument": "numeric",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-what-pct",
+    "difficulty": "basic",
+    "tags": [
+      "baker's percentage"
+    ],
+    "title": "Salt at 2%",
+    "promptMd": "Salt is **2%** of the flour weight. How many grams of salt go in a dough with **500 g** of flour?",
+    "config": {
+      "answer": 10.0,
+      "tolerance": {
+        "abs": 0.5
+      },
+      "unit": "g",
+      "workedSolutionMd": "Salt = 2% of 500 g = 0.02 × 500 = **10 g**."
+    }
+  },
+  {
+    "id": "n-hyd-650",
+    "type": "instrument",
+    "instrument": "numeric",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-hydration",
+    "difficulty": "basic",
+    "tags": [
+      "baker's percentage"
+    ],
+    "title": "Hydration from weights",
+    "promptMd": "A dough has **650 g** of flour and **455 g** of water. What is its hydration, in percent?",
+    "config": {
+      "answer": 70.0,
+      "tolerance": {
+        "abs": 0.5
+      },
+      "unit": "%",
+      "workedSolutionMd": "Hydration = water ÷ flour × 100 = 455 ÷ 650 × 100 = **70%**."
+    }
+  },
+  {
+    "id": "n-yeast-800",
+    "type": "instrument",
+    "instrument": "numeric",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-what-pct",
+    "difficulty": "basic",
+    "tags": [
+      "baker's percentage"
+    ],
+    "title": "Yeast at 1%",
+    "promptMd": "A dough with **800 g** of flour uses instant yeast at **1%** of the flour weight. How many grams of yeast?",
+    "config": {
+      "answer": 8.0,
+      "tolerance": {
+        "abs": 0.2
+      },
+      "unit": "g",
+      "workedSolutionMd": "Yeast = 1% of 800 g = 0.01 × 800 = **8 g**."
+    }
+  },
+  {
+    "id": "n-total-loaf",
+    "type": "instrument",
+    "instrument": "numeric",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-what-pct",
+    "difficulty": "basic",
+    "tags": [
+      "baker's percentage"
+    ],
+    "title": "Total dough weight",
+    "promptMd": "The loaf formula is **500 g** flour, **350 g** water, **10 g** salt and **5 g** instant yeast. How heavy is the dough in total, in grams?",
+    "config": {
+      "answer": 865,
+      "tolerance": {
+        "abs": 1
+      },
+      "unit": "g",
+      "workedSolutionMd": "Add the weights: 500 + 350 + 10 + 5 = **865 g**."
+    }
+  },
+  {
+    "id": "n-two-loaves-water",
+    "type": "instrument",
+    "instrument": "numeric",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-scaling",
+    "difficulty": "basic",
+    "tags": [
+      "baker's percentage"
+    ],
+    "title": "Water for two loaves",
+    "promptMd": "The loaf formula uses **500 g** flour at **70%** hydration. You want **two** loaves, so you double the flour. How many grams of water do two loaves need?",
+    "config": {
+      "answer": 700.0,
+      "tolerance": {
+        "abs": 1
+      },
+      "unit": "g",
+      "workedSolutionMd": "Two loaves need 2 × 500 g = 1000 g of flour. Water = 0.70 × 1000 g = **700 g**."
+    }
+  },
+  {
+    "id": "n-water-60",
+    "type": "instrument",
+    "instrument": "numeric",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-hydration",
+    "difficulty": "basic",
+    "tags": [
+      "baker's percentage"
+    ],
+    "title": "A stiffer dough",
+    "promptMd": "You want a firmer dough at **60%** hydration with **750 g** of flour. How many grams of water?",
+    "config": {
+      "answer": 450.0,
+      "tolerance": {
+        "abs": 1
+      },
+      "unit": "g",
+      "workedSolutionMd": "Water = 0.60 × 750 g = **450 g**."
+    }
+  },
+  {
+    "id": "n-flour-for-1000",
+    "type": "instrument",
+    "instrument": "numeric",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-scaling",
+    "difficulty": "basic",
+    "tags": [
+      "baker's percentage"
+    ],
+    "title": "Flour for a target dough weight",
+    "promptMd": "You want **1000 g** of finished dough from a formula of flour 100%, water 70%, salt 2% and yeast 1%. How many grams of flour do you need? Round to the nearest gram.",
+    "config": {
+      "answer": 578.0347,
+      "tolerance": {
+        "abs": 1
+      },
+      "unit": "g",
+      "workedSolutionMd": "The percentages add up to 100 + 70 + 2 + 1 = 173%, so the dough weighs 1.73 × the flour. Flour = 1000 ÷ 1.73 = **578 g** (578.03 before rounding)."
+    }
+  },
+  {
+    "id": "n-kaf-77",
+    "type": "instrument",
+    "instrument": "numeric",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-hydration",
+    "difficulty": "intermediate",
+    "tags": [
+      "baker's percentage"
+    ],
+    "title": "Hydration of a whole loaf",
+    "promptMd": "A loaf is made with a total of **550 g** flour and **425 g** water (all the water and flour in the recipe, starter included). What is its hydration, in percent? Give the nearest whole number.",
+    "config": {
+      "answer": 77.2727,
+      "tolerance": {
+        "abs": 0.5
+      },
+      "unit": "%",
+      "workedSolutionMd": "425 ÷ 550 × 100 = 77.27, so about **77%**. (King Arthur Baking gives the same example.)"
+    }
+  },
+  {
+    "id": "n-starter",
+    "type": "instrument",
+    "instrument": "numeric",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-hydration",
+    "difficulty": "intermediate",
+    "tags": [
+      "baker's percentage"
+    ],
+    "title": "Hydration with a starter",
+    "promptMd": "The main dough uses **400 g** flour and **280 g** water. You also add **100 g** of starter that is half flour and half water (**50 g** flour, **50 g** water). What is the total hydration, in percent? Give one decimal place.",
+    "config": {
+      "answer": 73.3333,
+      "tolerance": {
+        "abs": 0.3
+      },
+      "unit": "%",
+      "workedSolutionMd": "The flour and water in the starter count. Total flour = 400 + 50 = 450 g. Total water = 280 + 50 = 330 g. Hydration = 330 ÷ 450 × 100 = 73.3%, so **73.3%**."
+    }
+  },
+  {
+    "id": "n-flour-from-water",
+    "type": "instrument",
+    "instrument": "numeric",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-scaling",
+    "difficulty": "intermediate",
+    "tags": [
+      "baker's percentage"
+    ],
+    "title": "Flour from water and hydration",
+    "promptMd": "A recipe uses **280 g** of water and is written for **70%** hydration. How many grams of flour does it use?",
+    "config": {
+      "answer": 400.0,
+      "tolerance": {
+        "abs": 1
+      },
+      "unit": "g",
+      "workedSolutionMd": "Hydration = water ÷ flour, so flour = water ÷ 0.70 = 280 ÷ 0.70 = **400 g**."
+    }
+  },
+  {
+    "id": "p-loaf",
+    "type": "instrument",
+    "instrument": "procedure",
+    "moduleId": "m-loaf",
+    "lessonId": "l-formula-mixing",
+    "difficulty": "intermediate",
+    "tags": [
+      "baking",
+      "loaf"
+    ],
+    "title": "Bake a basic lean loaf",
+    "promptMd": "Bake the loaf from start to finish. Weigh everything, follow the checkpoints rather than only the clock, and write a note about anything that surprised you. Tick each step when it is really done.",
+    "config": {
+      "title": "A basic lean loaf",
+      "yield": {
+        "amount": 1,
+        "unit": "loaf"
+      },
+      "scalable": true,
+      "ingredients": [
+        {
+          "name": "Bread flour",
+          "qty": 500,
+          "unit": "g",
+          "base": true,
+          "note": "Plus a little extra for dusting"
+        },
+        {
+          "name": "Water",
+          "qty": 350,
+          "unit": "g",
+          "note": "Lukewarm, about 32-43 °C (90-110 °F). Never hot: yeast dies at about 57 °C (135 °F)"
+        },
+        {
+          "name": "Salt",
+          "qty": 10,
+          "unit": "g",
+          "note": "Fine table salt"
+        },
+        {
+          "name": "Instant yeast",
+          "qty": 5,
+          "unit": "g",
+          "note": "Active dry yeast can replace it in an equal amount"
+        },
+        {
+          "name": "Cornmeal or flour",
+          "qty": 1,
+          "unit": "tbsp",
+          "note": "For dusting the tray"
+        }
+      ],
+      "steps": [
+        {
+          "text": "Wash your hands. Weigh the flour, water, salt and yeast. Do not taste the raw dough at any point: raw flour can carry harmful germs.",
+          "checkpoint": "Every amount is within a gram or two of the table. Your scale reads zero before each ingredient."
+        },
+        {
+          "text": "Put the flour, salt and yeast in a large bowl and stir. Add the water and mix until you have a shaggy dough.",
+          "checkpoint": "No dry flour is left at the bottom of the bowl."
+        },
+        {
+          "text": "Knead by hand (or with a dough hook). Add flour only a little at a time, and only if the dough is sticking badly.",
+          "timerSeconds": 360,
+          "checkpoint": "The dough is smooth and elastic and no longer sticky. If it tears when you stretch a small piece, knead a few minutes more."
+        },
+        {
+          "text": "Put the dough in a lightly oiled bowl, cover it and leave it at room temperature to rise. A warm spot, around 24-29 °C (75-85 °F), is ideal.",
+          "timerSeconds": 3600,
+          "passive": true,
+          "checkpoint": "The dough has about doubled in size. Poke it with a floured finger: the dent stays and the dough does not spring back. If not, leave it longer (it can take up to 2 hours)."
+        },
+        {
+          "text": "Deflate the dough gently. Pat it into a rough oval, fold it over like a letter, pinch the seam shut and roll it into a log.",
+          "checkpoint": "The surface is taut and the seam is sealed on the underside."
+        },
+        {
+          "text": "Place the loaf seam-side down on a tray dusted with cornmeal or flour. Cover it loosely and let it rise again.",
+          "timerSeconds": 2700,
+          "passive": true,
+          "checkpoint": "The loaf looks puffy. Poke it gently at the side: the dent fills back slowly and leaves a faint impression. If it looks billowy and wobbly it has risen too far and may collapse."
+        },
+        {
+          "text": "Near the end of the rise, heat the oven to 230 °C / 450 °F (fan ovens: follow your oven's guidance) with an empty cast-iron skillet on the lowest rack. Use oven gloves and keep children away from the oven.",
+          "checkpoint": "The oven has finished preheating; wait a few extra minutes so the temperature is steady."
+        },
+        {
+          "text": "Dust the loaf with flour. With a sharp knife or blade, cut three or four diagonal slashes about 1 cm (½ inch) deep. Cut away from your hand.",
+          "checkpoint": "The slashes are clean cuts, not tears."
+        },
+        {
+          "text": "Put the tray in the oven. Carefully pour 1 cup (about 240 ml) of boiling water into the hot skillet and close the door quickly. Stand back: the steam is scalding. Bake, and check at the end of the timer.",
+          "timerSeconds": 1200,
+          "passive": true,
+          "checkpoint": "The crust is golden brown and the loaf sounds hollow when you tap the bottom (use a cloth: it is hot). A thermometer in the centre reads at least 88 °C (190 °F). If it sounds dull or is pale, bake 5 more minutes and check again. If the crust browns too fast, lower the oven a little."
+        },
+        {
+          "text": "Turn the oven off, crack the door and leave the loaf inside for a few more minutes.",
+          "timerSeconds": 300,
+          "passive": true
+        },
+        {
+          "text": "Move the loaf to a wire rack and let it cool before you slice it.",
+          "checkpoint": "The loaf is no longer hot in the middle when you hold your hand near the cut surface of the end slice. (Slicing too early squashes the crumb.)"
+        }
+      ]
+    },
+    "rubric": [
+      {
+        "point": "The crust is an even golden brown, with no pale or burnt patches",
+        "weight": 2
+      },
+      {
+        "point": "The loaf sounds hollow on the bottom or reads at least 88 °C (190 °F) in the centre",
+        "weight": 2
+      },
+      {
+        "point": "The loaf has risen well and kept a rounded shape",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "A golden loaf that sounds hollow when tapped underneath, with a rounded shape and slashes that opened."
+  },
+  {
+    "id": "p-weigh",
+    "type": "instrument",
+    "instrument": "procedure",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-scaling",
+    "difficulty": "basic",
+    "tags": [
+      "baking",
+      "scaling"
+    ],
+    "title": "Weigh out two loaves",
+    "promptMd": "Weigh out the ingredients for **two** loaves using the scaled table, then check the weights against the baker's percentages.",
+    "config": {
+      "title": "Weigh out the dough for two loaves",
+      "yield": {
+        "amount": 2,
+        "unit": "loaves"
+      },
+      "scalable": false,
+      "ingredients": [
+        {
+          "name": "Bread flour",
+          "qty": 1000,
+          "unit": "g",
+          "base": true
+        },
+        {
+          "name": "Water",
+          "qty": 700,
+          "unit": "g"
+        },
+        {
+          "name": "Salt",
+          "qty": 20,
+          "unit": "g"
+        },
+        {
+          "name": "Instant yeast",
+          "qty": 10,
+          "unit": "g"
+        }
+      ],
+      "steps": [
+        {
+          "text": "Read the table above: it is already scaled for two loaves. Check the baker's percentages still read 100%, 70%, 2% and 1%.",
+          "checkpoint": "Water divided by flour gives 70%."
+        },
+        {
+          "text": "Set a large bowl on the scale and zero it. Weigh the flour.",
+          "checkpoint": "The scale shows 1000 g."
+        },
+        {
+          "text": "Zero the scale again and weigh the salt and the yeast into two small cups.",
+          "checkpoint": "20 g of salt and 10 g of yeast."
+        },
+        {
+          "text": "Weigh the water in a jug, lukewarm and never hot.",
+          "checkpoint": "700 g of water. Feel it: it should be comfortably warm on your wrist, not hot."
+        },
+        {
+          "text": "Add up the four weights and write the total down: this is the dough weight you should end up with after mixing.",
+          "checkpoint": "1730 g in total."
+        }
+      ]
+    }
+  },
+  {
+    "id": "pl-crumb",
+    "type": "instrument",
+    "instrument": "practice-log",
+    "moduleId": "m-judge",
+    "lessonId": "l-judging",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "Bake the loaf and photograph the cut crumb",
+    "promptMd": "Bake the loaf, let it cool completely, cut it in half and photograph the cut face. Add a note about the texture and one change you would try next time.",
+    "config": {
+      "photo": "required",
+      "guidanceMd": "Photograph the **cut face** straight on, in daylight, with a little crust in the frame. In your note, say how the crumb felt and what you would change."
+    },
+    "rubric": [
+      {
+        "point": "The cut face shows a fairly even crumb with no dense or damp-looking band",
+        "weight": 2
+      },
+      {
+        "point": "Some crust is visible and it is evenly coloured",
+        "weight": 1
+      },
+      {
+        "point": "The note names one specific change to try next time",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "A springy, fairly even crumb without a damp band, and a note with one clear change such as more time for the final proof."
+  },
+  {
+    "id": "pl-crust",
+    "type": "instrument",
+    "instrument": "practice-log",
+    "moduleId": "m-judge",
+    "lessonId": "l-judging",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "Photograph the crust and the slashes",
+    "promptMd": "Photograph the top of the finished loaf, in daylight, before you cut it.",
+    "config": {
+      "photo": "required",
+      "guidanceMd": "Photograph the loaf from above and slightly to the side so the slashes and the colour are both visible."
+    },
+    "rubric": [
+      {
+        "point": "The crust is an even golden brown without burnt or very pale patches",
+        "weight": 2
+      },
+      {
+        "point": "The slashes have opened and are visible",
+        "weight": 1
+      },
+      {
+        "point": "The note says how the bottom sounded when tapped or what the thermometer read",
+        "weight": 1
+      }
+    ],
+    "modelAnswerMd": "An evenly golden crust with open slashes, and a note about the hollow sound or the temperature."
+  },
+  {
+    "id": "pl-compare",
+    "type": "instrument",
+    "instrument": "practice-log",
+    "moduleId": "m-judge",
+    "lessonId": "l-judging",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "Compare this bake with your last one",
+    "promptMd": "Photograph the cut faces of this loaf and your previous loaf side by side (or this one, and describe the last in your note). Say which change you made between them and what it did.",
+    "config": {
+      "photo": "required",
+      "guidanceMd": "Put the two cut faces next to each other, in the same light. If you no longer have the old loaf, photograph this one and describe the last in your note."
+    },
+    "rubric": [
+      {
+        "point": "The photo shows the cut face of a loaf clearly enough to judge the crumb",
+        "weight": 1
+      },
+      {
+        "point": "The note names one thing that was different between the two bakes",
+        "weight": 2
+      },
+      {
+        "point": "The note says what that difference did to the crumb, crust or rise",
+        "weight": 2
+      }
+    ],
+    "modelAnswerMd": "One clear difference (for example a longer final proof) and a plain observation of what it changed."
+  },
+  {
+    "id": "r-flour100",
+    "type": "recall",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-what-pct",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "The 100%",
+    "promptMd": "In baker's percentages, what is 100%, and how is every other ingredient expressed?",
+    "answerMd": "The **flour weight** is 100%. Every other ingredient is its weight divided by the flour weight, as a percentage."
+  },
+  {
+    "id": "r-hydration",
+    "type": "recall",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-hydration",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "Hydration formula",
+    "promptMd": "How is hydration calculated?",
+    "answerMd": "Water ÷ flour × 100. Water-like liquids and the flour and water in a starter count; eggs and butter are not counted."
+  },
+  {
+    "id": "r-salt",
+    "type": "recall",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-scaling",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "Salt range",
+    "promptMd": "What range of salt, as a percentage of the flour, does King Arthur Baking give as usual?",
+    "answerMd": "About **1.8% to 2.2%** of the flour weight (2% is a good default)."
+  },
+  {
+    "id": "r-starter",
+    "type": "recall",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-hydration",
+    "difficulty": "intermediate",
+    "tags": [
+      "baking"
+    ],
+    "title": "Starters count",
+    "promptMd": "A recipe adds a starter that is half flour and half water. Does that flour and water count in the hydration?",
+    "answerMd": "Yes. The flour and water in a starter or preferment are added to the totals before you divide."
+  },
+  {
+    "id": "r-bulk-done",
+    "type": "recall",
+    "moduleId": "m-loaf",
+    "lessonId": "l-bulk",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "Bulk fermentation done",
+    "promptMd": "How do you tell that the bulk fermentation (first rise) is finished?",
+    "answerMd": "The dough has about **doubled**, and a floured finger poked in leaves a dent that stays rather than springing back."
+  },
+  {
+    "id": "r-done",
+    "type": "recall",
+    "moduleId": "m-loaf",
+    "lessonId": "l-baking",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "Is the loaf baked?",
+    "promptMd": "Name three cues that the loaf is baked.",
+    "answerMd": "A golden brown crust, a hollow sound when you tap the bottom, and an internal temperature of at least **190 °F (88 °C)**."
+  },
+  {
+    "id": "r-tasting",
+    "type": "recall",
+    "moduleId": "m-loaf",
+    "lessonId": "l-formula-mixing",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "Raw dough",
+    "promptMd": "Why should you not taste raw dough?",
+    "answerMd": "Raw flour is not treated to kill germs and can carry harmful bacteria; the CDC says even a small taste could make you sick. Bake it first."
+  },
+  {
+    "id": "q-hyd-feel",
+    "type": "mcq",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-hydration",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "Which dough is stiffer?",
+    "promptMd": "Using the same all-purpose flour, which dough will feel **firmer**?",
+    "choices": [
+      "A dough at 60% hydration",
+      "A dough at 80% hydration",
+      "A dough at 100% hydration",
+      "They all feel the same"
+    ],
+    "correct": [
+      0
+    ],
+    "explainMd": "Less water per flour weight makes a stiffer dough. King Arthur Baking describes about 60% as low hydration or stiff."
+  },
+  {
+    "id": "q-eggs",
+    "type": "mcq",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-hydration",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "What counts as water",
+    "promptMd": "Which of these is **normally counted** as water when calculating hydration?",
+    "choices": [
+      "Milk",
+      "Butter",
+      "Eggs",
+      "Olive oil"
+    ],
+    "correct": [
+      0
+    ],
+    "explainMd": "Milk is mostly water and counts. Eggs and butter contain water but are not counted in the usual convention, and oil is fat."
+  },
+  {
+    "id": "q-two-flours",
+    "type": "mcq",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-what-pct",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "Two flours",
+    "promptMd": "A recipe uses 400 g white flour and 100 g rye flour. What is the flour weight (100%) for the baker's percentages?",
+    "choices": [
+      "400 g",
+      "100 g",
+      "500 g",
+      "250 g"
+    ],
+    "correct": [
+      2
+    ],
+    "explainMd": "All the flours are added together to make the 100%: 400 + 100 = 500 g."
+  },
+  {
+    "id": "q-dull",
+    "type": "mcq",
+    "moduleId": "m-loaf",
+    "lessonId": "l-baking",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "A dull sound",
+    "promptMd": "You tap the bottom of the loaf and it sounds dull, not hollow. What should you do?",
+    "choices": [
+      "Take it out and slice it now",
+      "Bake it a few more minutes and check again",
+      "Add more yeast next time and stop",
+      "Cool it in the oven for an hour"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "King Arthur Baking says a dull sound means to bake about 5 more minutes. Check again; do not cut an under-baked loaf."
+  },
+  {
+    "id": "q-water-temp",
+    "type": "mcq",
+    "moduleId": "m-loaf",
+    "lessonId": "l-formula-mixing",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "Water temperature",
+    "promptMd": "Why should the water for the dough be lukewarm rather than hot?",
+    "choices": [
+      "Hot water makes the salt dissolve too fast",
+      "Yeast is killed at about 57 °C (135 °F)",
+      "Cold water makes flour weigh less",
+      "The oven does the rest anyway"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "K-State Extension lists 135 °F (about 57 °C) as the temperature at which yeast is killed. King Arthur Baking's loaf uses 90-110 °F water."
+  },
+  {
+    "id": "s-loaf",
+    "type": "sequence",
+    "moduleId": "m-loaf",
+    "lessonId": "l-formula-mixing",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "Order of the loaf",
+    "promptMd": "Put the stages of the straight dough loaf in order.",
+    "steps": [
+      "Weigh the ingredients",
+      "Mix and knead",
+      "Bulk fermentation (first rise)",
+      "Shape the loaf",
+      "Final proof",
+      "Preheat the oven, slash and bake",
+      "Cool on a rack"
+    ],
+    "explainMd": "You cannot shape before the dough has doubled, and you preheat the oven near the end of the final proof, so it is ready when the loaf is."
+  },
+  {
+    "id": "s-scale",
+    "type": "sequence",
+    "moduleId": "m-bakers-pct",
+    "lessonId": "l-scaling",
+    "difficulty": "basic",
+    "tags": [
+      "baking"
+    ],
+    "title": "Finding flour for a dough weight",
+    "promptMd": "Put the steps for working out the flour for a target dough weight in order.",
+    "steps": [
+      "Write the formula as percentages of the flour",
+      "Add the percentages together",
+      "Divide the target dough weight by the total (as a decimal)",
+      "Multiply each percentage by the flour weight"
+    ],
+    "explainMd": "This is the method King Arthur Baking describes: the percentages sum to a multiple of the flour, so dividing the target by it gives the flour."
+  },
+  {
+    "id": "s-steam",
+    "type": "sequence",
+    "moduleId": "m-loaf",
+    "lessonId": "l-baking",
+    "difficulty": "intermediate",
+    "tags": [
+      "baking"
+    ],
+    "title": "Safe steaming",
+    "promptMd": "Put these steps for adding steam to the oven in a safe order.",
+    "steps": [
+      "Put an empty skillet on the lowest rack and preheat the oven",
+      "Boil the water and put on dry oven gloves",
+      "Put the loaf in the oven",
+      "Pour the boiling water slowly into the skillet, standing back",
+      "Close the door quickly"
+    ],
+    "explainMd": "The skillet must be hot and the loaf already inside before you pour, and the steam is scalding, so you wear gloves and stand back."
+  }
+]

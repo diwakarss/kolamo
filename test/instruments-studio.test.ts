@@ -11,7 +11,6 @@ import { setLlmForTests, type Llm } from '../src/main/study/llm'
 import { fakeComplete } from '../src/main/study/fakeLlm'
 import { resetJobsForTests, waitForJob } from '../src/main/studio/jobs'
 import { draftOutline, generatePack, moreItems } from '../src/main/studio/generator'
-import { NOT_YET, generateInstrument } from '../src/main/studio/customInstrument'
 import { instrumentsSection } from '../src/main/studio/prompts'
 import { catalog } from '../src/main/instruments'
 import { createEmptyPack, loadPack, saveItem } from '../src/main/study/packStore'
@@ -135,21 +134,21 @@ describe('generation of instrument items', () => {
     expect(job.steps.find((s) => s.key === 'validate')?.state).toBe('done')
   })
 
-  it('a custom spec step fails with the stub message and its items are not written', async () => {
-    const llm = new Script((u) => respond(u, () => numericItems(1)))
+  it('a custom tool the engine cannot write falls back to standard questions (details in test/custom-tools.test.ts)', async () => {
+    const llm = new Script((u) => (u.includes('Write ONE interactive tool') || u.includes('REPAIR REQUEST. Your previous tool') ? 'sorry, no tool' : respond(u, () => numericItems(1))))
     setLlmForTests(llm)
     const o = outline({
       instruments: [{ id: 'custom:kneader', purpose: 'Knead timer' }],
       customSpecs: [{ id: 'custom:kneader', title: 'Knead timer', spec: 'times kneading', grading: 'self' }],
-      modules: [{ id: 'dough', title: 'Dough', summary: 's', lessons: [{ title: 'Flour', summary: 'f', minutes: 5 }], itemPlan: { 'instrument:custom:kneader': 2 } }]
+      modules: [{ id: 'dough', title: 'Dough', summary: 's', lessons: [{ title: 'Flour', summary: 'f', minutes: 5 }], itemPlan: { recall: 1, 'instrument:custom:kneader': 2 } }]
     })
     const job = await waitForJob((await generatePack(brief, o)).id)
     expect(job.state).toBe('done')
-    expect(job.steps.find((s) => s.key === 'tool:custom:kneader')).toMatchObject({ state: 'failed', detail: NOT_YET })
+    expect(job.steps.find((s) => s.key === 'tool:custom:kneader')).toMatchObject({ state: 'failed' })
     const items = job.steps.find((s) => s.key === 'dough:instrument:custom:kneader')!
-    expect(items.state).toBe('failed')
-    expect(items.detail).toMatch(/not in the pack/)
-    expect(llm.prompts.some((p) => p.includes('custom:kneader'))).toBe(false) // no model call was wasted on it
+    expect(items.detail).toMatch(/standard question types/)
+    expect(llm.prompts.filter((p) => p.includes('Write ONE interactive tool'))).toHaveLength(2) // the write and its one repair
+    expect(llm.prompts.some((p) => p.includes('that use the instrument "custom:kneader"'))).toBe(false) // no model call was wasted on tool items
   })
 
   it('works end to end with the fake engine, including its numeric items', async () => {
@@ -176,11 +175,12 @@ describe('more items and the custom instrument stub', () => {
     expect(loadPack(id).items.filter((i) => i.type === 'instrument')).toHaveLength(4)
   })
 
-  it('generateInstrument is a stub that fails with a clear message, and refuses built-in packs', async () => {
+  it('generateInstrument fails clearly when the engine writes no usable tool, and refuses built-in packs', async () => {
+    setLlmForTests(new Script(() => 'not a tool'))
     const s = await createEmptyPack('Tools', 'skill')
     const job: StudioJob = await waitForJob((await handlers.generateInstrument(s.manifest.id, 'a symmetry checker')).id)
     expect(job.state).toBe('failed')
-    expect(job.error).toBe(NOT_YET)
+    expect(job.error).toMatch(/could not be made to work/)
     expect(job.kind).toBe('instrument')
     await expect(handlers.generateInstrument('sql-server', 'x')).rejects.toThrow(/read-only/)
     await expect(handlers.generateInstrument('missing-pack', 'x')).rejects.toThrow(/not found/)

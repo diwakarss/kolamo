@@ -144,6 +144,33 @@ window['pa' + 'rent'].postMessage({ t: 'ready' }, '*');
     const line = (t.match(/PROBE [^\n]*/) || [''])[0]
     if (/NOT-BLOCKED/.test(line) || !/parent blocked/.test(line) || !/fetch blocked/.test(line) || !/img blocked/.test(line)) throw new Error('hostile document was not contained: ' + line)
   })
+  await step('custom tool: Pack Studio writes, live-checks (real window over IPC), repairs, amends and reverts a tool', async () => {
+    const r = await win.evaluate(async (id) => {
+      const s = window.study
+      const wait = async (job) => { for (let i = 0; i < 160; i++) { const j = (await s.listJobs()).find((x) => x.id === job.id); if (j && ['done', 'failed', 'cancelled'].includes(j.state)) return j; await new Promise((r) => setTimeout(r, 500)) } throw new Error('tool job did not finish') }
+      const out = {}
+      const ok = await wait(await s.generateInstrument(id, 'Name the note at a fretboard position', undefined, { title: 'Smoke fretboard', grading: 'computed' }))
+      out.ok = { state: ok.state, live: ok.steps.find((x) => /Live check/.test(x.label))?.detail, tool: ok.steps.find((x) => /^Tool:/.test(x.label))?.detail }
+      let pack = await s.getPack(id)
+      const t = pack.customInstruments.find((c) => c.id === 'custom:smoke-fretboard')
+      out.verified = t && t.verified && t.verified.ok
+      const crash = await wait(await s.generateInstrument(id, 'Name the note [fake:live-fail]', undefined, { title: 'Smoke crash', grading: 'computed' }))
+      out.crash = { state: crash.state, repair: crash.steps.find((x) => /Repair/.test(x.label))?.detail, live: crash.steps.find((x) => /Live check/.test(x.label))?.detail }
+      const never = await wait(await s.generateInstrument(id, 'Name the note [fake:always-fail]', undefined, { title: 'Smoke never', grading: 'computed' }))
+      out.never = { state: never.state, error: never.error }
+      const amended = await wait(await s.generateInstrument(id, 'Make the buttons bigger', 'custom:smoke-fretboard'))
+      pack = await s.getPack(id)
+      out.amend = { state: amended.state, history: pack.customInstruments.find((c) => c.id === 'custom:smoke-fretboard').history?.length, marked: pack.customInstruments.find((c) => c.id === 'custom:smoke-fretboard').html.includes('amended: Make the buttons bigger') }
+      pack = await s.revertCustomInstrument(id, 'custom:smoke-fretboard')
+      out.revert = { marked: pack.customInstruments.find((c) => c.id === 'custom:smoke-fretboard').html.includes('amended:'), history: pack.customInstruments.find((c) => c.id === 'custom:smoke-fretboard').history?.length ?? 0 }
+      return out
+    }, smokePack)
+    if (r.ok.state !== 'done' || /Could not be live-checked/.test(r.ok.live || '') || !r.verified) throw new Error('the real window did not live-check the tool: ' + JSON.stringify(r.ok))
+    if (r.crash.state !== 'done' || !/corrected version passed/.test(r.crash.repair || '')) throw new Error('the live check did not catch a crashing tool and repair it: ' + JSON.stringify(r.crash))
+    if (r.never.state !== 'failed' || !/could not be made to work/.test(r.never.error || '')) throw new Error('a tool that fails twice must fail the job: ' + JSON.stringify(r.never))
+    if (r.amend.state !== 'done' || r.amend.history !== 1 || !r.amend.marked) throw new Error('amend: ' + JSON.stringify(r.amend))
+    if (r.revert.marked || r.revert.history !== 0) throw new Error('revert: ' + JSON.stringify(r.revert))
+  })
   await step('start a spaced review', async () => {
     await go('#/pack/ai-devtools-support/review')
     await win.waitForTimeout(800)

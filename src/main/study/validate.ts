@@ -1,9 +1,10 @@
 // OWNER: CORE. Pack validation: strict whole-pack checks plus lenient fragment validators for model output.
 import { PACK_ICON_NAMES } from '../../shared/icons'
 import type {
-  CheatEntry, CustomInstrument, Difficulty, InstrumentId, InstrumentUse, ItemType, OutlineCustomSpec, OutlineModule, Pack, PackItem,
+  CheatEntry, CustomInstrument, CustomInstrumentVersion, Difficulty, InstrumentId, InstrumentUse, ItemType, OutlineCustomSpec, OutlineModule, Pack, PackItem,
   PackLesson, PackOutline, RubricPoint, SourceRef, ValidationIssue
 } from '../../shared/pack'
+import { MAX_EXAMPLE_CONFIGS, capHistory, configShapeIssues } from '../../shared/customTools'
 import { INSTRUMENT_INFO, isCustomInstrumentId, isInstrumentId, isNativeInstrumentId, jsonSize, packInstruments, validateCustomInstrumentHtml, SCRATCH_MAX_BYTES } from '../../shared/instruments'
 import { getInstrument } from '../instruments'
 
@@ -97,6 +98,45 @@ export function validateCustomInstrument(raw: unknown, where: string): { ok: Cus
     origin: raw.origin as CustomInstrument['origin']
   }
   if (nonEmpty(raw.spec)) ok.spec = raw.spec.trim()
+  // optional fields written by the custom-tool builder (docs/CUSTOM-TOOLS.md); malformed values are dropped with a warning
+  if (raw.configGuide !== undefined) {
+    if (typeof raw.configGuide === 'string' && raw.configGuide.trim()) ok.configGuide = raw.configGuide.trim().slice(0, 4000)
+    else issues.push(warn(where, 'configGuide must be text; it was dropped'))
+  }
+  if (raw.exampleConfigs !== undefined) {
+    const ex = Array.isArray(raw.exampleConfigs) ? raw.exampleConfigs.filter((e) => jsonSize(e) !== null && (jsonSize(e) as number) <= SCRATCH_MAX_BYTES) : null
+    if (ex) ok.exampleConfigs = ex.slice(0, MAX_EXAMPLE_CONFIGS)
+    else issues.push(warn(where, 'exampleConfigs must be a list of JSON values; it was dropped'))
+  }
+  if (raw.verified !== undefined) {
+    const v = raw.verified
+    if (isRec(v) && typeof v.at === 'string' && typeof v.ok === 'boolean' && Array.isArray(v.notes)) ok.verified = { at: v.at, ok: v.ok, notes: v.notes.filter((n): n is string => typeof n === 'string').slice(0, 20).map((n) => n.slice(0, 400)) }
+    else issues.push(warn(where, 'verified is malformed; it was dropped'))
+  }
+  if (raw.history !== undefined) {
+    if (Array.isArray(raw.history)) {
+      const hist: CustomInstrumentVersion[] = []
+      for (const [i, h] of raw.history.entries()) {
+        if (!isRec(h) || typeof h.html !== 'string' || !str(h.title) || !CUSTOM_GRADINGS.includes(h.grading as string)) {
+          issues.push(warn(where, `history[${i}] is malformed; it was dropped`))
+          continue
+        }
+        if (validateCustomInstrumentHtml(h.html).some((x) => x.severity === 'error')) {
+          issues.push(warn(where, `history[${i}] does not pass the safety scan; it was dropped`))
+          continue
+        }
+        hist.push({
+          at: typeof h.at === 'string' ? h.at : '', ...(typeof h.note === 'string' && h.note ? { note: h.note.slice(0, 300) } : {}),
+          title: str(h.title), description: typeof h.description === 'string' ? h.description : '', html: h.html, grading: h.grading as CustomInstrument['grading'],
+          ...(typeof h.configGuide === 'string' && h.configGuide ? { configGuide: h.configGuide } : {}),
+          ...(Array.isArray(h.exampleConfigs) ? { exampleConfigs: h.exampleConfigs.slice(0, MAX_EXAMPLE_CONFIGS) } : {}),
+          ...(isRec(h.verified) && typeof h.verified.at === 'string' && typeof h.verified.ok === 'boolean' && Array.isArray(h.verified.notes) ? { verified: { at: h.verified.at, ok: h.verified.ok, notes: h.verified.notes.filter((n): n is string => typeof n === 'string') } } : {})
+        })
+      }
+      const capped = capHistory(hist)
+      if (capped.length) ok.history = capped
+    } else issues.push(warn(where, 'history must be a list; it was dropped'))
+  }
   return { ok, issues }
 }
 
@@ -324,6 +364,7 @@ export function validatePackData(pack: Pack): ValidationIssue[] {
         if (it.rubric !== undefined) checkRubric(it.rubric, 'rubric', w, out)
         const c = checkInstrumentItem(String(it.instrument ?? ''), it.config, hasRubric, w, customIds)
         out.push(...c.issues)
+        if (c.ok && isCustomInstrumentId(it.instrument)) for (const m2 of configShapeIssues(it.config, customs.find((x) => x?.id === it.instrument)?.exampleConfigs)) out.push(warn(w, m2))
         if (c.ok && isInstrumentId(it.instrument) && !listed.has(it.instrument)) out.push(warn(w, `uses the "${it.instrument}" instrument, which the pack does not list in manifest.instruments`))
         promptText = it.promptMd
         break

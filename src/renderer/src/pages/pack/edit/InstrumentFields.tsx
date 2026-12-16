@@ -8,6 +8,7 @@ import { getInstrument } from '../../../instruments/registry'
 import '../../../instruments/instruments.css'
 import { Field, SegmentedControl, Select, Skeleton, Textarea } from '../../../ui'
 import { RubricEditor, SectionTitle } from './common'
+import { CustomConfigHelp } from './CustomConfigHelp'
 import { MdField } from './ItemFields'
 import type { Errors } from './validate'
 
@@ -36,7 +37,7 @@ export function InstrumentFields({ pack, item, set, errors }: { pack: Pack; item
     <>
       <Field label="Tool" hint="Which tool the learner works with. Add more tools to the pack in Details.">
         {(id) => (
-          <Select id={id} value={item.instrument} onChange={(e) => { const v = e.target.value as InstrumentId; set({ instrument: v, config: defaultConfigFor(v) }) }}>
+          <Select id={id} value={item.instrument} onChange={(e) => { const v = e.target.value as InstrumentId; set({ instrument: v, config: isCustomInstrumentId(v) ? (pack.customInstruments.find((c) => c.id === v)?.exampleConfigs?.[0] ?? {}) : defaultConfigFor(v) }) }}>
             {ids.map((i) => <option key={i} value={i}>{instrumentTitle(i, pack)}</option>)}
           </Select>
         )}
@@ -56,6 +57,7 @@ export function InstrumentFields({ pack, item, set, errors }: { pack: Pack; item
         ) : (
           <JsonConfig key={item.instrument} value={item.config} onChange={(c) => set({ config: c })} issues={issues} />
         )}
+        {isCustomInstrumentId(item.instrument) && <CustomConfigHelp pack={pack} item={item} set={set} />}
       </div>
       <div>
         <SectionTitle

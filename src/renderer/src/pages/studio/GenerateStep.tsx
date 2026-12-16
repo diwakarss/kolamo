@@ -79,6 +79,13 @@ export function GenerateStep(props: { job: StudioJob | null; jobsLoaded: boolean
         </Callout>
       )}
 
+      {job.steps.filter((s) => /^tool:custom:[^:]+$/.test(s.key) && s.state === 'failed').map((s) => (
+        <Callout key={s.key} tone="warn" icon={<AlertTriangle size={16} />}>
+          <strong>{s.label.replace(/^Tool: /, '')} could not be written.</strong> {s.detail ?? ''}
+          <div className="t-small" style={{ marginTop: 4 }}>The practice for that tool's modules uses standard question types instead, so nothing is missing. You can try again later from the pack with Studio, "Add a tool".</div>
+        </Callout>
+      ))}
+
       <Card padding="lg" title="Progress">
         <JobSteps job={job} />
       </Card>

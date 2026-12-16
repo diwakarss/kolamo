@@ -1,0 +1,1040 @@
+[
+  {
+    "id": "code-average",
+    "type": "instrument",
+    "instrument": "code",
+    "moduleId": "values-functions",
+    "lessonId": "numbers-and-operators",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "Average of two numbers",
+    "promptMd": "Write `average(a, b)` that returns the average of two numbers. For example `average(2, 4)` returns `3.0`. Return the value; do not print it.",
+    "config": {
+      "language": "python",
+      "starter": "def average(a, b):\n    # return the average of a and b\n    pass\n",
+      "solution": "def average(a, b):\n    return (a + b) / 2\n",
+      "entry": "average",
+      "tests": [
+        {
+          "name": "whole result",
+          "args": [
+            2,
+            4
+          ],
+          "expected": 3
+        },
+        {
+          "name": "fractional result",
+          "args": [
+            1,
+            2
+          ],
+          "expected": 1.5
+        },
+        {
+          "name": "negative numbers",
+          "args": [
+            -3,
+            -5
+          ],
+          "expected": -4
+        },
+        {
+          "name": "mixed signs",
+          "args": [
+            -2,
+            2
+          ],
+          "expected": 0,
+          "hidden": true
+        }
+      ]
+    },
+    "explainMd": "Add the two numbers and divide by 2. `/` always returns a float, so `average(2, 4)` is `3.0`, which equals `3` as far as the test is concerned."
+  },
+  {
+    "id": "code-minutes-seconds",
+    "type": "instrument",
+    "instrument": "code",
+    "moduleId": "values-functions",
+    "lessonId": "numbers-and-operators",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "Minutes and seconds",
+    "promptMd": "Write `to_minutes_seconds(total_seconds)` that returns a list `[minutes, seconds]`. For example `to_minutes_seconds(125)` returns `[2, 5]`.",
+    "config": {
+      "language": "python",
+      "starter": "def to_minutes_seconds(total_seconds):\n    # use // and % to split the total\n    pass\n",
+      "solution": "def to_minutes_seconds(total_seconds):\n    return [total_seconds // 60, total_seconds % 60]\n",
+      "entry": "to_minutes_seconds",
+      "tests": [
+        {
+          "name": "two minutes five",
+          "args": [
+            125
+          ],
+          "expected": [
+            2,
+            5
+          ]
+        },
+        {
+          "name": "under a minute",
+          "args": [
+            59
+          ],
+          "expected": [
+            0,
+            59
+          ]
+        },
+        {
+          "name": "exact minutes",
+          "args": [
+            180
+          ],
+          "expected": [
+            3,
+            0
+          ]
+        },
+        {
+          "name": "an hour",
+          "args": [
+            3600
+          ],
+          "expected": [
+            60,
+            0
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    "explainMd": "Floor division `//` gives the whole minutes and `%` gives the leftover seconds: `125 // 60` is 2 and `125 % 60` is 5."
+  },
+  {
+    "id": "code-is-even",
+    "type": "instrument",
+    "instrument": "code",
+    "moduleId": "values-functions",
+    "lessonId": "defining-functions",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "Is it even?",
+    "promptMd": "Write `is_even(n)` that returns `True` when the whole number `n` is even and `False` otherwise. Return a boolean; do not print it.",
+    "config": {
+      "language": "python",
+      "starter": "def is_even(n):\n    pass\n",
+      "solution": "def is_even(n):\n    return n % 2 == 0\n",
+      "entry": "is_even",
+      "tests": [
+        {
+          "name": "even number",
+          "args": [
+            4
+          ],
+          "expected": true
+        },
+        {
+          "name": "odd number",
+          "args": [
+            7
+          ],
+          "expected": false
+        },
+        {
+          "name": "zero",
+          "args": [
+            0
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "name": "negative odd",
+          "args": [
+            -3
+          ],
+          "expected": false,
+          "hidden": true
+        }
+      ]
+    },
+    "explainMd": "A number is even when the remainder after dividing by 2 is 0. The comparison already produces `True` or `False`, so you can return it directly. In Python `-3 % 2` is `1`, so negatives work too."
+  },
+  {
+    "id": "code-grade",
+    "type": "instrument",
+    "instrument": "code",
+    "moduleId": "values-functions",
+    "lessonId": "conditions-and-defaults",
+    "difficulty": "intermediate",
+    "tags": [
+      "python"
+    ],
+    "title": "Letter grade",
+    "promptMd": "Write `grade(score)` that returns `'A'` for 90 or more, `'B'` for 80 to 89, `'C'` for 70 to 79 and `'F'` for anything lower. For example `grade(85)` returns `'B'`.",
+    "config": {
+      "language": "python",
+      "starter": "def grade(score):\n    # use if / elif / else\n    pass\n",
+      "solution": "def grade(score):\n    if score >= 90:\n        return 'A'\n    elif score >= 80:\n        return 'B'\n    elif score >= 70:\n        return 'C'\n    else:\n        return 'F'\n",
+      "entry": "grade",
+      "tests": [
+        {
+          "name": "top mark",
+          "args": [
+            95
+          ],
+          "expected": "A"
+        },
+        {
+          "name": "a B",
+          "args": [
+            85
+          ],
+          "expected": "B"
+        },
+        {
+          "name": "a C",
+          "args": [
+            72
+          ],
+          "expected": "C"
+        },
+        {
+          "name": "failing",
+          "args": [
+            40
+          ],
+          "expected": "F"
+        },
+        {
+          "name": "exactly 90",
+          "args": [
+            90
+          ],
+          "expected": "A",
+          "hidden": true
+        },
+        {
+          "name": "just below 70",
+          "args": [
+            69
+          ],
+          "expected": "F",
+          "hidden": true
+        }
+      ]
+    },
+    "explainMd": "Test the highest threshold first. Because only the first true branch runs, the `elif score >= 80` branch is only reached when the score is below 90. Boundary values such as 90 and 69 are where mistakes with `>` versus `>=` show up."
+  },
+  {
+    "id": "code-total",
+    "type": "instrument",
+    "instrument": "code",
+    "moduleId": "lists-loops",
+    "lessonId": "for-and-range",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "Total of a list",
+    "promptMd": "Write `total(numbers)` that returns the sum of a list of numbers using a `for` loop (do not use the built-in `sum`). `total([1, 2, 3])` returns `6`.",
+    "config": {
+      "language": "python",
+      "starter": "def total(numbers):\n    # start at 0 and add each number\n    pass\n",
+      "solution": "def total(numbers):\n    result = 0\n    for n in numbers:\n        result = result + n\n    return result\n",
+      "entry": "total",
+      "tests": [
+        {
+          "name": "small list",
+          "args": [
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          "expected": 6
+        },
+        {
+          "name": "negative numbers",
+          "args": [
+            [
+              -1,
+              -2,
+              5
+            ]
+          ],
+          "expected": 2
+        },
+        {
+          "name": "single item",
+          "args": [
+            [
+              7
+            ]
+          ],
+          "expected": 7
+        },
+        {
+          "name": "empty list",
+          "args": [
+            []
+          ],
+          "expected": 0,
+          "hidden": true
+        }
+      ]
+    },
+    "explainMd": "Start an accumulator at 0, add each item inside the loop and return it after the loop. An empty list never enters the loop, so the answer is the starting value 0."
+  },
+  {
+    "id": "code-squares",
+    "type": "instrument",
+    "instrument": "code",
+    "moduleId": "lists-loops",
+    "lessonId": "break-continue-comprehensions",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "Squares up to n",
+    "promptMd": "Write `squares_up_to(n)` that returns a list of the squares of the numbers from 1 to `n` inclusive. `squares_up_to(4)` returns `[1, 4, 9, 16]`.",
+    "config": {
+      "language": "python",
+      "starter": "def squares_up_to(n):\n    # a list comprehension over range(1, n + 1)\n    pass\n",
+      "solution": "def squares_up_to(n):\n    return [x ** 2 for x in range(1, n + 1)]\n",
+      "entry": "squares_up_to",
+      "tests": [
+        {
+          "name": "four squares",
+          "args": [
+            4
+          ],
+          "expected": [
+            1,
+            4,
+            9,
+            16
+          ]
+        },
+        {
+          "name": "one square",
+          "args": [
+            1
+          ],
+          "expected": [
+            1
+          ]
+        },
+        {
+          "name": "five squares",
+          "args": [
+            5
+          ],
+          "expected": [
+            1,
+            4,
+            9,
+            16,
+            25
+          ]
+        },
+        {
+          "name": "zero gives an empty list",
+          "args": [
+            0
+          ],
+          "expected": [],
+          "hidden": true
+        }
+      ]
+    },
+    "explainMd": "`range(1, n + 1)` includes `n` because the stop value is excluded. A comprehension `[x ** 2 for x in ...]` builds the list. With `n = 0` the range is empty."
+  },
+  {
+    "id": "code-middle",
+    "type": "instrument",
+    "instrument": "code",
+    "moduleId": "lists-loops",
+    "lessonId": "lists-basics",
+    "difficulty": "intermediate",
+    "tags": [
+      "python"
+    ],
+    "title": "Without the ends",
+    "promptMd": "Write `middle(items)` that returns a new list without the first and the last item. `middle([1, 2, 3, 4])` returns `[2, 3]`. Lists with fewer than three items give `[]`.",
+    "config": {
+      "language": "python",
+      "starter": "def middle(items):\n    # one slice does it\n    pass\n",
+      "solution": "def middle(items):\n    return items[1:-1]\n",
+      "entry": "middle",
+      "tests": [
+        {
+          "name": "four items",
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4
+            ]
+          ],
+          "expected": [
+            2,
+            3
+          ]
+        },
+        {
+          "name": "three items",
+          "args": [
+            [
+              "a",
+              "b",
+              "c"
+            ]
+          ],
+          "expected": [
+            "b"
+          ]
+        },
+        {
+          "name": "two items",
+          "args": [
+            [
+              1,
+              2
+            ]
+          ],
+          "expected": []
+        },
+        {
+          "name": "empty list",
+          "args": [
+            []
+          ],
+          "expected": [],
+          "hidden": true
+        },
+        {
+          "name": "one item",
+          "args": [
+            [
+              5
+            ]
+          ],
+          "expected": [],
+          "hidden": true
+        }
+      ]
+    },
+    "explainMd": "The slice `items[1:-1]` starts at position 1 and stops before the last item. Out-of-range slice bounds are handled gracefully, so short lists simply give an empty list rather than an error."
+  },
+  {
+    "id": "code-first-multiple",
+    "type": "instrument",
+    "instrument": "code",
+    "moduleId": "lists-loops",
+    "lessonId": "break-continue-comprehensions",
+    "difficulty": "intermediate",
+    "tags": [
+      "python"
+    ],
+    "title": "First multiple",
+    "promptMd": "Write `first_multiple(numbers, k)` that returns the first number in the list that is divisible by `k`, or `None` when there is none. `first_multiple([3, 5, 10, 20], 5)` returns `5`.",
+    "config": {
+      "language": "python",
+      "starter": "def first_multiple(numbers, k):\n    # loop, and return as soon as you find one\n    pass\n",
+      "solution": "def first_multiple(numbers, k):\n    for n in numbers:\n        if n % k == 0:\n            return n\n    return None\n",
+      "entry": "first_multiple",
+      "tests": [
+        {
+          "name": "found in the middle",
+          "args": [
+            [
+              3,
+              5,
+              10,
+              20
+            ],
+            5
+          ],
+          "expected": 5
+        },
+        {
+          "name": "first item matches",
+          "args": [
+            [
+              8,
+              3
+            ],
+            4
+          ],
+          "expected": 8
+        },
+        {
+          "name": "no match",
+          "args": [
+            [
+              1,
+              2,
+              3
+            ],
+            7
+          ],
+          "expected": null
+        },
+        {
+          "name": "empty list",
+          "args": [
+            [],
+            3
+          ],
+          "expected": null,
+          "hidden": true
+        }
+      ]
+    },
+    "explainMd": "`return` inside the loop leaves the function as soon as a match is found. If the loop finishes without a match, the final `return None` runs (a function that falls off its end also returns `None`)."
+  },
+  {
+    "id": "code-word-counts",
+    "type": "instrument",
+    "instrument": "code",
+    "moduleId": "dicts-strings",
+    "lessonId": "dictionaries",
+    "difficulty": "intermediate",
+    "tags": [
+      "python",
+      "dict"
+    ],
+    "title": "Word counts",
+    "promptMd": "Write `word_counts(words)` that takes a list of words and returns a dictionary mapping each word to how many times it appears. `word_counts(['a', 'b', 'a'])` returns `{'a': 2, 'b': 1}`.",
+    "config": {
+      "language": "python",
+      "starter": "def word_counts(words):\n    counts = {}\n    # loop over words and update counts\n    return counts\n",
+      "solution": "def word_counts(words):\n    counts = {}\n    for w in words:\n        counts[w] = counts.get(w, 0) + 1\n    return counts\n",
+      "entry": "word_counts",
+      "tests": [
+        {
+          "name": "repeated word",
+          "args": [
+            [
+              "a",
+              "b",
+              "a"
+            ]
+          ],
+          "expected": {
+            "a": 2,
+            "b": 1
+          }
+        },
+        {
+          "name": "all different",
+          "args": [
+            [
+              "x",
+              "y",
+              "z"
+            ]
+          ],
+          "expected": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        {
+          "name": "one word many times",
+          "args": [
+            [
+              "go",
+              "go",
+              "go",
+              "go"
+            ]
+          ],
+          "expected": {
+            "go": 4
+          }
+        },
+        {
+          "name": "empty list",
+          "args": [
+            []
+          ],
+          "expected": {},
+          "hidden": true
+        }
+      ]
+    },
+    "explainMd": "`counts.get(w, 0)` returns the current count or 0 for a new word, so adding 1 works for both. The order of keys does not matter when dictionaries are compared."
+  },
+  {
+    "id": "code-merge-scores",
+    "type": "instrument",
+    "instrument": "code",
+    "moduleId": "dicts-strings",
+    "lessonId": "looping-techniques",
+    "difficulty": "intermediate",
+    "tags": [
+      "python",
+      "dict"
+    ],
+    "title": "Merge two score tables",
+    "promptMd": "Write `merge_scores(a, b)` that takes two dictionaries of name to score and returns a new dictionary where a name that appears in both has its scores added. `merge_scores({'x': 1, 'y': 2}, {'y': 3, 'z': 4})` returns `{'x': 1, 'y': 5, 'z': 4}`.",
+    "config": {
+      "language": "python",
+      "starter": "def merge_scores(a, b):\n    merged = dict(a)\n    # add every entry of b\n    return merged\n",
+      "solution": "def merge_scores(a, b):\n    merged = dict(a)\n    for name, score in b.items():\n        merged[name] = merged.get(name, 0) + score\n    return merged\n",
+      "entry": "merge_scores",
+      "tests": [
+        {
+          "name": "one shared name",
+          "args": [
+            {
+              "x": 1,
+              "y": 2
+            },
+            {
+              "y": 3,
+              "z": 4
+            }
+          ],
+          "expected": {
+            "x": 1,
+            "y": 5,
+            "z": 4
+          }
+        },
+        {
+          "name": "no overlap",
+          "args": [
+            {
+              "a": 1
+            },
+            {
+              "b": 2
+            }
+          ],
+          "expected": {
+            "a": 1,
+            "b": 2
+          }
+        },
+        {
+          "name": "same names",
+          "args": [
+            {
+              "a": 1,
+              "b": 1
+            },
+            {
+              "a": 2,
+              "b": 2
+            }
+          ],
+          "expected": {
+            "a": 3,
+            "b": 3
+          }
+        },
+        {
+          "name": "both empty",
+          "args": [
+            {},
+            {}
+          ],
+          "expected": {},
+          "hidden": true
+        },
+        {
+          "name": "second is empty",
+          "args": [
+            {
+              "q": 9
+            },
+            {}
+          ],
+          "expected": {
+            "q": 9
+          },
+          "hidden": true
+        }
+      ]
+    },
+    "explainMd": "Copy `a` first so the caller's dictionary is not changed, then loop over `b.items()` and add each score to what is already there (0 when the name is new)."
+  },
+  {
+    "id": "code-initials",
+    "type": "instrument",
+    "instrument": "code",
+    "moduleId": "dicts-strings",
+    "lessonId": "string-basics",
+    "difficulty": "intermediate",
+    "tags": [
+      "python",
+      "strings"
+    ],
+    "title": "Initials",
+    "promptMd": "Write `initials(full_name)` that returns the first letter of every word in upper case, each followed by a full stop. `initials('ada lovelace')` returns `'A.L.'`.",
+    "config": {
+      "language": "python",
+      "starter": "def initials(full_name):\n    # split the name into words\n    pass\n",
+      "solution": "def initials(full_name):\n    result = ''\n    for word in full_name.split():\n        result = result + word[0].upper() + '.'\n    return result\n",
+      "entry": "initials",
+      "tests": [
+        {
+          "name": "two words",
+          "args": [
+            "ada lovelace"
+          ],
+          "expected": "A.L."
+        },
+        {
+          "name": "three words",
+          "args": [
+            "grace brewster hopper"
+          ],
+          "expected": "G.B.H."
+        },
+        {
+          "name": "already capitalised",
+          "args": [
+            "Alan Turing"
+          ],
+          "expected": "A.T."
+        },
+        {
+          "name": "one word",
+          "args": [
+            "cher"
+          ],
+          "expected": "C.",
+          "hidden": true
+        },
+        {
+          "name": "extra spaces",
+          "args": [
+            "  ada   lovelace "
+          ],
+          "expected": "A.L.",
+          "hidden": true
+        }
+      ]
+    },
+    "explainMd": "`split()` without an argument treats runs of whitespace as one separator and ignores leading and trailing whitespace, so extra spaces are harmless. `word[0]` is the first character and `upper()` returns a new string."
+  },
+  {
+    "id": "code-longest-word",
+    "type": "instrument",
+    "instrument": "code",
+    "moduleId": "dicts-strings",
+    "lessonId": "string-basics",
+    "difficulty": "advanced",
+    "tags": [
+      "python",
+      "strings",
+      "input"
+    ],
+    "title": "Longest word (program)",
+    "promptMd": "Write a program that reads one line of words separated by spaces and prints the longest word. If several words are equally long, print the first of them. For the input `the quick brown fox` it prints `quick`.",
+    "config": {
+      "language": "python",
+      "starter": "line = input()\n# split the line, find the longest word and print it\n",
+      "solution": "line = input()\nbest = ''\nfor word in line.split():\n    if len(word) > len(best):\n        best = word\nprint(best)\n",
+      "tests": [
+        {
+          "name": "quick brown fox",
+          "stdin": "the quick brown fox\n",
+          "expected": "quick"
+        },
+        {
+          "name": "one word",
+          "stdin": "hello\n",
+          "expected": "hello"
+        },
+        {
+          "name": "tie goes to the first",
+          "stdin": "aa bb cc\n",
+          "expected": "aa",
+          "hidden": true
+        },
+        {
+          "name": "extra spaces",
+          "stdin": "  a   abc  ab \n",
+          "expected": "abc",
+          "hidden": true
+        }
+      ]
+    },
+    "explainMd": "This exercise reads from standard input instead of defining a function. Use `>` rather than `>=` when comparing lengths so that the first of equally long words stays the best."
+  },
+  {
+    "id": "r-division",
+    "type": "recall",
+    "moduleId": "values-functions",
+    "lessonId": "numbers-and-operators",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "Three kinds of division",
+    "promptMd": "What do `/`, `//` and `%` return for `17` and `3`?",
+    "answerMd": "`17 / 3` is `5.666666666666667` (a float), `17 // 3` is `5` (floor division) and `17 % 3` is `2` (the remainder)."
+  },
+  {
+    "id": "r-return-none",
+    "type": "recall",
+    "moduleId": "values-functions",
+    "lessonId": "defining-functions",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "No return value",
+    "promptMd": "What does a Python function return if it has no `return` statement?",
+    "answerMd": "`None`. The same happens for a `return` with no expression."
+  },
+  {
+    "id": "r-default-once",
+    "type": "recall",
+    "moduleId": "values-functions",
+    "lessonId": "conditions-and-defaults",
+    "difficulty": "intermediate",
+    "tags": [
+      "python"
+    ],
+    "title": "When defaults are evaluated",
+    "promptMd": "When is a default argument value evaluated, and why does that matter for a list default?",
+    "answerMd": "Once, when the function is defined. A mutable default such as `[]` is therefore shared between calls; default to `None` and create the list inside the function."
+  },
+  {
+    "id": "r-range-stop",
+    "type": "recall",
+    "moduleId": "lists-loops",
+    "lessonId": "for-and-range",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "range() end point",
+    "promptMd": "What values does `range(5, 10)` produce, and is the stop value included?",
+    "answerMd": "5, 6, 7, 8, 9. The stop value is never included."
+  },
+  {
+    "id": "r-slice",
+    "type": "recall",
+    "moduleId": "lists-loops",
+    "lessonId": "lists-basics",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "Slice bounds",
+    "promptMd": "What does `squares[-3:]` return for `squares = [1, 4, 9, 16, 25]`?",
+    "answerMd": "`[9, 16, 25]`: the last three items. A slice returns a new list."
+  },
+  {
+    "id": "r-alias",
+    "type": "recall",
+    "moduleId": "lists-loops",
+    "lessonId": "lists-basics",
+    "difficulty": "intermediate",
+    "tags": [
+      "python"
+    ],
+    "title": "Copying a list",
+    "promptMd": "After `b = a` for a list `a`, does changing `b` change `a`? How do you make a copy?",
+    "answerMd": "Yes: assignment never copies, both names refer to the same list. Use a slice, `a[:]`, for a (shallow) copy."
+  },
+  {
+    "id": "r-dict-get",
+    "type": "recall",
+    "moduleId": "dicts-strings",
+    "lessonId": "dictionaries",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "get() versus [ ]",
+    "promptMd": "How does `d.get(key)` differ from `d[key]` for a missing key?",
+    "answerMd": "`d[key]` raises `KeyError`; `d.get(key)` returns `None` (or the default you pass as a second argument)."
+  },
+  {
+    "id": "r-split",
+    "type": "recall",
+    "moduleId": "dicts-strings",
+    "lessonId": "string-basics",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "split() without arguments",
+    "promptMd": "What does `'  1   2 3 '.split()` return?",
+    "answerMd": "`['1', '2', '3']`: runs of whitespace count as one separator and leading and trailing whitespace is ignored."
+  },
+  {
+    "id": "m-floor",
+    "type": "mcq",
+    "moduleId": "values-functions",
+    "lessonId": "numbers-and-operators",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "What is 17 // 3?",
+    "promptMd": "What does `17 // 3` evaluate to?",
+    "choices": [
+      "`5.666666666666667`",
+      "`5`",
+      "`2`",
+      "`6`"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "`//` is floor division: it discards the fractional part. `17 / 3` would be the float and `17 % 3` the remainder 2."
+  },
+  {
+    "id": "m-power",
+    "type": "mcq",
+    "moduleId": "values-functions",
+    "lessonId": "numbers-and-operators",
+    "difficulty": "intermediate",
+    "tags": [
+      "python"
+    ],
+    "title": "-3 ** 2",
+    "promptMd": "What does `-3**2` evaluate to?",
+    "choices": [
+      "`9`",
+      "`-9`",
+      "`6`",
+      "`-6`"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "`**` binds tighter than a unary minus, so it is `-(3**2)`. Write `(-3)**2` to get 9."
+  },
+  {
+    "id": "m-range-len",
+    "type": "mcq",
+    "moduleId": "lists-loops",
+    "lessonId": "for-and-range",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "How many values?",
+    "promptMd": "How many values does `range(10)` produce?",
+    "choices": [
+      "9",
+      "10",
+      "11",
+      "It depends on the loop"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "`range(10)` gives 0 to 9: ten values, which are exactly the valid indexes of a sequence of length 10."
+  },
+  {
+    "id": "m-append",
+    "type": "mcq",
+    "moduleId": "lists-loops",
+    "lessonId": "lists-basics",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "Which changes the list?",
+    "promptMd": "Which expression adds `7` to the end of the list `nums` in place?",
+    "choices": [
+      "`nums + [7]`",
+      "`nums.append(7)`",
+      "`nums[7]`",
+      "`nums[:] + 7`"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "`append()` modifies the list. `nums + [7]` builds a new list and leaves `nums` unchanged."
+  },
+  {
+    "id": "m-str-assign",
+    "type": "mcq",
+    "moduleId": "dicts-strings",
+    "lessonId": "string-basics",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "Changing a string",
+    "promptMd": "What happens with `word = 'Python'` followed by `word[0] = 'J'`?",
+    "choices": [
+      "`word` becomes `'Jython'`",
+      "A `TypeError`: strings do not support item assignment",
+      "An `IndexError`",
+      "Nothing happens"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "Strings are immutable. Build a new one instead: `'J' + word[1:]`."
+  },
+  {
+    "id": "m-items",
+    "type": "mcq",
+    "moduleId": "dicts-strings",
+    "lessonId": "looping-techniques",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "Looping over a dictionary",
+    "promptMd": "Which loop gives you each key and its value?",
+    "choices": [
+      "`for k, v in d:`",
+      "`for k, v in d.items():`",
+      "`for k, v in enumerate(d.keys):`",
+      "`for k, v in zip(d):`"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "`d.items()` yields (key, value) pairs. Looping over `d` itself gives only the keys."
+  },
+  {
+    "id": "m-comp",
+    "type": "mcq",
+    "moduleId": "lists-loops",
+    "lessonId": "break-continue-comprehensions",
+    "difficulty": "basic",
+    "tags": [
+      "python"
+    ],
+    "title": "Reading a comprehension",
+    "promptMd": "What does `[x for x in [-4, -2, 0, 2, 4] if x >= 0]` produce?",
+    "choices": [
+      "`[-4, -2]`",
+      "`[0, 2, 4]`",
+      "`[2, 4]`",
+      "`[-4, -2, 0, 2, 4]`"
+    ],
+    "correct": [
+      1
+    ],
+    "explainMd": "The `if` clause keeps only the items for which the condition is true: 0, 2 and 4."
+  }
+]

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fretboard note finder</title>
+<style>
+  /* The SDK already gives us the theme variables and base styles for buttons and cards. */
+  .board { width: 100%; height: auto; display: block; }
+  .notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin: 12px 0; }
+  .notes button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .notes button.right { border-color: var(--good); box-shadow: 0 0 0 2px var(--good) inset; }
+  .notes button.wrong { border-color: var(--bad); box-shadow: 0 0 0 2px var(--bad) inset; }
+  #result { min-height: 1.5em; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="stack">
+  <div id="question">Which note is at the marked position?</div>
+  <svg id="board" class="board" viewBox="0 0 520 170" role="img" aria-label="Guitar fretboard"></svg>
+  <div class="notes" id="notes" role="group" aria-label="Choose the note"></div>
+  <div class="row"><button class="primary" id="check" disabled>Check my answer</button><span id="result" role="status"></span></div>
+</div>
+<script>
+  // Scoring is deterministic: 1 when the chosen pitch class equals the note at (string, fret), otherwise 0.
+  var NAMES = ['C', 'C♯ / D♭', 'D', 'D♯ / E♭', 'E', 'F', 'F♯ / G♭', 'G', 'G♯ / A♭', 'A', 'A♯ / B♭', 'B'];
+  var OPEN = [4, 11, 7, 2, 9, 4]; // string 1 (high E) .. string 6 (low E), as pitch classes
+  var cfg = { string: 1, fret: 0 }, picked = -1, finished = false;
+
+  function noteAt(string, fret) { return (OPEN[string - 1] + fret) % 12; }
+  function scoreOf(guess, string, fret) { return guess === noteAt(string, fret) ? 1 : 0; }
+
+  function draw() {
+    var s = '', i, x;
+    var frets = 12;
+    for (i = 0; i <= frets; i++) { x = 40 + i * 38; s += '<line x1="' + x + '" y1="20" x2="' + x + '" y2="150" stroke="var(--border)" stroke-width="' + (i === 0 ? 5 : 2) + '"/>'; }
+    for (i = 0; i < 6; i++) { s += '<line x1="40" y1="' + (20 + i * 26) + '" x2="' + (40 + frets * 38) + '" y2="' + (20 + i * 26) + '" stroke="var(--muted)" stroke-width="' + (1 + i * 0.4) + '"/>'; }
+    [3, 5, 7, 9, 12].forEach(function (f) { s += '<text x="' + (40 + f * 38 - 19) + '" y="166" text-anchor="middle" font-size="11" fill="var(--muted)">' + f + '</text>'; });
+    var cx = cfg.fret === 0 ? 24 : 40 + cfg.fret * 38 - 19, cy = 20 + (cfg.string - 1) * 26;
+    s += '<circle cx="' + cx + '" cy="' + cy + '" r="10" fill="var(--accent)"/>';
+    document.getElementById('board').innerHTML = s;
+    document.getElementById('board').setAttribute('aria-label', 'Fretboard: string ' + cfg.string + ', ' + (cfg.fret === 0 ? 'open string' : 'fret ' + cfg.fret));
+  }
+
+  function build() {
+    var box = document.getElementById('notes');
+    box.innerHTML = '';
+    NAMES.forEach(function (n, i) {
+      var b = document.createElement('button');
+      b.textContent = n; b.setAttribute('aria-pressed', 'false'); b.dataset.i = String(i);
+      b.addEventListener('click', function () { if (finished) return; picked = i; mark(); document.getElementById('check').disabled = false; tool.saveState({ picked: picked }); });
+      box.appendChild(b);
+    });
+  }
+  function mark() {
+    document.querySelectorAll('#notes button').forEach(function (b) { b.setAttribute('aria-pressed', String(Number(b.dataset.i) === picked)); });
+  }
+
+  document.getElementById('check').addEventListener('click', function () {
+    if (finished || picked < 0) return;
+    finished = true;
+    var right = noteAt(cfg.string, cfg.fret), score = scoreOf(picked, cfg.string, cfg.fret);
+    document.querySelectorAll('#notes button').forEach(function (b) {
+      b.disabled = true;
+      if (Number(b.dataset.i) === right) b.classList.add('right'); else if (Number(b.dataset.i) === picked) b.classList.add('wrong');
+    });
+    document.getElementById('check').disabled = true;
+    document.getElementById('result').textContent = score ? 'Correct: ' + NAMES[right] : 'Not quite. It is ' + NAMES[right] + '.';
+    tool.submit({ submission: { picked: NAMES[picked], right: NAMES[right] }, score: score, summary: 'Chose ' + NAMES[picked] + '; the note is ' + NAMES[right] + '.' });
+  });
+
+  tool.onInit(function (init) {
+    var c = init.config || {};
+    if (c.string >= 1 && c.string <= 6) cfg.string = Math.round(c.string);
+    if (c.fret >= 0 && c.fret <= 12) cfg.fret = Math.round(c.fret);
+    if (init.saved && typeof init.saved.picked === 'number') { picked = init.saved.picked; mark(); document.getElementById('check').disabled = picked < 0; }
+    draw();
+  });
+  build(); draw();
+
+  // The live check calls this: a known-right and a known-wrong answer must score 1 and 0.
+  tool.selfTest = function () {
+    if (noteAt(1, 0) !== 4 || noteAt(6, 5) !== 9 || noteAt(2, 1) !== 0) return { ok: false, message: 'noteAt is wrong' };
+    if (scoreOf(noteAt(3, 5), 3, 5) !== 1) return { ok: false, message: 'a right answer must score 1' };
+    if (scoreOf((noteAt(3, 5) + 1) % 12, 3, 5) !== 0) return { ok: false, message: 'a wrong answer must score 0' };
+    return { ok: true };
+  };
+</script>
+</body>
+</html>

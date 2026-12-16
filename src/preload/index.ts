@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { SsgApi } from '../shared/ipc'
-import type { StudyApi, StudioJob } from '../shared/pack'
+import type { StudyApi, StudioJob, ToolVerifyRequest } from '../shared/pack'
 
 const call =
   <K extends keyof SsgApi>(name: K) =>
@@ -30,7 +30,7 @@ const api: SsgApi = {
   resetProgress: call('resetProgress')
 }
 
-type StudyMethod = Exclude<keyof StudyApi, 'onJob'>
+type StudyMethod = Exclude<keyof StudyApi, 'onJob' | 'onVerifyTool'>
 const sc =
   <K extends StudyMethod>(name: K) =>
   (...args: Parameters<StudyApi[K]>): ReturnType<StudyApi[K]> =>
@@ -54,8 +54,11 @@ const study: StudyApi = {
   savePracticePhoto: sc('savePracticePhoto'),
   getPracticePhoto: sc('getPracticePhoto'),
   listPracticeLog: sc('listPracticeLog'),
+  deletePracticeEntry: sc('deletePracticeEntry'),
   saveCustomInstrument: sc('saveCustomInstrument'),
   deleteCustomInstrument: sc('deleteCustomInstrument'),
+  revertCustomInstrument: sc('revertCustomInstrument'),
+  verifyToolResult: sc('verifyToolResult'),
   generateInstrument: sc('generateInstrument'),
   instrumentCatalog: sc('instrumentCatalog'),
   saveItemScratch: sc('saveItemScratch'),
@@ -89,6 +92,13 @@ const study: StudyApi = {
     ipcRenderer.on('study:job', handler)
     return () => {
       ipcRenderer.removeListener('study:job', handler)
+    }
+  },
+  onVerifyTool: (listener) => {
+    const handler = (_e: unknown, req: ToolVerifyRequest): void => listener(req)
+    ipcRenderer.on('study:verify-tool', handler)
+    return () => {
+      ipcRenderer.removeListener('study:verify-tool', handler)
     }
   },
   getNotes: sc('getNotes'),

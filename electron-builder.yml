@@ -20,6 +20,7 @@ files:
   - package.json
   - node_modules/**
   - "!node_modules/.cache/**"
+  - "!node_modules/pyodide/**" # the runtime is shipped from out/renderer/pyodide (see scripts/pyodideAssets.ts)
   - "!**/*.map"
   - "!out/web/**" # the browser preview build is not part of the app
 

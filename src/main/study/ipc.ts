@@ -9,12 +9,13 @@ import * as tutor from './tutor'
 import * as practice from './practice'
 import { catalog } from '../instruments'
 import * as customInstrument from '../studio/customInstrument'
+import { handleVerifyResponse } from '../studio/toolVerifier'
 import * as jobs from '../studio/jobs'
 import * as generator from '../studio/generator'
 import { fetchSources } from '../studio/fetchSources'
 
 /** Methods that travel over `study:<method>` invoke channels (onJob is an event subscription, handled in the preload). */
-export type StudyMethod = Exclude<keyof StudyApi, 'onJob'>
+export type StudyMethod = Exclude<keyof StudyApi, 'onJob' | 'onVerifyTool'>
 
 type Handlers = { [K in StudyMethod]: (...args: Parameters<StudyApi[K]>) => Promise<Awaited<ReturnType<StudyApi[K]>>> }
 
@@ -47,9 +48,12 @@ export const handlers: Handlers = {
   savePracticePhoto: (id, dataUrl) => practice.savePracticePhoto(id, dataUrl),
   getPracticePhoto: (id, photoId) => practice.getPracticePhoto(id, photoId),
   listPracticeLog: (id) => practice.listPracticeLog(id),
+  deletePracticeEntry: (id, entryId) => practice.deletePracticeEntry(id, entryId),
   saveCustomInstrument: (id, inst) => packStore.saveCustomInstrument(id, inst),
-  deleteCustomInstrument: (id, instId) => packStore.deleteCustomInstrument(id, instId),
-  generateInstrument: (id, spec, amendOf) => customInstrument.generateInstrument(id, spec, amendOf),
+  deleteCustomInstrument: (id, instId, deleteItems) => packStore.deleteCustomInstrument(id, instId, deleteItems === true),
+  revertCustomInstrument: (id, instId) => packStore.revertCustomInstrument(id, instId),
+  verifyToolResult: async (res) => handleVerifyResponse(res),
+  generateInstrument: (id, spec, amendOf, opts) => customInstrument.generateInstrument(id, spec, amendOf, opts),
   instrumentCatalog: async () => catalog(),
   saveItemScratch: (id, itemId, state) => practice.saveItemScratch(id, itemId, state),
   getItemScratch: (id, itemId) => practice.getItemScratch(id, itemId),

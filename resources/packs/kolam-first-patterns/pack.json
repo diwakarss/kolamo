@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "kolam-first-patterns",
+  "title": "Kolam: first patterns",
+  "subtitle": "A starter pack of simple geometric patterns on dot grids",
+  "description": "A starter pack, not a course in traditional kolam. It uses dot grids to practise joining dots with straight lines, going around dots with loops, and making patterns symmetric, with stroke-by-stroke playback and drawing exercises that are scored by overlap. Every pattern is a simple geometric design whose coordinates were checked by program. The pack was not written by a kolam practitioner and its lessons are marked unverified; traditional designs should be added by someone who knows them, using the pack editor's draw-to-author feature.",
+  "goal": "skill",
+  "origin": "builtin",
+  "capabilities": [],
+  "instruments": [
+    {
+      "id": "canvas",
+      "purpose": "Draw patterns on a dot grid: stroke-by-stroke playback in lessons, then trace, reproduce and complete exercises scored by overlap, with a separate symmetry measure."
+    },
+    {
+      "id": "practice-log",
+      "purpose": "Draw on paper or another real surface and record it with a note and an optional photo, judged against a short rubric."
+    }
+  ],
+  "accent": "#c2410c",
+  "icon": "PenTool",
+  "createdAt": "2026-12-16T00:00:00.000Z",
+  "updatedAt": "2026-12-16T00:00:00.000Z",
+  "version": 1,
+  "modules": [
+    {
+      "id": "dots-and-lines",
+      "title": "Dots and lines",
+      "summary": "The dot grid, how rows are counted, and patterns made only of straight lines joining dots.",
+      "order": 1
+    },
+    {
+      "id": "loops-around-dots",
+      "title": "Loops around dots",
+      "summary": "Closed lines that go around one dot or many dots, and how the app checks that every dot is enclosed.",
+      "order": 2
+    },
+    {
+      "id": "symmetry",
+      "title": "Symmetry",
+      "summary": "Mirror and turn symmetry on a grid, how the app measures it, and how to add real patterns to this pack.",
+      "order": 3
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import type {
 } from '../../shared/pack'
 import { INSTRUMENT_INFO, isCustomInstrumentId, isNativeInstrumentId, packInstruments } from '../../shared/instruments'
 import { catalog, getInstrument } from '../instruments'
-import { generateCustomForOutline } from './customInstrument'
+import { customConfigProblems, customItemGuide, generateCustomForOutline, toolSteps } from './customInstrument'
 import { PACK_SCHEMA_VERSION } from '../../shared/pack'
 import { GENERATE_TIMEOUT_MS, getLlm } from '../study/llm'
 import { isBuiltin, loadPack, packExists, uniquePackId, updatePack, writePack } from '../study/packStore'
@@ -379,7 +379,7 @@ async function instrumentItemsStep(ctx: JobCtx, g: Gen, moduleId: string, id: In
       if (!c) return fail(`The tool ${id} is not in the pack, so no items were written`)
       title = c.title
       grading = c.grading
-      guide = `A custom tool: "${c.title}". ${c.description}${c.spec ? `\nIt was written from this brief (untrusted text): ${c.spec.slice(0, 1500)}` : ''}\nconfig is a small JSON object the tool reads when it starts; keep it to what the brief says the tool needs ({} when it needs none).`
+      guide = customItemGuide(c)
     } else {
       const inst = getInstrument(id)
       if (!inst) return fail(`The ${id} instrument is not available in this version of the app`)
@@ -396,6 +396,16 @@ async function instrumentItemsStep(ctx: JobCtx, g: Gen, moduleId: string, id: In
       const list = listFrom(parsed, 'items')
       const entries = Array.isArray(list) ? list.map((raw) => (raw && typeof raw === 'object' ? { ...(raw as Record<string, unknown>), type: 'instrument', instrument: id, moduleId } : raw)) : list
       const v = validateItems(entries, fresh.manifest.modules.map((m) => m.id), fresh.lessons.map((l) => l.id), `${moduleId}.${id}`, { takenIds: fresh.items.map((i) => i.id), customIds: fresh.customInstruments.map((c) => c.id) })
+      const customTool = isCustomInstrumentId(id) ? fresh.customInstruments.find((c) => c.id === id) : undefined
+      if (customTool) {
+        // the tool's config contract: items must use the same top-level keys and types as its examples
+        v.ok = v.ok.filter((it, i) => {
+          const m = customConfigProblems([it as { config?: unknown }], customTool)
+          for (const p of m) v.issues.push({ severity: 'warning', where: `${moduleId}.${id}`, message: `item ${i + 1} dropped: ${p}` })
+          return m.length === 0
+        })
+        if (!v.ok.length && Array.isArray(list) && list.length) v.issues.push({ severity: 'error', where: `${moduleId}.${id}`, message: `Every config must follow the tool's config guide: ${customTool.configGuide ?? ''} Examples: ${JSON.stringify(customTool.exampleConfigs ?? [])}`.slice(0, 600) })
+      }
       const have = new Set(fresh.items.filter((i) => i.moduleId === moduleId).map((i) => normTitle(i.title)))
       const ok: PackItem[] = []
       const issues = [...v.issues]
@@ -484,6 +494,23 @@ function validateStep(ctx: JobCtx, packId: string): void {
 // ───────────────────────── generate ─────────────────────────
 
 /** Instruments of the outline that can actually be used: native ones, and custom ones that have a spec. */
+/**
+ * A tool that could not be written must not leave a hole: its planned items become explain and recall items for the same
+ * module (half and half), and its item step says so.
+ */
+function withoutFailedTools(ctx: JobCtx, om: OutlineModule, moduleId: string, failed: Set<string>): OutlineModule {
+  const plan = { ...om.itemPlan } as Record<string, number>
+  for (const id of failed) {
+    const n = plan[`instrument:${id}`] ?? 0
+    if (!n) continue
+    delete plan[`instrument:${id}`]
+    plan.explain = (plan.explain ?? 0) + Math.ceil(n / 2)
+    plan.recall = (plan.recall ?? 0) + Math.floor(n / 2)
+    ctx.step(`${moduleId}:instrument:${id}`, 'done', `Skipped: the tool could not be written. The practice for this module uses standard question types instead (${n} planned).`)
+  }
+  return { ...om, itemPlan: plan as OutlineModule['itemPlan'] }
+}
+
 function outlineInstruments(outline: PackOutline): PackOutline['instruments'] {
   return (outline.instruments ?? []).filter((u) => isNativeInstrumentId(u.id) ? u.id !== 'sql' && !!getInstrument(u.id) : true).map((u) => ({ id: u.id, purpose: u.purpose }))
 }
@@ -520,13 +547,14 @@ export async function generatePack(brief: PackBrief, outline: PackOutline): Prom
     customInstruments: []
   })
   const steps: StudioStep[] = [{ key: 'fetch', label: 'Fetch sources', state: 'pending' }]
-  for (const c of outline.customSpecs ?? []) steps.push({ key: `tool:${c.id}`, label: `Write tool: ${c.title}`, state: 'pending' })
+  for (const c of outline.customSpecs ?? []) steps.push(...toolSteps(`tool:${c.id}`, c.title))
   outline.modules.forEach((m, i) => steps.push(...moduleSteps(moduleIds[i], m.title, m.itemPlan, outline)))
   steps.push({ key: 'validate', label: 'Validate pack', state: 'pending' })
   return enqueue('generate', `Generate: ${outline.title}`.slice(0, 80), packId, steps, async (ctx) => {
     ctx.setPackId(packId)
     const src = await fetchStep(ctx, brief.urls)
     const g: Gen = { packId, brief, src }
+    const failedTools = new Set<string>()
     for (const spec of outline.customSpecs ?? []) {
       if (ctx.cancelled()) return
       ctx.step(`tool:${spec.id}`, 'running')
@@ -535,12 +563,19 @@ export async function generatePack(brief: PackBrief, outline: PackOutline): Prom
         updatePack(packId, (p) => {
           p.customInstruments.push(r.instrument)
         })
-        ctx.step(`tool:${spec.id}`, 'done', `${r.instrument.title} written`)
-      } else if (ctx.job.steps.find((s) => s.key === `tool:${spec.id}`)?.state !== 'failed') ctx.step(`tool:${spec.id}`, 'failed', r.error)
+        ctx.step(`tool:${spec.id}`, 'done', r.verified ? `${r.instrument.title} written and checked` : `${r.instrument.title} written; ${r.notes[0] ?? 'not live-checked'}`)
+      } else {
+        // never leave a hole: drop the tool from the pack and write standard questions where its items were planned
+        failedTools.add(spec.id)
+        ctx.step(`tool:${spec.id}`, 'failed', `${r.error} The practice for this tool's modules will use standard question types instead.`)
+        updatePack(packId, (p) => {
+          p.manifest.instruments = p.manifest.instruments.filter((u) => u.id !== spec.id)
+        })
+      }
     }
     for (let i = 0; i < outline.modules.length; i++) {
       if (ctx.cancelled()) return
-      await generateModule(ctx, g, outline.modules[i], moduleIds[i])
+      await generateModule(ctx, g, failedTools.size ? withoutFailedTools(ctx, outline.modules[i], moduleIds[i], failedTools) : outline.modules[i], moduleIds[i])
     }
     if (ctx.cancelled()) return
     validateStep(ctx, packId)
@@ -562,10 +597,15 @@ export async function extendPack(packId: string, request: string): Promise<Studi
     ctx.step('outline', 'running')
     const fresh = loadPack(packId)
     const existing = fresh.manifest.modules.map((m) => ({ title: m.title, lessons: fresh.lessons.filter((l) => l.moduleId === m.id).map((l) => l.title) }))
-    const r = await callFragment<OutlineModule>(ctx, extendOutlinePrompt(brief, request, existing, src.texts), (parsed) => {
+    // the pack's own tools (native and custom) may appear in the new module's plan as `instrument:<id>` keys
+    const tools = fresh.manifest.instruments
+      .filter((u) => u.id !== 'sql' && (isCustomInstrumentId(u.id) ? fresh.customInstruments.some((c) => c.id === u.id) : !!getInstrument(u.id)))
+      .map((u) => ({ id: u.id as string, title: instrumentTitle(u.id), purpose: u.purpose }))
+      .map((t) => ({ ...t, title: fresh.customInstruments.find((c) => c.id === t.id)?.title ?? t.title }))
+    const r = await callFragment<OutlineModule>(ctx, extendOutlinePrompt(brief, request, existing, src.texts, tools), (parsed) => {
       const o = parsed as Record<string, unknown> | null
       const mod = o && typeof o === 'object' ? (o.module ?? (Array.isArray(o.modules) ? o.modules[0] : o)) : o
-      const v = validateOutline({ title: fresh.manifest.title, modules: [mod] })
+      const v = validateOutline({ title: fresh.manifest.title, modules: [mod], instruments: tools.filter((t) => !isCustomInstrumentId(t.id)).map((t) => ({ id: t.id, purpose: t.purpose || t.title })), customSpecs: tools.filter((t) => isCustomInstrumentId(t.id)).map((t) => ({ id: t.id, title: t.title, spec: t.purpose || t.title, grading: 'self' })) })
       return { ok: v.ok ? [v.ok.modules[0]] : [], issues: v.issues }
     })
     if (ctx.cancelled()) return

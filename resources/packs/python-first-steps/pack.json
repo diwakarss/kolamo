@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "python-first-steps",
+  "title": "Python: first steps",
+  "subtitle": "Write small Python functions and check them with tests, offline",
+  "description": "A hands-on start with Python: numbers and functions, lists and loops, dictionaries and strings. Every lesson has a live example you can edit and run, and the twelve coding exercises run on your computer against visible and hidden tests. Facts come from the official Python tutorial and library reference.",
+  "goal": "skill",
+  "origin": "builtin",
+  "capabilities": [],
+  "instruments": [
+    {
+      "id": "code",
+      "purpose": "Write and run Python functions and programs against tests, with live examples in the lessons."
+    }
+  ],
+  "accent": "#3776ab",
+  "icon": "Code",
+  "createdAt": "2026-12-16T00:00:00.000Z",
+  "updatedAt": "2026-12-16T00:00:00.000Z",
+  "version": 1,
+  "modules": [
+    {
+      "id": "values-functions",
+      "title": "Values and functions",
+      "summary": "Numbers and operators, defining functions with return values, default arguments and if / elif / else.",
+      "order": 1
+    },
+    {
+      "id": "lists-loops",
+      "title": "Lists and loops",
+      "summary": "Indexing and slicing lists, for loops and range(), break and continue, list comprehensions.",
+      "order": 2
+    },
+    {
+      "id": "dicts-strings",
+      "title": "Dictionaries and strings",
+      "summary": "Dictionaries, looping with items(), enumerate() and zip(), and the everyday string methods.",
+      "order": 3
+    }
+  ]
+}

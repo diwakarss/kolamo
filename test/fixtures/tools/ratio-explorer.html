@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ratio explorer</title>
+<style>
+  .bars { display: grid; gap: 8px; margin: 8px 0 12px; }
+  .bar { height: 30px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); display: flex; align-items: center; padding: 0 10px; font-weight: 600; min-width: 36px; transition: width .15s; }
+  .bar.b { background: var(--good); color: var(--bg); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  #ratio { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="stack">
+  <div class="muted" id="caption">Slide to scale the recipe. The ratio stays the same.</div>
+  <div class="card">
+    <div id="ratio" aria-live="polite">3 : 2</div>
+    <div class="bars" id="bars"></div>
+    <label for="scale">Scale: <span id="scaleLabel">1</span>x</label>
+    <input id="scale" type="range" min="1" max="10" step="1" value="1">
+  </div>
+  <div class="row"><button class="primary" id="done">I understand it</button><span class="muted" id="status" role="status"></span></div>
+</div>
+<script>
+  // Self-graded explorable: nothing is scored. The learner rates their own understanding afterwards.
+  var a = 3, b = 2, nameA = 'flour', nameB = 'water', scale = 1;
+  function gcd(x, y) { return y ? gcd(y, x % y) : x; }
+  function fmt(n) { return String(Math.round(n * 100) / 100); }
+  function render() {
+    var g = gcd(a, b) || 1;
+    document.getElementById('ratio').textContent = (a / g) + ' : ' + (b / g) + (g > 1 ? '   (from ' + a + ' : ' + b + ')' : '');
+    var max = Math.max(a, b) * 10;
+    document.getElementById('bars').innerHTML =
+      '<div class="bar" style="width:' + Math.max(8, (a * scale / max) * 100) + '%">' + fmt(a * scale) + ' ' + nameA + '</div>' +
+      '<div class="bar b" style="width:' + Math.max(8, (b * scale / max) * 100) + '%">' + fmt(b * scale) + ' ' + nameB + '</div>';
+    document.getElementById('scaleLabel').textContent = String(scale);
+    tool.resize();
+  }
+  document.getElementById('scale').addEventListener('input', function (e) { scale = Number(e.target.value); render(); tool.saveState({ scale: scale }); });
+  document.getElementById('done').addEventListener('click', function () {
+    tool.submit({ submission: { a: a, b: b, scale: scale }, summary: 'Explored ' + a + ':' + b + ' (' + nameA + ' to ' + nameB + ') up to scale ' + scale + 'x.' });
+    document.getElementById('status').textContent = 'Saved';
+  });
+  tool.onInit(function (init) {
+    var c = init.config || {};
+    if (c.a > 0) a = c.a; if (c.b > 0) b = c.b;
+    if (typeof c.nameA === 'string') nameA = c.nameA; if (typeof c.nameB === 'string') nameB = c.nameB;
+    if (typeof c.caption === 'string') document.getElementById('caption').textContent = c.caption;
+    if (init.saved && init.saved.scale > 0) { scale = init.saved.scale; document.getElementById('scale').value = String(scale); }
+    render();
+  });
+  render();
+  tool.selfTest = function () { return gcd(12, 8) === 4 && fmt(1.005 * 3) !== 'NaN' ? { ok: true } : { ok: false, message: 'gcd is wrong' }; };
+</script>
+</body>
+</html>

@@ -21,7 +21,8 @@
           if (!d || d.t !== 'doc' || typeof d.html !== 'string') return
           loaded = true
           document.open()
-          document.write('<meta http-equiv="Content-Security-Policy" content="' + CSP + '">' + d.html)
+          // the doctype comes first so the tool renders in standards mode (a meta before it would force quirks mode)
+          document.write('<!doctype html><meta http-equiv="Content-Security-Policy" content="' + CSP + '">' + d.html)
           document.close()
         })
         window.parent.postMessage({ t: 'boot' }, '*')

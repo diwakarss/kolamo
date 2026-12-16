@@ -1,0 +1,224 @@
+[
+  {
+    "id": "numbers-and-operators",
+    "moduleId": "values-functions",
+    "order": 1,
+    "title": "Numbers and operators",
+    "minutes": 6,
+    "difficulty": "basic",
+    "bodyMd": "Python works as a calculator. The operators `+`, `-`, `*` and `/` do what you expect, and parentheses group expressions. Whole numbers have type `int` and numbers with a fractional part have type `float`.\n\n## Division comes in three kinds\n\nThe tutorial points out that `/` always returns a float, while `//` is floor division (it discards the fractional part) and `%` gives the remainder:\n\n| Expression | Result |\n|---|---|\n| `8 / 5` | `1.6` |\n| `17 / 3` | `5.666666666666667` |\n| `17 // 3` | `5` |\n| `17 % 3` | `2` |\n| `5 ** 2` | `25` |\n\n`**` raises to a power. The pieces fit together: `5 * 3 + 2` is `17`, that is floored quotient times divisor plus remainder.\n\n## Try it\n\nChange the numbers and run it. Predict each line before you press Run.\n\n```instrument\n{\"instrument\": \"code\", \"config\": {\"language\": \"python\", \"code\": \"print(17 / 3)\\nprint(17 // 3)\\nprint(17 % 3)\\nprint(2 ** 7)\\nprint((50 - 5 * 6) / 4)\\n\"}, \"caption\": \"Edit and run. Which operator gives a float even for whole numbers?\"}\n```\n\n## A detail worth knowing\n\nWhen the operands are mixed, `int` and `float`, the result is a float: `4 * 3.75 - 1` is `14.0`. Also `**` binds tighter than a unary minus, so `-3**2` is `-9`; write `(-3)**2` if you want `9`.\n\nUse `//` and `%` together to split a quantity into whole units and a leftover, for example seconds into minutes and seconds. You will do exactly that in the exercises.",
+    "keyPoints": [
+      "`/` always returns a float",
+      "`//` floors the quotient, `%` is the remainder",
+      "`**` is the power operator and binds tighter than unary minus",
+      "Mixed int and float operands give a float"
+    ],
+    "sources": [
+      {
+        "title": "The Python Tutorial: An Informal Introduction to Python",
+        "url": "https://docs.python.org/3/tutorial/introduction.html",
+        "reachable": null
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "defining-functions",
+    "moduleId": "values-functions",
+    "order": 2,
+    "title": "Defining functions and returning values",
+    "minutes": 7,
+    "difficulty": "basic",
+    "bodyMd": "A function is introduced by the keyword `def`, followed by the name and the parameters in parentheses. The body is indented, and its first statement may be a docstring that says what the function does.\n\n```python\ndef fib2(n):\n    \"\"\"Return a list containing the Fibonacci series up to n.\"\"\"\n    result = []\n    a, b = 0, 1\n    while a < n:\n        result.append(a)\n        a, b = b, a + b\n    return result\n```\n\n## return versus print\n\n`return` hands a value back to the caller. A `return` with no expression, or running off the end of the function, returns `None`. This matters for the exercises: the tests look at the value your function **returns**, not at what it prints. A function that only prints gives back `None`.\n\n## Try it\n\nRun this, then change `square` so it prints instead of returning, and see what `total` becomes.\n\n```instrument\n{\"instrument\": \"code\", \"config\": {\"language\": \"python\", \"code\": \"def square(n):\\n    return n * n\\n\\ntotal = square(3) + square(4)\\nprint(total)\\n\"}, \"caption\": \"Two calls, two returned values.\"}\n```\n\n## Calling and testing\n\nWriting a small function and checking it with a few inputs is the habit this pack builds. Each exercise gives you a function name and the examples it must satisfy. Run checks the visible tests; Submit also runs the hidden ones, which usually probe an edge case such as an empty input.",
+    "keyPoints": [
+      "`def name(parameters):` starts a function",
+      "`return` gives a value back; no `return` means `None`",
+      "The first statement can be a docstring",
+      "Exercises are checked on what the function returns"
+    ],
+    "sources": [
+      {
+        "title": "The Python Tutorial: More Control Flow Tools",
+        "url": "https://docs.python.org/3/tutorial/controlflow.html",
+        "reachable": null
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "conditions-and-defaults",
+    "moduleId": "values-functions",
+    "order": 3,
+    "title": "if, elif, else and default arguments",
+    "minutes": 7,
+    "difficulty": "basic",
+    "bodyMd": "An `if` statement can have zero or more `elif` parts and an optional `else`. The tutorial describes `if ... elif ... elif ...` as the substitute for the `switch` or `case` statements of other languages.\n\n```python\nif x < 0:\n    print('Negative')\nelif x == 0:\n    print('Zero')\nelse:\n    print('More')\n```\n\nOnly the first branch whose condition is true runs, so order matters: test the most specific condition first.\n\n## Default argument values\n\nA parameter can have a default, which lets callers pass fewer arguments:\n\n```python\ndef ask_ok(prompt, retries=4, reminder='Please try again!'):\n    ...\n```\n\nThe tutorial adds a warning: the default is evaluated **once**, when the function is defined. A mutable default such as a list is therefore shared between calls. The documented fix is to default to `None` and create the list inside the function.\n\n## Try it\n\n```instrument\n{\"instrument\": \"code\", \"config\": {\"language\": \"python\", \"code\": \"def describe(n, unit='items'):\\n    if n == 0:\\n        return 'no ' + unit\\n    elif n == 1:\\n        return '1 ' + unit[:-1]\\n    else:\\n        return str(n) + ' ' + unit\\n\\nprint(describe(0))\\nprint(describe(1))\\nprint(describe(5, 'cats'))\\n\"}, \"caption\": \"The unit parameter has a default. Try calling describe(2).\"}\n```\n\nOrder of tests matters. Swap the `n == 0` and `n == 1` branches and see that nothing changes here, then try overlapping conditions such as `n < 5` first to see the difference.",
+    "keyPoints": [
+      "`elif` branches replace switch/case",
+      "The first true branch wins, so order matters",
+      "Defaults are evaluated once, at definition time",
+      "Use `None` as the default for a list and build it inside"
+    ],
+    "sources": [
+      {
+        "title": "The Python Tutorial: More Control Flow Tools",
+        "url": "https://docs.python.org/3/tutorial/controlflow.html",
+        "reachable": null
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "lists-basics",
+    "moduleId": "lists-loops",
+    "order": 1,
+    "title": "Lists: indexing, slicing and append",
+    "minutes": 7,
+    "difficulty": "basic",
+    "bodyMd": "A list is a comma-separated sequence of values in square brackets, and unlike a string it is mutable. Indexing starts at 0 and negative indexes count from the right. Slicing returns a new list.\n\n```python\n>>> squares = [1, 4, 9, 16, 25]\n>>> squares[0]\n1\n>>> squares[-1]\n25\n>>> squares[-3:]\n[9, 16, 25]\n```\n\n## Slices: start included, end excluded\n\n`s[a:b]` runs from position `a` up to but not including `b`. Leaving out `a` means the start, leaving out `b` means the end, and `s[:i] + s[i:]` is always `s`. Out-of-range slice bounds are handled gracefully, while a single out-of-range index raises `IndexError`.\n\n## Changing a list\n\nAssign to an index to replace an item, and use `append()` to add to the end. `len()` returns the length.\n\n## Assignment does not copy\n\n`b = a` makes both names refer to the same list. `a[:]` creates a shallow copy. This explains many surprising bugs.\n\n## Try it\n\n```instrument\n{\"instrument\": \"code\", \"config\": {\"language\": \"python\", \"code\": \"squares = [1, 4, 9, 16, 25]\\nprint(squares[1:4])\\nprint(squares[-2:])\\nsquares.append(36)\\nprint(len(squares), squares)\\n\\nalias = squares\\ncopy = squares[:]\\nsquares[0] = 100\\nprint(alias[0], copy[0])\\n\"}, \"caption\": \"Which of alias and copy changed when squares[0] changed?\"}\n```",
+    "keyPoints": [
+      "Index from 0; negative indexes count from the end",
+      "A slice includes the start and excludes the end",
+      "`append()` adds one item; `len()` counts",
+      "Assignment shares a list; `[:]` copies it"
+    ],
+    "sources": [
+      {
+        "title": "The Python Tutorial: An Informal Introduction to Python",
+        "url": "https://docs.python.org/3/tutorial/introduction.html",
+        "reachable": null
+      },
+      {
+        "title": "The Python Tutorial: Data Structures",
+        "url": "https://docs.python.org/3/tutorial/datastructures.html",
+        "reachable": null
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "for-and-range",
+    "moduleId": "lists-loops",
+    "order": 2,
+    "title": "for loops and range()",
+    "minutes": 6,
+    "difficulty": "basic",
+    "bodyMd": "Python's `for` statement iterates over the items of a sequence, in order, rather than over a counter as in C or Pascal.\n\n```python\nwords = ['cat', 'window', 'defenestrate']\nfor w in words:\n    print(w, len(w))\n```\n\n## range()\n\n`range()` produces an arithmetic progression. The stop value is never included, so `range(10)` gives ten values that are exactly the valid indexes of a sequence of length 10. The start and the step are optional and the step may be negative:\n\n| Call | Values |\n|---|---|\n| `range(5)` | 0, 1, 2, 3, 4 |\n| `range(5, 10)` | 5, 6, 7, 8, 9 |\n| `range(0, 10, 3)` | 0, 3, 6, 9 |\n| `range(-10, -100, -30)` | -10, -40, -70 |\n\nA `range` is iterable but is not a list; wrap it in `list(...)` to see the values.\n\n## Try it\n\n```instrument\n{\"instrument\": \"code\", \"config\": {\"language\": \"python\", \"code\": \"total = 0\\nfor n in range(1, 6):\\n    total = total + n\\n    print(n, total)\\n\\nprint(list(range(0, 10, 3)))\\n\"}, \"caption\": \"A running total. Change the range to range(1, 11).\"}\n```\n\nThe accumulator pattern above, start with a value and update it inside the loop, solves a large share of beginner exercises.",
+    "keyPoints": [
+      "`for item in sequence` visits items in order",
+      "`range(stop)`, `range(start, stop)`, `range(start, stop, step)`",
+      "The stop value is never included",
+      "A `range` is not a list; use `list(range(...))` to see it"
+    ],
+    "sources": [
+      {
+        "title": "The Python Tutorial: More Control Flow Tools",
+        "url": "https://docs.python.org/3/tutorial/controlflow.html",
+        "reachable": null
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "break-continue-comprehensions",
+    "moduleId": "lists-loops",
+    "order": 3,
+    "title": "break, continue and list comprehensions",
+    "minutes": 8,
+    "difficulty": "basic",
+    "bodyMd": "`break` leaves the innermost enclosing `for` or `while` loop. `continue` skips the rest of the current pass and goes on to the next item.\n\n```python\nfor num in range(2, 10):\n    if num % 2 == 0:\n        continue\n    print(num)\n```\n\n## List comprehensions\n\nA list comprehension builds a list in one expression: brackets containing an expression, then a `for` clause, then optionally more `for` or `if` clauses.\n\n```python\n>>> [x**2 for x in range(10)]\n[0, 1, 4, 9, 16, 25, 36, 49, 64, 81]\n>>> [x for x in [-4, -2, 0, 2, 4] if x >= 0]\n[0, 2, 4]\n```\n\nA tuple in the expression must be parenthesised: `[(x, x**2) for x in range(6)]`, not `[x, x**2 for x in range(6)]`, which is a `SyntaxError`.\n\n## Try it\n\n```instrument\n{\"instrument\": \"code\", \"config\": {\"language\": \"python\", \"code\": \"evens = [n for n in range(10) if n % 2 == 0]\\nprint(evens)\\n\\nfor n in range(2, 20):\\n    if n % 7 == 0:\\n        print('first multiple of 7:', n)\\n        break\\n\"}, \"caption\": \"Change the condition to find the first multiple of 4 above 10.\"}\n```\n\n## Returning early\n\nInside a function, `return` leaves the loop too, so searching for the first match is often written as a loop that returns as soon as it finds one, with a `return None` after the loop.",
+    "keyPoints": [
+      "`break` exits the innermost loop; `continue` skips to the next item",
+      "`[expr for x in seq if cond]` builds a list",
+      "A tuple inside a comprehension needs parentheses",
+      "`return` inside a loop leaves the function"
+    ],
+    "sources": [
+      {
+        "title": "The Python Tutorial: More Control Flow Tools",
+        "url": "https://docs.python.org/3/tutorial/controlflow.html",
+        "reachable": null
+      },
+      {
+        "title": "The Python Tutorial: Data Structures",
+        "url": "https://docs.python.org/3/tutorial/datastructures.html",
+        "reachable": null
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "dictionaries",
+    "moduleId": "dicts-strings",
+    "order": 1,
+    "title": "Dictionaries",
+    "minutes": 7,
+    "difficulty": "basic",
+    "bodyMd": "A dictionary stores key and value pairs in braces. `{}` makes an empty one. Keys must be immutable, so a list cannot be a key.\n\n```python\n>>> tel = {'jack': 4098, 'sape': 4139}\n>>> tel['guido'] = 4127\n>>> tel\n{'jack': 4098, 'sape': 4139, 'guido': 4127}\n```\n\n## Looking things up\n\n`d[key]` raises `KeyError` when the key is missing. `d.get(key)` returns `None` instead, and `d.get(key, default)` returns the default. `key in d` tests for presence, and `del d[key]` removes an entry.\n\n`list(d)` returns the keys in insertion order and `sorted(d)` returns them sorted.\n\n## Building dictionaries\n\nBesides braces there is the `dict(...)` constructor and dictionary comprehensions such as `{x: x**2 for x in (2, 4, 6)}`, which gives `{2: 4, 4: 16, 6: 36}`.\n\n## Try it\n\n```instrument\n{\"instrument\": \"code\", \"config\": {\"language\": \"python\", \"code\": \"tel = {'jack': 4098, 'sape': 4139}\\ntel['guido'] = 4127\\nprint(tel)\\nprint(tel.get('irv'))\\nprint(tel.get('irv', 0))\\nprint('guido' in tel)\\nprint(sorted(tel))\\n\"}, \"caption\": \"get() never raises KeyError.\"}\n```\n\nCounting things is the classic use: loop over the items and add one to `counts.get(item, 0)`.",
+    "keyPoints": [
+      "`d[key]` raises `KeyError`; `d.get(key, default)` does not",
+      "`in` tests for a key",
+      "`list(d)` gives keys in insertion order, `sorted(d)` sorted",
+      "Keys must be immutable"
+    ],
+    "sources": [
+      {
+        "title": "The Python Tutorial: Data Structures",
+        "url": "https://docs.python.org/3/tutorial/datastructures.html",
+        "reachable": null
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "looping-techniques",
+    "moduleId": "dicts-strings",
+    "order": 2,
+    "title": "Looping with items(), enumerate() and zip()",
+    "minutes": 6,
+    "difficulty": "basic",
+    "bodyMd": "The tutorial lists a few looping techniques that remove most manual index handling.\n\n## Dictionaries: items()\n\n```python\nknights = {'gallahad': 'the pure', 'robin': 'the brave'}\nfor k, v in knights.items():\n    print(k, v)\n```\n\n## Sequences: enumerate()\n\n`enumerate()` gives the position and the value together:\n\n```python\nfor i, v in enumerate(['tic', 'tac', 'toe']):\n    print(i, v)      # 0 tic, 1 tac, 2 toe\n```\n\n## Two sequences at once: zip()\n\n```python\nfor q, a in zip(['name', 'quest'], ['lancelot', 'the holy grail']):\n    print(q, a)\n```\n\n## Try it\n\n```instrument\n{\"instrument\": \"code\", \"config\": {\"language\": \"python\", \"code\": \"scores = {'asha': 7, 'ben': 9, 'caro': 4}\\nfor name, score in scores.items():\\n    print(name, score)\\n\\nfor i, name in enumerate(sorted(scores)):\\n    print(i, name)\\n\\nprint(list(zip([1, 2, 3], 'abc')))\\n\"}, \"caption\": \"Which of the three gives you pairs?\"}\n```\n\nAlso useful from the same section: `sorted(set(basket))` gives the unique items in sorted order, and `reversed()` loops backwards.",
+    "keyPoints": [
+      "`d.items()` yields key and value pairs",
+      "`enumerate(seq)` yields position and value",
+      "`zip(a, b)` pairs items of two sequences",
+      "`sorted(set(x))` gives sorted unique items"
+    ],
+    "sources": [
+      {
+        "title": "The Python Tutorial: Data Structures",
+        "url": "https://docs.python.org/3/tutorial/datastructures.html",
+        "reachable": null
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "string-basics",
+    "moduleId": "dicts-strings",
+    "order": 3,
+    "title": "Strings: slicing and everyday methods",
+    "minutes": 8,
+    "difficulty": "basic",
+    "bodyMd": "Strings are sequences too, so indexing and slicing work as they do for lists: `word[0]` is `'P'` for `'Python'`, `word[-1]` is `'n'`, `word[2:5]` is `'tho'`. `len(s)` counts the characters.\n\n## Strings cannot be changed\n\nAssigning to a position fails with `TypeError: 'str' object does not support item assignment`. Build a new string instead: `'J' + word[1:]` is `'Jython'`.\n\n## Methods that return new strings\n\n| Method | Example | Result |\n|---|---|---|\n| `lower()`, `upper()` | `'Lower Method Example'.lower()` | `'lower method example'` |\n| `split()` | `'  1   2 3 '.split()` | `['1', '2', '3']` |\n| `split(sep)` | `'1,2,,3,'.split(',')` | `['1', '2', '', '3', ''] ` |\n| `join()` | `', '.join(['spam', 'spam'])` | `'spam, spam'` |\n| `strip()` | `'   spacious   '.strip()` | `'spacious'` |\n| `replace(old, new)` | `'spam, spam'.replace('spam', 'eggs')` | `'eggs, eggs'` |\n| `startswith(prefix)` | `'Python'.startswith('Py')` | `True` |\n| `count(sub)` | `'spam, spam'.count('spam')` | `2` |\n\nCalled without an argument, `split()` treats runs of whitespace as one separator and ignores leading and trailing whitespace. With an explicit separator, consecutive separators produce empty strings.\n\n## Try it\n\n```instrument\n{\"instrument\": \"code\", \"config\": {\"language\": \"python\", \"code\": \"s = 'Python'\\nprint(s[0], s[-1], s[2:5], len(s))\\nwords = '  the quick  brown fox '.split()\\nprint(words)\\nprint('-'.join(words))\\nprint(s.upper().lower() == s.lower())\\n\"}, \"caption\": \"split() with no argument ignores extra spaces.\"}\n```",
+    "keyPoints": [
+      "Strings index and slice like lists but are immutable",
+      "`split()` without an argument splits on runs of whitespace",
+      "`' '.join(list)` is the inverse of split",
+      "String methods return new strings"
+    ],
+    "sources": [
+      {
+        "title": "The Python Tutorial: An Informal Introduction to Python",
+        "url": "https://docs.python.org/3/tutorial/introduction.html",
+        "reachable": null
+      },
+      {
+        "title": "The Python Standard Library: Built-in Types (string methods)",
+        "url": "https://docs.python.org/3/library/stdtypes.html",
+        "reachable": null
+      }
+    ],
+    "verified": false
+  }
+]

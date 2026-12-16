@@ -71,7 +71,54 @@ export interface CustomInstrument {
   origin: 'generated' | 'manual'
   /** The instruction it was generated from, so it can be regenerated or amended. */
   spec?: string
+  /** Plain-language field list of the `config` the tool accepts, with types and one example (written by the generator or the author). */
+  configGuide?: string
+  /** Example configs (same top-level keys and types as every item's config). The live check runs the tool with each. */
+  exampleConfigs?: unknown[]
+  /** Result of the live check in a hidden sealed frame; absent when it was never checked (shown as "unverified"). */
+  verified?: CustomToolCheck
+  /** Up to 3 previous versions, newest first, so a change can be reverted. Maintained by the pack store. */
+  history?: CustomInstrumentVersion[]
 }
+
+export interface CustomToolCheck { at: string; ok: boolean; notes: string[] }
+
+/** A previous version of a custom instrument (everything a revert restores). */
+export interface CustomInstrumentVersion {
+  at: string
+  /** Why it was replaced (the learner's note) or how this version was made. */
+  note?: string
+  title: string
+  description: string
+  html: string
+  grading: CustomInstrument['grading']
+  configGuide?: string
+  exampleConfigs?: unknown[]
+  verified?: CustomToolCheck
+}
+
+/** Options of generateInstrument for a NEW tool (and for the preview flow of Studio's "Add a tool"). */
+export interface GenerateInstrumentOptions {
+  title?: string
+  grading?: CustomInstrument['grading']
+  /** Do not save: the finished job carries the tool in `job.instrument` so the learner can try it before accepting. */
+  preview?: boolean
+  /** With preview: amend this not-yet-saved tool instead of a saved one. */
+  base?: CustomInstrument
+}
+
+/** Main asks the renderer to live-check a tool document in a hidden sealed frame (channel `study:verify-tool`). */
+export interface ToolVerifyRequest {
+  id: string
+  html: string
+  configs: unknown[]
+  grading: CustomInstrument['grading']
+  /** Frame widths to try (default [360, 900]). */
+  widths?: number[]
+}
+export interface ToolVerifyResult { ok: boolean; notes: string[]; failures: string[] }
+/** The renderer's answers: first an ack (so main knows a window is listening), then the result. */
+export interface ToolVerifyResponse { id: string; ack?: boolean; result?: ToolVerifyResult }
 
 /** Item-plan key for instrument items in an outline module: `instrument:<id>`. */
 export type InstrumentPlanKey = `instrument:${InstrumentId}`
@@ -365,6 +412,8 @@ export interface StudioJob {
   error?: string
   /** Set when kind === 'outline' and the job is done. */
   outline?: PackOutline
+  /** Set when kind === 'instrument' was started in preview mode and finished: the tool, not yet saved into the pack. */
+  instrument?: CustomInstrument
 }
 
 export interface FetchedSource { url: string; ok: boolean; title: string; chars: number; error?: string }
@@ -439,10 +488,17 @@ export interface StudyApi {
   savePracticePhoto(packId: string, dataUrl: string): Promise<{ id: string }>
   getPracticePhoto(packId: string, id: string): Promise<string | null> // data URL
   listPracticeLog(packId: string): Promise<PracticeEntry[]> // newest first
+  /** Deletes one practice log entry and the photos only it used. */
+  deletePracticeEntry(packId: string, entryId: string): Promise<{ removedPhotos: number }>
   saveCustomInstrument(packId: string, inst: CustomInstrument): Promise<Pack>
-  deleteCustomInstrument(packId: string, id: string): Promise<Pack> // rejects while items use it
+  /** Rejects while items use the tool, unless `deleteItems` is true (then those items are deleted with it). */
+  deleteCustomInstrument(packId: string, id: string, deleteItems?: boolean): Promise<Pack>
+  /** Restores the newest previous version of a custom instrument (from its `history`). */
+  revertCustomInstrument(packId: string, id: string): Promise<Pack>
+  /** Renderer side of the live check: answer a `study:verify-tool` request (ack first, then the result). */
+  verifyToolResult(res: ToolVerifyResponse): Promise<void>
   /** Pack Studio writes (or amends) a custom instrument. */
-  generateInstrument(packId: string, spec: string, amendOf?: string): Promise<StudioJob>
+  generateInstrument(packId: string, spec: string, amendOf?: string, opts?: GenerateInstrumentOptions): Promise<StudioJob>
   /** Native instruments with descriptions, for Studio and the editor. */
   instrumentCatalog(): Promise<InstrumentInfo[]>
   /** Working state of an item (an unfinished drawing, a custom widget's state). JSON, max 50 KB. Stored in progress/<packId>-scratch.json. */
@@ -482,6 +538,8 @@ export interface StudyApi {
   listJobs(): Promise<StudioJob[]>
   cancelJob(jobId: string): Promise<StudioJob[]>
   onJob(listener: (job: StudioJob) => void): () => void // subscribe; returns unsubscribe
+  /** Main asks this window to live-check a custom tool; the listener must answer with verifyToolResult. Returns unsubscribe. */
+  onVerifyTool(listener: (req: ToolVerifyRequest) => void): () => void
 
   // Private notes
   getNotes(packId: string): Promise<PrivateNotes>

@@ -1,7 +1,7 @@
 // Instrument support storage: practice photos, the practice log and per-item scratch state.
 // Photos and the log are PRIVATE: they live under private/ and are never part of an export.
 import { randomBytes } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { PracticeEntry } from '../../shared/pack'
 import { SCRATCH_MAX_BYTES, jsonSize } from '../../shared/instruments'
@@ -91,6 +91,31 @@ export function appendPracticeEntry(packId: string, entry: Omit<PracticeEntry, '
   entries.push(full)
   writeJsonAtomic(file, entries.slice(-LOG_MAX))
   return full
+}
+
+/** Deletes one log entry and the photos only that entry used (a photo another entry still shows is kept). Returns the photos removed. */
+export async function deletePracticeEntry(packId: string, entryId: string): Promise<{ removedPhotos: number }> {
+  requirePack(packId)
+  const file = practiceLogFile(packId)
+  const list = readJsonSafe<unknown>(file, [])
+  const entries = Array.isArray(list) ? (list as PracticeEntry[]) : []
+  const target = entries.find((e) => e.id === entryId)
+  if (!target) throw new Error('That practice log entry no longer exists.')
+  const rest = entries.filter((e) => e.id !== entryId)
+  const stillUsed = new Set(rest.flatMap((e) => e.photoIds))
+  const dir = mediaDir(packId)
+  let removedPhotos = 0
+  if (existsSync(dir)) {
+    for (const pid of target.photoIds) {
+      if (stillUsed.has(pid) || !PHOTO_ID.test(pid)) continue
+      for (const f of readdirSync(dir).filter((x) => x.startsWith(`${pid}.`))) {
+        rmSync(join(dir, f), { force: true })
+        removedPhotos++
+      }
+    }
+  }
+  writeJsonAtomic(file, rest)
+  return { removedPhotos }
 }
 
 // ───────────────────────── scratch state ─────────────────────────

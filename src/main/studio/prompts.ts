@@ -221,7 +221,7 @@ In a module's "itemPlan", add "instrument:<id>": count (for example "instrument:
 }
 
 export function extendOutlinePrompt(
-  brief: PackBrief, request: string, existing: { title: string; lessons: string[] }[], sources: SourceText[]
+  brief: PackBrief, request: string, existing: { title: string; lessons: string[] }[], sources: SourceText[], tools: { id: string; title: string; purpose: string }[] = []
 ): Prompt {
   const plan = defaultItemPlan(brief.goal, Math.round(DEPTH_TARGETS[brief.depth].items / DEPTH_TARGETS[brief.depth].modules))
   const user = `Add ONE new module to an existing study pack.
@@ -236,9 +236,9 @@ ${existing.map((m) => `- ${m.title}: ${m.lessons.join('; ')}`).join('\n')}
 
 ${sourcesBlock(sources, request, 8000)}
 
-Design one module of 3-5 lessons. Item mix suggestion: ${GEN_ITEM_TYPES.map((k) => `${k} ${plan[k]}`).join(', ')}.
+${tools.length ? `TOOLS THIS PACK ALREADY HAS (the learner works with them; add "instrument:<id>": count to itemPlan, with the id exactly as listed, where the new module's practice should use one; instrument items count toward the practice total):\n${tools.map((t) => `- ${t.id}: ${t.title}. ${t.purpose}`).join('\n')}\n\n` : ''}Design one module of 3-5 lessons. Item mix suggestion: ${GEN_ITEM_TYPES.map((k) => `${k} ${plan[k]}`).join(', ')}.
 RETURN this JSON:
-{"module":{"id":"short-slug","title":string,"summary":"1-2 sentences","lessons":[{"title":string,"summary":string,"minutes":number}],"itemPlan":{"recall":number,"mcq":number,"explain":number,"diagnose":number,"sequence":number}}}`
+{"module":{"id":"short-slug","title":string,"summary":"1-2 sentences","lessons":[{"title":string,"summary":string,"minutes":number}],"itemPlan":{"recall":number,"mcq":number,"explain":number,"diagnose":number,"sequence":number${tools.length ? ',"instrument:<id>":number' : ''}}}}`
   return { system: SYSTEM('You extend an existing pack with one coherent new module.'), user }
 }
 

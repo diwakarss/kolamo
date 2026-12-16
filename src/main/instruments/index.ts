@@ -3,17 +3,17 @@
 import { registerInstrument } from './registry'
 import { sql } from './sql'
 import { numeric } from './numeric'
-// import { code } from './code'               // SLOT: code instrument builder adds the import here
-// import { canvas } from './canvas'           // SLOT: canvas instrument builder
-// import { procedure } from './procedure'     // SLOT: procedure instrument builder
-// import { practiceLog } from './practiceLog' // SLOT: practice-log instrument builder
+import { code } from './code'
+import { canvas } from './canvas'
+import { procedure } from './procedure'
+import { practiceLog } from './practiceLog'
 
 registerInstrument(sql)
 registerInstrument(numeric)
-// registerInstrument(code)         // SLOT: code
-// registerInstrument(canvas)       // SLOT: canvas
-// registerInstrument(procedure)    // SLOT: procedure
-// registerInstrument(practiceLog)  // SLOT: practice-log
+registerInstrument(code)
+registerInstrument(canvas)
+registerInstrument(procedure)
+registerInstrument(practiceLog)
 
 export { catalog, getInstrument, registerInstrument } from './registry'
 export type { GradeCore, GradeCtx, MainInstrument } from './registry'

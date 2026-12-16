@@ -125,12 +125,12 @@ describe('method set', () => {
     expect(Object.keys(mock).sort()).toEqual(declared)
   })
   it('the real ipc handlers implement StudyApi minus the onJob event', () => {
-    expect([...STUDY_METHODS].sort()).toEqual(declared.filter((m) => m !== 'onJob'))
+    expect([...STUDY_METHODS].sort()).toEqual(declared.filter((m) => m !== 'onJob' && m !== 'onVerifyTool'))
   })
   it('the preload exposes exactly StudyApi', () => {
     const src = readFileSync(join(root, 'src/preload/index.ts'), 'utf8')
     const exposed = [...src.matchAll(/^\s+(\w+): sc\('(\w+)'\)/gm)].map((m) => { expect(m[1]).toBe(m[2]); return m[1] })
-    expect([...exposed, 'onJob'].sort()).toEqual(declared)
+    expect([...exposed, 'onJob', 'onVerifyTool'].sort()).toEqual(declared)
   })
 })
 
@@ -245,8 +245,11 @@ describe('shapes agree for the same calls', () => {
     expect(queued.kind).toBe('instrument')
     let done: StudioJob = queued
     if (name === 'real') done = await waitForJob(queued.id)
-    else for (let i = 0; i < 50 && done.state !== 'failed'; i++) { await new Promise((r) => setTimeout(r, 100)); done = (await api.listJobs()).find((j) => j.id === queued.id) ?? done }
-    expect(done.state).toBe('failed')
+    else for (let i = 0; i < 100 && done.state !== 'failed' && done.state !== 'done'; i++) { await new Promise((r) => setTimeout(r, 100)); done = (await api.listJobs()).find((j) => j.id === queued.id) ?? done }
+    // the real service with this test's fake engine (which cannot write a tool) fails with a message; the mock's scripted engine succeeds
+    expect(done.state).toBe(name === 'real' ? 'failed' : 'done')
+    if (name === 'real') expect(done.error).toMatch(/format|tool/i)
+    expect(done.steps.length).toBeGreaterThanOrEqual(5)
   })
 
   it.each(both)('a wrong sequence answer scores below the pass mark: %s', async (_n, get) => {

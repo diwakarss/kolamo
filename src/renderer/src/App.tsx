@@ -14,6 +14,7 @@ import { navigate, paths, useRoute } from './lib/router'
 import { saveSettings, usePack, usePacks, useSettings } from './lib/study'
 import { setThemeMode, useTheme } from './lib/theme'
 import { TutorContextProvider, useTutorCommands } from './lib/tutorContext'
+import { ToolVerifierHost } from './instruments/custom/ToolVerifierHost'
 import { Library } from './pages/Library'
 import { PackLayout } from './pages/pack/PackLayout'
 import { Settings } from './pages/Settings'
@@ -166,6 +167,7 @@ function Shell(): JSX.Element {
       <TutorPanel open={tutorOpen && route.name === 'pack'} onClose={toggleTutor} packId={currentPackId} prefill={prefill} />
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <Onboarding open={!!settings.data && !settings.data.onboarded} />
+      <ToolVerifierHost />
     </div>
   )
 }

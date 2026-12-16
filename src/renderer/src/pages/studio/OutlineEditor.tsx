@@ -7,6 +7,7 @@ import { instrumentIconName, instrumentTitle } from '../../instruments/meta'
 import '../../instruments/index'
 import { PackIcon } from '../../lib/icons'
 import { Badge, Button, Card, Field, IconButton, Input, Select, Textarea, Tree, cx, type TreeNode } from '../../ui'
+import { ToolIdeaChips, ToolLimitsNote, type ToolIdea } from './ToolIdeas'
 import { ACCENTS, ICON_CHOICES, ITEM_TYPES, MIN_PER_ITEM, estimateCalls, estimateTime, NumberStepper, PackCardPreview, fmtHours, uid, type GenItemType } from './common'
 
 type Plan = OutlineModule['itemPlan']
@@ -119,11 +120,12 @@ export function OutlineEditor(props: { outline: PackOutline; onChange: (o: PackO
     setTools([...instruments, { id: info.id, purpose: info.description }], specs)
     setCatalogOpen(false)
   }
-  const addCustom = (): void => {
+  const addCustom = (idea?: ToolIdea): void => {
+    const base = idea ? idea.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : 'tool'
     let n = 1
-    while (specs.some((c) => c.id === `custom:tool-${n}`)) n++
-    const id = `custom:tool-${n}` as const
-    setTools([...instruments, { id, purpose: 'New custom tool' }], [...specs, { id, title: 'New tool', spec: '', grading: 'self' }])
+    let id = `custom:${base}` as `custom:${string}`
+    while (specs.some((c) => c.id === id)) id = `custom:${base}-${++n}`
+    setTools([...instruments, { id, purpose: idea?.title ?? 'New custom tool' }], [...specs, { id, title: idea?.title ?? 'New tool', spec: idea?.spec ?? '', grading: idea?.grading ?? 'self' }])
   }
   const removeTool = (id: string): void => setTools(instruments.filter((u) => u.id !== id), specs.filter((c) => c.id !== id), [`instrument:${id}`])
   const patchSpec = (id: string, p: Partial<OutlineCustomSpec>): void => {
@@ -191,10 +193,14 @@ export function OutlineEditor(props: { outline: PackOutline; onChange: (o: PackO
             </div>
             <div className="u-row">
               <Button size="sm" icon={<Plus size={14} />} onClick={() => setCatalogOpen(true)}>Add a tool</Button>
-              <Button size="sm" icon={<Sparkles size={14} />} onClick={addCustom}>Describe a custom tool</Button>
+              <Button size="sm" icon={<Sparkles size={14} />} onClick={() => addCustom()}>Describe a custom tool</Button>
             </div>
           </div>
         </header>
+        <div className="u-stack" style={{ marginBottom: 'var(--s-4)' }}>
+          <ToolLimitsNote />
+          <ToolIdeaChips onPick={(i) => addCustom(i)} />
+        </div>
         {instruments.length === 0 ? (
           <p className="t-muted t-small st-tools-empty">No tools chosen. Practice will be flash cards, questions and diagnoses.</p>
         ) : (

@@ -8,6 +8,7 @@ import type {
   CheatEntry, CustomInstrument, InstrumentId, InstrumentUse, Pack, PackGoal, PackItem, PackLesson, PackManifest, PackModule, PackSummary, ItemType, ValidationIssue
 } from '../../shared/pack'
 import { isCustomInstrumentId, isInstrumentId } from '../../shared/instruments'
+import { capHistory, versionOf } from '../../shared/customTools'
 import { PACK_SCHEMA_VERSION } from '../../shared/pack'
 import {
   assertSafeId, builtinPacksDir, dataDir, ensureDir, interviewsFile, mediaDir, packsDir, practiceLogFile, privateFile, progressFile, readJsonSafe,
@@ -552,27 +553,56 @@ export async function createEmptyPack(title: string, goal: PackGoal): Promise<Pa
 
 // ───────────────────────── custom instruments ─────────────────────────
 
-export async function saveCustomInstrument(packId: string, inst: CustomInstrument): Promise<Pack> {
+export async function saveCustomInstrument(packId: string, inst: CustomInstrument, opts: { note?: string } = {}): Promise<Pack> {
   return editable(packId, (pack) => {
     const v = validateCustomInstrument(inst, 'customInstrument')
     failOn(v.issues)
     if (!v.ok) throw new Error('The custom instrument is not valid.')
-    const i = pack.customInstruments.findIndex((c) => c.id === v.ok!.id)
-    if (i >= 0) pack.customInstruments[i] = v.ok
-    else pack.customInstruments.push(v.ok)
+    const next = v.ok
+    const i = pack.customInstruments.findIndex((c) => c.id === next.id)
+    if (i >= 0) {
+      // history belongs to the store: callers cannot set it. A change of document or contract pushes the old version.
+      const prev = pack.customInstruments[i]
+      const changed = prev.html !== next.html || prev.configGuide !== next.configGuide || JSON.stringify(prev.exampleConfigs) !== JSON.stringify(next.exampleConfigs) || prev.grading !== next.grading
+      const hist = changed ? capHistory([versionOf(prev, opts.note), ...(prev.history ?? [])]) : (prev.history ?? [])
+      delete next.history
+      if (hist.length) next.history = hist
+      pack.customInstruments[i] = next
+    } else {
+      delete next.history
+      pack.customInstruments.push(next)
+    }
   })
 }
 
-export async function deleteCustomInstrument(packId: string, id: string): Promise<Pack> {
+export async function deleteCustomInstrument(packId: string, id: string, deleteItems = false): Promise<Pack> {
   return editable(packId, (pack) => {
     if (!pack.customInstruments.some((c) => c.id === id)) throw new Error(`Custom instrument not found: ${id}`)
     const users = pack.items.filter((it) => it.type === 'instrument' && it.instrument === id)
-    if (users.length) {
+    if (users.length && !deleteItems) {
       const names = users.slice(0, 5).map((it) => `"${it.title}"`).join(', ')
       throw new Error(`Cannot delete this tool: ${users.length} item${users.length === 1 ? '' : 's'} use it (${names}${users.length > 5 ? ', ...' : ''}). Delete or change those items first.`)
     }
+    if (users.length) pack.items = pack.items.filter((it) => !(it.type === 'instrument' && it.instrument === id))
     pack.customInstruments = pack.customInstruments.filter((c) => c.id !== id)
     pack.manifest.instruments = pack.manifest.instruments.filter((u) => u.id !== id)
+  })
+}
+
+/** Restores the newest previous version. The version being replaced is dropped (a revert walks back through the history). */
+export async function revertCustomInstrument(packId: string, id: string): Promise<Pack> {
+  return editable(packId, (pack) => {
+    const i = pack.customInstruments.findIndex((c) => c.id === id)
+    if (i < 0) throw new Error(`Custom instrument not found: ${id}`)
+    const cur = pack.customInstruments[i]
+    const [prev, ...rest] = cur.history ?? []
+    if (!prev) throw new Error('This tool has no previous version to go back to.')
+    const next: CustomInstrument = { id: cur.id, title: prev.title, description: prev.description, html: prev.html, grading: prev.grading, origin: cur.origin, ...(cur.spec ? { spec: cur.spec } : {}) }
+    if (prev.configGuide) next.configGuide = prev.configGuide
+    if (prev.exampleConfigs) next.exampleConfigs = prev.exampleConfigs
+    if (prev.verified) next.verified = prev.verified
+    if (rest.length) next.history = rest
+    pack.customInstruments[i] = next
   })
 }
 

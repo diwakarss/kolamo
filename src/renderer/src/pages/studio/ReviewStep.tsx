@@ -71,7 +71,7 @@ export function ReviewStep(props: { packId: string; brief: PackBrief; onOpen: ()
             <div className="st-table-wrap">
               <table className="st-table">
                 <thead>
-                  <tr><th>Module</th><th className="num">Lessons</th>{ITEM_TYPES.map((t) => <th key={t.type} className="num">{t.label}</th>)}<th className="num">Items</th></tr>
+                  <tr><th>Module</th><th className="num">Lessons</th>{ITEM_TYPES.map((t) => <th key={t.type} className="num">{t.label}</th>)}{perModule.some((x) => (x.byType.instrument ?? 0) > 0) && <th className="num">Tool items</th>}<th className="num">Items</th></tr>
                 </thead>
                 <tbody>
                   {perModule.map(({ m, lessons, byType, items }) => (
@@ -79,6 +79,7 @@ export function ReviewStep(props: { packId: string; brief: PackBrief; onOpen: ()
                       <td className="st-td-title">{m.title}{(lessons === 0 || items === 0) && <Badge tone="warn" style={{ marginLeft: 8 }}>{lessons === 0 ? 'no lessons' : 'no items'}</Badge>}</td>
                       <td className="num">{lessons}</td>
                       {ITEM_TYPES.map((t) => <td key={t.type} className="num">{byType[t.type] ?? 0}</td>)}
+                      {perModule.some((x) => (x.byType.instrument ?? 0) > 0) && <td className="num">{byType.instrument ?? 0}</td>}
                       <td className="num"><b>{items}</b></td>
                     </tr>
                   ))}

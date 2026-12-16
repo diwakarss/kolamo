@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "bread-basics",
+  "title": "Bread basics",
+  "subtitle": "Baker's percentages and one lean loaf, with a photo log. A starter, not a full course.",
+  "description": "Learn to read and scale a bread formula with baker's percentages, bake one straight-dough lean loaf step by step with timers and checkpoints, and judge the result from a photograph of the crumb and crust. Lessons cite King Arthur Baking, K-State Research and Extension and the CDC. It covers one loaf; it is not a full course in bread.",
+  "goal": "skill",
+  "origin": "builtin",
+  "capabilities": [],
+  "instruments": [
+    {
+      "id": "numeric",
+      "purpose": "Work out water, salt, yeast and scaled amounts and check the number, with the working shown."
+    },
+    {
+      "id": "procedure",
+      "purpose": "Weigh and bake the loaf step by step, with a scaler, timers and checkpoints."
+    },
+    {
+      "id": "practice-log",
+      "purpose": "Record each bake with a photo and a note, and judge it against a rubric."
+    }
+  ],
+  "accent": "#b45309",
+  "icon": "Leaf",
+  "createdAt": "2026-12-16T00:00:00.000Z",
+  "updatedAt": "2026-12-16T00:00:00.000Z",
+  "version": 1,
+  "modules": [
+    {
+      "id": "m-bakers-pct",
+      "title": "Baker's percentages",
+      "summary": "What they are, hydration, and scaling a formula to any amount of dough.",
+      "order": 1
+    },
+    {
+      "id": "m-loaf",
+      "title": "A basic lean loaf",
+      "summary": "One straight dough loaf: mixing, bulk fermentation, shaping, final proof and baking.",
+      "order": 2
+    },
+    {
+      "id": "m-judge",
+      "title": "Judging the result",
+      "summary": "Crumb, crust and rise, and keeping a photo log of your bakes.",
+      "order": 3
+    }
+  ]
+}

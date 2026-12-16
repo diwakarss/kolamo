@@ -162,7 +162,7 @@ describe('real services, end to end', () => {
   it('library: both builtin packs with the right counts', async () => {
     const list = await api.listPacks()
     const byId = new Map(list.map((p) => [p.manifest.id, p]))
-    expect([...byId.keys()].sort()).toEqual([AI, SQL].sort())
+    expect([...byId.keys()]).toEqual(expect.arrayContaining([AI, SQL])) // showcase packs for the instruments are built in too
     const s = byId.get(SQL)!
     expect(s.counts.lessons).toBe(LESSONS.length)
     expect(s.counts.items).toBe(EXERCISES.length + SCENARIOS.length)

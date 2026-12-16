@@ -2,7 +2,7 @@
 // and by UI builders. Not shipped in the Electron build. Flags: ?empty (no packs) ?onboard (first run) ?noai (see ssg.ts).
 import type {
   AnswerPayload, AppSettings, CheatEntry, DailyStats, GradeOutcome, InstrumentInfo, InstrumentUse, InterviewConfig, InterviewReport, InterviewSession, InterviewTurn,
-  ItemState, ItemType, Pack, PackBrief, PackItem, PackOutline, PackProgress, PackProgressSummary, PackSummary, PointVerdict, PracticeEntry, PrivateNotes,
+  CustomInstrument, ItemState, ItemType, Pack, PackBrief, PackItem, PackOutline, PackProgress, PackProgressSummary, PackSummary, PointVerdict, PracticeEntry, PrivateNotes,
   RubricPoint, StudioJob, StudioStep, StudyApi, StudyStats, ValidationIssue
 } from '../../../shared/pack'
 import { INSTRUMENT_INFO, SCRATCH_MAX_BYTES, isCustomInstrumentId, isInstrumentId, jsonSize, packInstruments, validateCustomInstrumentHtml } from '../../../shared/instruments'
@@ -11,6 +11,8 @@ import { isPermutation, sequenceScore } from '../../../shared/sequence'
 import { AI_CHEATSHEET, AI_ITEMS, AI_LESSONS, AI_MANIFEST } from './aiPack'
 import { GEN_MANIFEST } from './genPack'
 import { INSTRUMENT_MOCK_PACKS } from './instrumentPacks'
+import { PRACTICE_LOG_MOCK_SEED } from './instruments/practiceLog'
+import { amendMockTool, deleteCustomFrom, liveCheck, markerOf, revertCustomIn, saveCustomInto, verifiedNow, writeMockTool } from './customTools'
 import { SQL_CHEATSHEET, SQL_ITEMS, SQL_LESSONS, SQL_MANIFEST } from './sqlPack'
 
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '')
@@ -51,6 +53,7 @@ function seed(): void {
   }
   for (const p of [sql, ai, gen, ...INSTRUMENT_MOCK_PACKS]) packs.set(p.manifest.id, clone(p))
   for (const p of INSTRUMENT_MOCK_PACKS) progress.set(p.manifest.id, { packId: p.manifest.id, lessonsRead: [], items: {}, lastStudiedAt: null })
+  { const seed = PRACTICE_LOG_MOCK_SEED; practiceLog.set(seed.packId, clone(seed.entries)); photos.set(seed.packId, new Map(Object.entries(seed.photos))) }
 
   // AI pack progress: 5 lessons read, 17 items attempted, a few due.
   const p: PackProgress = { packId: ai.manifest.id, lessonsRead: AI_LESSONS.slice(0, 5).map((l) => l.id), items: {}, lastStudiedAt: iso(now() - 3 * 3600_000) }
@@ -319,6 +322,83 @@ function runJob(job: StudioJob, ms: number, onStep?: (i: number) => void, onDone
   emit(job)
   timers.set(job.id, window.setTimeout(tick, 300))
 }
+const sleep = (ms: number): Promise<void> => new Promise((r) => window.setTimeout(r, ms))
+
+/** Scripted custom-tool job: write -> scan -> live check (real) -> one repair -> save or preview. Mirrors src/main/studio/customInstrument.ts. */
+async function runToolJob(job: StudioJob, p: Pack, a: { toolId: CustomInstrument['id']; title: string; text: string; grading: CustomInstrument['grading']; current?: CustomInstrument; preview: boolean }): Promise<void> {
+  const S = { write: 0, scan: 1, live: 2, repair: 3, tool: 4, save: 5 }
+  const set = (k: keyof typeof S, state: StudioStep['state'], detail?: string): void => {
+    const st = job.steps[S[k]]
+    st.state = state
+    if (detail !== undefined) st.detail = detail
+    job.progress = job.steps.filter((x) => x.state === 'done' || x.state === 'failed').length / job.steps.length
+    emit(job)
+  }
+  const cancelled = (): boolean => jobs.find((j) => j.id === job.id)?.state === 'cancelled'
+  const marker = markerOf(a.text)
+  const make = (repaired: boolean): CustomInstrument => (a.current ? amendMockTool(a.current, a.text, marker, repaired) : writeMockTool(a.toolId, a.title, a.text, a.grading, marker, repaired))
+  const check = async (inst: CustomInstrument): Promise<{ problems: string[]; live?: Awaited<ReturnType<typeof liveCheck>> }> => {
+    set('scan', 'running')
+    await sleep(500)
+    const scan = validateCustomInstrumentHtml(inst.html).filter((i) => i.severity === 'error')
+    if (scan.length) {
+      set('scan', 'failed', `${scan[0].where}: ${scan[0].message}`)
+      set('live', 'pending', 'Waiting for the safety scan')
+      return { problems: scan.map((i) => i.message) }
+    }
+    set('scan', 'done', 'No forbidden constructs')
+    set('live', 'running')
+    const items = a.current ? p.items.filter((i) => i.type === 'instrument' && i.instrument === a.toolId).slice(0, 3).map((i) => (i as { config: unknown }).config) : []
+    const live = await liveCheck(inst, items)
+    if (!live.available) set('live', 'done', `Could not be live-checked (${live.notes[0] ?? 'no window'}); saved as unverified`)
+    else if (!live.ok) set('live', 'failed', live.failures[0])
+    else set('live', 'done', live.notes[0])
+    return { problems: live.available && !live.ok ? live.failures : [], live }
+  }
+  try {
+    job.state = 'running'
+    set('tool', 'running')
+    set('write', 'running')
+    await sleep(900)
+    if (cancelled()) return
+    let inst = make(false)
+    set('write', 'done', `${(inst.html.length / 1024).toFixed(1)} KB document`)
+    let r = await check(inst)
+    if (r.problems.length) {
+      set('repair', 'running', `Asking for a corrected version: ${r.problems[0].slice(0, 100)}`)
+      await sleep(900)
+      inst = make(true)
+      set('write', 'done', `${(inst.html.length / 1024).toFixed(1)} KB document (second version)`)
+      r = await check(inst)
+      if (r.problems.length) {
+        set('repair', 'failed', r.problems[0])
+        set('tool', 'failed', `The tool could not be made to work: ${r.problems[0]}`)
+        job.state = 'failed'; job.error = `The tool could not be made to work: ${r.problems[0]}`; job.endedAt = iso(now())
+        emit(job)
+        return
+      }
+      set('repair', 'done', 'The corrected version passed')
+    } else set('repair', 'done', 'Not needed')
+    if (cancelled()) return
+    const verified = r.live?.available ? verifiedNow(r.live.notes) : undefined
+    inst = { ...inst, ...(verified ? { verified } : {}) }
+    set('tool', 'done', verified ? 'Written and checked' : 'Written; not live-checked')
+    set('save', 'running')
+    await sleep(300)
+    if (a.preview) job.instrument = clone(inst)
+    else {
+      saveCustomInto(p, inst, a.current ? `Changed: ${a.text}` : undefined)
+      if (!p.manifest.instruments.some((u) => u.id === a.toolId)) p.manifest.instruments.push({ id: a.toolId, purpose: inst.description })
+      touch(p)
+    }
+    set('save', 'done', a.preview ? 'Ready to try' : a.current ? 'The new version is in place; the old one is kept so you can go back' : `${inst.title} added to the pack`)
+    job.state = 'done'; job.progress = 1; job.endedAt = iso(now())
+    emit(job)
+  } catch (e) {
+    job.state = 'failed'; job.error = e instanceof Error ? e.message : String(e); job.endedAt = iso(now())
+    emit(job)
+  }
+}
 function startGeneratingJob(packId: string): void {
   const job = makeJob('generate', 'Generating: Observability for on-call engineers', packId, [
     'Fetch sources', 'Module 1: The three signals · lessons', 'Module 1 · items', 'Module 2: Alerts that mean something · lessons', 'Module 2 · items', 'Module 3: Running an incident · lessons', 'Module 3 · items', 'Validate pack'
@@ -341,16 +421,18 @@ function sampleOutline(b: PackBrief): PackOutline {
   const drawing = /kolam|rangoli|pattern|draw|sketch|calligraph/i.test(t)
   const instruments: InstrumentUse[] = []
   if (numeric) instruments.push({ id: 'numeric', purpose: 'Work out quantities and check the number, with the working shown.' })
-  const customSpecs: PackOutline['customSpecs'] = drawing ? [{ id: 'custom:pattern-symmetry', title: 'Pattern symmetry checker', spec: 'A grid where the learner places dots and the tool shows the mirror and rotation lines of the pattern as they draw, then reports how symmetric it is.', grading: 'computed' }] : []
+  const music = /guitar|fretboard|chord|ukulele|bass|\bnotes?\b/i.test(t)
+  const customSpecs: PackOutline['customSpecs'] = music ? [{ id: 'custom:fretboard-note-finder', title: 'Fretboard note finder', spec: `Show a marked position on a guitar fretboard; the learner names the note. Checked by a fixed rule.${/\[fake:[a-z-]+\]/.exec(b.topic)?.[0] ? ' ' + /\[fake:[a-z-]+\]/.exec(b.topic)?.[0] : ''}`, grading: 'computed' }] : drawing ? [{ id: 'custom:pattern-symmetry', title: 'Pattern symmetry checker', spec: 'A grid where the learner places dots and the tool shows the mirror and rotation lines of the pattern as they draw, then reports how symmetric it is.', grading: 'computed' }] : []
   for (const c of customSpecs) instruments.push({ id: c.id as InstrumentUse['id'], purpose: c.title })
   const plan = (m: PackOutline['modules'][number]): PackOutline['modules'][number] => {
     if (m.id === 'in-practice' && numeric) m.itemPlan['instrument:numeric'] = 4
     if (m.id === 'in-practice' && drawing) m.itemPlan['instrument:custom:pattern-symmetry'] = 3
+    if (m.id === 'in-practice' && music) m.itemPlan['instrument:custom:fretboard-note-finder'] = 4
     return m
   }
   return {
     instruments, customSpecs,
-    title: t.length > 48 ? t.slice(0, 46) + '…' : t, subtitle: b.goal === 'interview' ? 'Interview preparation pack' : 'Skill-building pack', description: `A ${b.depth} pack on ${t}, drafted from your brief.`, icon: 'BookOpen', accent: '#7c3aed',
+    title: ((x) => (x.length > 48 ? x.slice(0, 46) + '…' : x))(t.replace(/\s*\[fake:[a-z-]+\]/g, '')), subtitle: b.goal === 'interview' ? 'Interview preparation pack' : 'Skill-building pack', description: `A ${b.depth} pack on ${t}, drafted from your brief.`, icon: 'BookOpen', accent: '#7c3aed',
     modules: [
       mod('foundations', 'Foundations', `The vocabulary and mental model of ${t}.`, ['Core concepts', 'How the pieces fit', 'Vocabulary you will be asked about'], { recall: 6, mcq: 4, explain: 3 }),
       plan(mod('in-practice', 'In practice', 'How it is used day to day.', ['A typical workflow', 'Configuration and defaults', 'Reading the logs'], { recall: 4, mcq: 4, sequence: 2, diagnose: 3 })),
@@ -386,7 +468,6 @@ function listUsedInstruments(p: Pack): void {
 const photos = new Map<string, Map<string, string>>()
 const practiceLog = new Map<string, PracticeEntry[]>()
 const scratch = new Map<string, unknown>()
-const NOT_YET = 'Custom instrument generation arrives with the custom-instrument builder'
 
 // ───────── the API ─────────
 export const studyMock: StudyApi = {
@@ -478,35 +559,55 @@ export const studyMock: StudyApi = {
   },
   getPracticePhoto: async (id, photoId) => wait(photos.get(id)?.get(photoId) ?? null),
   listPracticeLog: async (id) => wait([...(practiceLog.get(id) ?? [])].sort((a, b) => (a.at < b.at ? 1 : -1))),
+  deletePracticeEntry: async (id, entryId) => {
+    need(id)
+    const list = practiceLog.get(id) ?? []
+    const target = list.find((e) => e.id === entryId)
+    if (!target) throw new Error('That practice log entry no longer exists.')
+    const rest = list.filter((e) => e.id !== entryId)
+    const used = new Set(rest.flatMap((e) => e.photoIds))
+    let removedPhotos = 0
+    for (const pid of target.photoIds) if (!used.has(pid) && photos.get(id)?.delete(pid)) removedPhotos++
+    practiceLog.set(id, rest)
+    return wait({ removedPhotos })
+  },
   saveCustomInstrument: async (id, inst) => {
     const p = editable(id)
     if (!isCustomInstrumentId(inst.id)) throw new Error('id must look like custom:my-tool')
     const issues = validateCustomInstrumentHtml(inst.html).filter((i) => i.severity === 'error')
     if (issues.length) throw new Error(issues.map((i) => i.message).join('; '))
-    const k = p.customInstruments.findIndex((c) => c.id === inst.id)
-    if (k >= 0) p.customInstruments[k] = clone(inst)
-    else p.customInstruments.push(clone(inst))
-    if (!p.manifest.instruments.some((u) => u.id === inst.id)) p.manifest.instruments.push({ id: inst.id, purpose: inst.title })
+    saveCustomInto(p, inst)
+    if (!p.manifest.instruments.some((u) => u.id === inst.id)) p.manifest.instruments.push({ id: inst.id, purpose: inst.description || inst.title })
     touch(p)
     return wait(p)
   },
-  deleteCustomInstrument: async (id, instId) => {
+  deleteCustomInstrument: async (id, instId, deleteItems) => {
     const p = editable(id)
-    const users = p.items.filter((it) => it.type === 'instrument' && it.instrument === instId)
-    if (users.length) throw new Error(`Cannot delete this tool: ${users.length} item${users.length === 1 ? '' : 's'} use it ("${users[0].title}"). Delete or change those items first.`)
-    p.customInstruments = p.customInstruments.filter((c) => c.id !== instId)
-    p.manifest.instruments = p.manifest.instruments.filter((u) => u.id !== instId)
+    if (!p.customInstruments.some((c) => c.id === instId)) throw new Error(`Custom instrument not found: ${instId}`)
+    deleteCustomFrom(p, instId, deleteItems === true)
     touch(p)
     return wait(p)
   },
-  generateInstrument: async (id) => {
+  revertCustomInstrument: async (id, instId) => {
     const p = editable(id)
-    const job = makeJob('instrument', 'Write a custom tool', p.manifest.id, ['Write the tool'])
-    window.setTimeout(() => {
-      job.state = 'failed'; job.error = NOT_YET; job.endedAt = iso(now()); job.steps[0] = { ...job.steps[0], state: 'failed', detail: NOT_YET }
-      emit(job)
-    }, 500)
-    emit(job)
+    revertCustomIn(p, instId)
+    touch(p)
+    return wait(p)
+  },
+  verifyToolResult: async () => undefined,
+  onVerifyTool: () => () => undefined, // the preview runs the live check itself (mock/customTools.ts)
+  generateInstrument: async (id, spec, amendOf, opts) => {
+    const p = editable(id)
+    const text = String(spec ?? '').trim()
+    if (!text) throw new Error(amendOf ? 'Say what should change.' : 'Describe the tool you want.')
+    const current = amendOf ? (p.customInstruments.find((c) => c.id === amendOf) ?? (opts?.preview ? opts.base : undefined)) : undefined
+    if (amendOf && !current) throw new Error(`Tool not found: ${amendOf}`)
+    const grading = current?.grading ?? opts?.grading ?? 'self'
+    const title = current?.title ?? (opts?.title?.trim() || text.split(/\s+/).slice(0, 4).join(' '))
+    let toolId = current?.id ?? (`custom:${slug(title) || 'tool'}` as CustomInstrument['id'])
+    for (let n = 2; !current && p.customInstruments.some((c) => c.id === toolId); n++) toolId = `custom:${slug(title) || 'tool'}-${n}` as CustomInstrument['id']
+    const job = makeJob('instrument', `${amendOf ? 'Change' : 'Write'} tool: ${title}`.slice(0, 80), p.manifest.id, [`${title} · Write`, `${title} · Scan`, `${title} · Live check`, `${title} · Repair`, `Tool: ${title}`, opts?.preview ? 'Prepare the preview' : 'Save into the pack'])
+    void runToolJob(job, p, { toolId, title, text, grading, current, preview: opts?.preview === true })
     return wait(job)
   },
   instrumentCatalog: async (): Promise<InstrumentInfo[]> => wait([INSTRUMENT_INFO.sql, ...listInstruments().map((i) => INSTRUMENT_INFO[i.id])]),
@@ -551,6 +652,12 @@ export const studyMock: StudyApi = {
     pr.items[itemId] = state
     pr.lastStudiedAt = iso(now())
     bumpDay({ itemsAnswered: 1, minutes: 1 })
+    if (item.type === 'instrument' && (item.instrument === 'procedure' || item.instrument === 'practice-log') && payload.type === 'instrument') {
+      const sub = (payload.submission ?? {}) as { photoIds?: unknown; notes?: unknown }
+      const list = practiceLog.get(id) ?? []
+      list.push({ id: Math.random().toString(16).slice(2, 18), itemId, at: iso(now()), photoIds: Array.isArray(sub.photoIds) ? sub.photoIds.filter((x): x is string => typeof x === 'string') : [], notes: typeof sub.notes === 'string' ? sub.notes : '', score: g.score, feedbackMd: g.feedbackMd })
+      practiceLog.set(id, list)
+    }
     const out: GradeOutcome = { itemId, ...g, state }
     return wait(out, g.gradedBy === 'ai' ? 900 : 120)
   },
@@ -638,13 +745,53 @@ export const studyMock: StudyApi = {
     const mods = outline.modules.map((m, i) => ({ id: m.id, title: m.title, summary: m.summary, order: i + 1 }))
     const pack: Pack = { manifest: { schema: 1, id, title: outline.title, subtitle: outline.subtitle, description: outline.description, goal: brief.goal, origin: 'generated', capabilities: [], instruments: clone(outline.instruments), accent: outline.accent, icon: outline.icon, createdAt: iso(now()), updatedAt: iso(now()), version: 1, brief, modules: mods }, lessons: [], items: [], cheatsheet: [], customInstruments: [] }
     packs.set(id, pack); progress.set(id, { packId: id, lessonsRead: [], items: {}, lastStudiedAt: null })
-    const labels = ['Fetch sources', ...outline.modules.flatMap((m) => [`${m.title} · lessons`, `${m.title} · items`]), 'Validate pack']
+    const specs = outline.customSpecs ?? []
+    const labels = ['Fetch sources', ...specs.flatMap((c) => [`${c.title} · Write`, `${c.title} · Scan`, `${c.title} · Live check`, `${c.title} · Repair`, `Tool: ${c.title}`]), ...outline.modules.flatMap((m) => [`${m.title} · lessons`, `${m.title} · items`]), 'Validate pack']
     const job = makeJob('generate', `Generating: ${outline.title}`, id, labels)
+    const failedTools = new Set<string>()
+    const toolSteps = specs.length * 5
     runJob(job, 1500, (i) => {
-      const m = outline.modules[Math.floor((i - 1) / 2)]
-      if (!m || i === 0) return
-      if ((i - 1) % 2 === 0) m.lessons.forEach((l, k) => pack.lessons.push({ id: `${m.id}-${k + 1}`, moduleId: m.id, order: k + 1, title: l.title, minutes: l.minutes, difficulty: 'basic', bodyMd: `## ${l.title}\n\n${l.summary}\n\n(Preview mode: placeholder body.)`, keyPoints: ['Key point one', 'Key point two', 'Key point three'], sources: [], verified: false }))
-      else Object.entries(m.itemPlan).forEach(([t, n]) => { if (t.startsWith('instrument:')) return; for (let k = 0; k < Math.min(n ?? 0, 2); k++) pack.items.push({ id: `${m.id}-${t}-${k}`, type: 'recall', moduleId: m.id, difficulty: 'basic', tags: [t], title: `${m.title}: card ${pack.items.length + 1}`, promptMd: `Question about ${m.title}?`, answerMd: 'Answer.' }) })
+      if (i === 0) return
+      if (i <= toolSteps) {
+        if ((i - 1) % 5 !== 4) return // the last step of a tool's group: write it now
+        const c = specs[Math.floor((i - 1) / 5)]
+        const base = i - 5 // write, scan, live check, repair, then the tool's own step
+        const marker = markerOf(c.spec)
+        const tool = writeMockTool(c.id as CustomInstrument['id'], c.title, c.spec, c.grading, marker, marker === 'always-fail' ? false : true)
+        if (marker === 'always-fail') {
+          failedTools.add(c.id)
+          job.steps[base + 4].state = 'failed'; job.steps[base + 4].detail = "The tool could not be made to work: the safety scan found fetch(). The practice for this tool's modules will use standard question types instead."
+          job.steps[base + 1].state = 'failed'; job.steps[base + 1].detail = 'The tool uses fetch(): custom tools cannot use the network.'
+          job.steps[base + 2].detail = 'Waiting for the safety scan'; job.steps[base + 3].state = 'failed'; job.steps[base + 3].detail = 'The corrected version failed the same rule'
+          pack.manifest.instruments = pack.manifest.instruments.filter((u) => u.id !== c.id)
+        } else {
+          pack.customInstruments.push({ ...tool, verified: verifiedNow(['Loaded with 3 configs; no errors; rendered; selfTest passed']) })
+          job.steps[base + 4].detail = `${tool.title} written and checked`
+          job.steps[base + 1].detail = 'No forbidden constructs'; job.steps[base + 2].detail = 'Passed'
+          job.steps[base + 3].detail = marker ? 'The corrected version passed' : 'Not needed'
+        }
+        touch(pack)
+        return
+      }
+      const mi = Math.floor((i - 1 - toolSteps) / 2)
+      const m = outline.modules[mi]
+      if (!m) return
+      if ((i - 1 - toolSteps) % 2 === 0) m.lessons.forEach((l, k) => pack.lessons.push({ id: `${m.id}-${k + 1}`, moduleId: m.id, order: k + 1, title: l.title, minutes: l.minutes, difficulty: 'basic', bodyMd: `## ${l.title}\n\n${l.summary}\n\n(Preview mode: placeholder body.)`, keyPoints: ['Key point one', 'Key point two', 'Key point three'], sources: [], verified: false }))
+      else {
+        Object.entries(m.itemPlan).forEach(([t, n]) => {
+          if (t.startsWith('instrument:')) {
+            const tid = t.slice('instrument:'.length)
+            if (failedTools.has(tid)) { // never a hole: standard questions for a tool that could not be written
+              for (let k = 0; k < Math.min(n ?? 0, 3); k++) pack.items.push({ id: `${m.id}-fb-${k}`, type: 'explain', moduleId: m.id, difficulty: 'basic', tags: ['fallback'], title: `${m.title}: explain ${k + 1}`, promptMd: `Explain a key idea of ${m.title}.`, rubric: [{ point: 'States the mechanism', weight: 1 }], modelAnswerMd: 'A model answer.', followUps: [], personal: false })
+              return
+            }
+            const tool = pack.customInstruments.find((c) => c.id === tid)
+            if (tool) for (let k = 0; k < Math.min(n ?? 0, 4); k++) pack.items.push({ id: `${m.id}-${tid.slice(7)}-${k}`, type: 'instrument', instrument: tool.id, moduleId: m.id, difficulty: 'basic', tags: [], title: `${tool.title} ${k + 1}`, promptMd: `Do the ${tool.title} task.`, config: (tool.exampleConfigs ?? [{}])[k % Math.max(1, tool.exampleConfigs?.length ?? 1)] ?? {} })
+            return
+          }
+          for (let k = 0; k < Math.min(n ?? 0, 2); k++) pack.items.push({ id: `${m.id}-${t}-${k}`, type: 'recall', moduleId: m.id, difficulty: 'basic', tags: [t], title: `${m.title}: card ${pack.items.length + 1}`, promptMd: `Question about ${m.title}?`, answerMd: 'Answer.' })
+        })
+      }
       touch(pack)
     })
     return wait(job)

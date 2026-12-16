@@ -2,6 +2,8 @@
 // schema-valid JSON for every prompt the app sends, so the whole app can be driven headlessly without an AI engine.
 // It never runs in normal use: nothing sets the variable.
 
+import { fakeCustomItem, fakeToolReply, isToolPrompt } from '../studio/fakeTool'
+
 export const fakeLlmEnabled = (): boolean => process.env['STUDY_FAKE_LLM'] === '1'
 
 const BODY = '## Overview\n' + 'This lesson explains the mechanism step by step, with a small worked example. '.repeat(30)
@@ -12,11 +14,37 @@ let n = 0
  * An instrument builder adds its line here so Pack Studio can be driven end to end without an engine.
  */
 export const FAKE_INSTRUMENT_ITEMS: Record<string, (n: number) => { config: unknown; rubric?: { point: string; weight: number }[]; modelAnswerMd?: string }> = {
-  numeric: (n) => ({ config: { answer: 10 * n, tolerance: { abs: 0.5 }, unit: 'g', workedSolutionMd: `${n} x 10 = ${10 * n}.` } })
-  // code: () => ({ config: { ... } }),   SLOT: code builder
-  // canvas: () => ({ config: { ... } }), SLOT: canvas builder
-  // procedure: ...                       SLOT: procedure builder
-  // 'practice-log': ...                  SLOT: practice-log builder
+  numeric: (n) => ({ config: { answer: 10 * n, tolerance: { abs: 0.5 }, unit: 'g', workedSolutionMd: `${n} x 10 = ${10 * n}.` } }),
+  code: (n) => ({
+    config: {
+      language: 'python',
+      starter: 'def double(x):\n    # return x times two\n    pass\n',
+      solution: 'def double(x):\n    return x * 2\n',
+      entry: 'double',
+      tests: [
+        { name: 'small number', args: [n], expected: 2 * n },
+        { name: 'zero', args: [0], expected: 0 },
+        { name: 'negative number', args: [-3], expected: -6, hidden: true }
+      ]
+    },
+    modelAnswerMd: 'Multiply the argument by two and return it.'
+  }),
+  canvas: () => ({ config: { grid: { kind: 'square', rows: [3, 3, 3] }, task: 'trace', snap: 'dots', reference: [{ points: [[1, 0], [2, 1], [1, 2], [0, 1]], closed: true }], symmetry: 'rot-4' } }),
+  procedure: (n) => ({
+    config: {
+      title: `Fake recipe ${n}`,
+      yield: { amount: 4, unit: 'rolls' },
+      scalable: true,
+      ingredients: [{ name: 'Flour', qty: 200, unit: 'g', base: true }, { name: 'Water', qty: 140, unit: 'g' }, { name: 'Salt', qty: 4, unit: 'g' }],
+      steps: [{ text: 'Mix the flour, water and salt.', checkpoint: 'No dry flour is left.' }, { text: 'Rest the dough.', timerSeconds: 600, passive: true }, { text: 'Shape and bake.' }]
+    },
+    rubric: [{ point: 'The result is evenly cooked', weight: 1 }, { point: 'The shape is even', weight: 1 }]
+  }),
+  'practice-log': () => ({
+    config: { photo: 'required', guidanceMd: 'Photograph the result in daylight and add one line about what you would change.' },
+    rubric: [{ point: 'The result is evenly coloured', weight: 2 }, { point: 'The note names one change for next time', weight: 1 }],
+    modelAnswerMd: 'An even colour and a specific next step.'
+  })
 }
 
 function item(type: string, lessonId?: string): Record<string, unknown> {
@@ -46,12 +74,15 @@ export function fakeComplete(system: string, user: string): string {
   if (u.includes('Draft the OUTLINE')) {
     const topic = u.match(/^Topic: (.+)/m)?.[1]?.trim() || 'Fake topic'
     const tools = /^- numeric: /m.test(u)
+    // a topic with [fake:tool] (or [fake:tool-scan-fail], [fake:tool-always-fail] ...) plans one custom tool, see studio/fakeTool.ts
+    const toolMark = /\[fake:tool(?:-([a-z-]+))?\]/.exec(topic)
+    const custom = toolMark ? [{ id: 'fretboard', title: 'Fretboard note finder', spec: `Show a marked position on a guitar fretboard; the learner names the note.${toolMark[1] ? ` [fake:${toolMark[1]}]` : ''}`, grading: 'computed' }] : []
     return JSON.stringify({
-      ...(tools ? { instruments: [{ id: 'numeric', purpose: 'Check the arithmetic in the exercises.' }], customSpecs: [] } : {}),
-      title: topic.slice(0, 48), subtitle: 'Drafted by the fake engine', description: 'A small pack for testing.', icon: 'BookOpen', accent: '#7c3aed',
+      ...(tools || custom.length ? { instruments: tools ? [{ id: 'numeric', purpose: 'Check the arithmetic in the exercises.' }] : [], customSpecs: custom } : {}),
+      title: topic.replace(/\s*\[fake:[a-z-]+\]/g, '').slice(0, 48), subtitle: 'Drafted by the fake engine', description: 'A small pack for testing.', icon: 'BookOpen', accent: '#7c3aed',
       modules: [
         { id: 'basics', title: 'Basics', summary: 'The first ideas.', lessons: [{ title: 'First idea', summary: 'x', minutes: 5 }, { title: 'Second idea', summary: 'y', minutes: 5 }], itemPlan: { recall: 2, mcq: 1, explain: 1 } },
-        { id: 'practice', title: 'Practice', summary: 'Using it.', lessons: [{ title: 'Using it', summary: 'z', minutes: 5 }], itemPlan: { diagnose: 1, sequence: 1, explain: 1, ...(tools ? { 'instrument:numeric': 2 } : {}) } }
+        { id: 'practice', title: 'Practice', summary: 'Using it.', lessons: [{ title: 'Using it', summary: 'z', minutes: 5 }], itemPlan: { diagnose: 1, sequence: 1, explain: 1, ...(tools ? { 'instrument:numeric': 2 } : {}), ...(custom.length ? { 'instrument:custom:fretboard': 3 } : {}) } }
       ]
     })
   }
@@ -60,12 +91,13 @@ export function fakeComplete(system: string, user: string): string {
     const titles = [...u.matchAll(/^\d+\. "(.+?)" - /gm)].map((m) => m[1])
     return JSON.stringify({ lessons: (titles.length ? titles : ['Rewritten lesson']).map((t) => ({ title: t, minutes: 5, difficulty: 'basic', bodyMd: BODY, keyPoints: ['Point one', 'Point two', 'Point three'], sources: [] })) })
   }
+  if (isToolPrompt(u)) return fakeToolReply(u) // custom tools: src/main/studio/fakeTool.ts
   const gen = /Write exactly (\d+) practice items that use the instrument "([^"]+)"/.exec(u)
   if (gen) {
     const make = FAKE_INSTRUMENT_ITEMS[gen[2]]
     const lessonIds = [...u.matchAll(/^- ([a-z0-9-]+): .+ :: /gm)].map((m) => m[1])
     const items = Array.from({ length: Number(gen[1]) }, (_, i) => {
-      const f = make ? make(++n) : { config: {} }
+      const f = make ? make(++n) : gen[2].startsWith('custom:') ? fakeCustomItem(u, ++n) : { config: {} }
       return { type: 'instrument', instrument: gen[2], title: `Fake ${gen[2]} item ${n}`, difficulty: 'intermediate', tags: ['fake'], promptMd: `Do the ${gen[2]} task number ${n}.`, ...(lessonIds.length ? { lessonId: lessonIds[i % lessonIds.length] } : {}), ...f }
     })
     return JSON.stringify({ items })

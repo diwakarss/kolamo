@@ -1,0 +1,77 @@
+[
+  {
+    "key": "fretboard",
+    "file": "fretboard-note.html",
+    "id": "custom:fretboard-note",
+    "grading": "computed",
+    "exampleConfigs": [
+      {
+        "string": 3,
+        "fret": 5
+      },
+      {
+        "string": 1,
+        "fret": 3
+      },
+      {
+        "string": 6,
+        "fret": 7
+      }
+    ]
+  },
+  {
+    "key": "sort",
+    "file": "sort-cards.html",
+    "id": "custom:sort-cards",
+    "grading": "judged",
+    "exampleConfigs": [
+      {
+        "prompt": "Sort the animals.",
+        "categories": [
+          "Mammals",
+          "Birds"
+        ],
+        "cards": [
+          "Whale",
+          "Eagle",
+          "Bat",
+          "Owl"
+        ]
+      },
+      {
+        "prompt": "Which are fruit and which are vegetables, in cooking?",
+        "categories": [
+          "Fruit",
+          "Vegetable"
+        ],
+        "cards": [
+          "Apple",
+          "Carrot",
+          "Pear"
+        ]
+      }
+    ]
+  },
+  {
+    "key": "ratio",
+    "file": "ratio-explorer.html",
+    "id": "custom:ratio-explorer",
+    "grading": "self",
+    "exampleConfigs": [
+      {
+        "a": 3,
+        "b": 2,
+        "nameA": "flour",
+        "nameB": "water",
+        "caption": "Slide to scale the recipe."
+      },
+      {
+        "a": 5,
+        "b": 3,
+        "nameA": "red",
+        "nameB": "blue",
+        "caption": "Mix paint in a fixed ratio."
+      }
+    ]
+  }
+]

@@ -1,0 +1,171 @@
+[
+  {
+    "id": "start-here",
+    "moduleId": "dots-and-lines",
+    "order": 1,
+    "title": "Start here: a small starter pack",
+    "minutes": 5,
+    "difficulty": "basic",
+    "bodyMd": "**Please read this first.** This is a *starter pack*. Its patterns are simple geometric designs that the app's authors could define exactly and check by program. It is not written by a kolam practitioner, it does not teach the tradition, and none of the patterns here should be taken as traditional designs. If you know kolam, the best use of this pack is to add real patterns to it: open the pack editor, make a copy of this pack, and use **Draw the reference** to draw a design once. The app turns it into stroke-by-stroke playback and into trace, reproduce and complete exercises.\n\n## What the sources say\n\nThe Wikipedia article on kolam describes it as geometric line drawings made of straight lines, curves and loops around a grid of dots, and it calls a dot a *pulli*. It lists several kinds of pattern. In one, a single stroke runs once around each dot and comes back to where it started; in another, strokes connect the dots. It also says symmetry is emphasised, and the Wikipedia article on rangoli says the Tamil kolam prizes symmetry, complexity and precision. That is all this pack takes from those pages.\n\n## What the pack teaches instead\n\nThe exercises use the dot grid as a drawing surface for plain geometry:\n\n1. **Dots and lines.** Count the dots in each row, then join dots with straight lines.\n2. **Loops around dots.** Draw closed lines that go around one dot, or around a group of dots.\n3. **Symmetry.** Make a pattern look the same after a mirror or a turn, and see how the app measures that.\n\nHere is a first playback. Press **Play** and watch the order the strokes are drawn in.\n\n```instrument\n{\"instrument\":\"canvas\",\"caption\":\"A diamond joining the middle dots of the four sides.\",\"config\":{\"grid\":{\"kind\":\"square\",\"rows\":[3,3,3]},\"steps\":[[{\"points\":[[1,0],[2,1]]}],[{\"points\":[[2,1],[1,2]]}],[{\"points\":[[1,2],[0,1]]}],[{\"points\":[[0,1],[1,0]]}]],\"symmetry\":\"rot-4\"}}\n```\n\nEvery lesson in this pack is marked as not yet verified. The patterns were checked by program for exact positions and symmetry, but nobody who practises kolam has reviewed them.",
+    "keyPoints": [
+      "This is a starter pack of simple geometric patterns on dot grids, not a course in traditional kolam.",
+      "Wikipedia describes kolam as line drawings of straight lines, curves and loops around a grid of dots; the dot is called a pulli.",
+      "Traditional designs should be added by someone who knows them, using the pack editor to draw them once.",
+      "You will practise three skills: joining dots, going around dots, and keeping a pattern symmetric."
+    ],
+    "sources": [
+      {
+        "title": "Kolam (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/Kolam",
+        "reachable": true,
+        "checkedAt": "2026-12-16T00:00:00.000Z"
+      },
+      {
+        "title": "Rangoli (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/Rangoli",
+        "reachable": true,
+        "checkedAt": "2026-12-16T00:00:00.000Z"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "reading-the-grid",
+    "moduleId": "dots-and-lines",
+    "order": 2,
+    "title": "Reading a dot grid",
+    "minutes": 5,
+    "difficulty": "basic",
+    "bodyMd": "A grid in this app is described by how many dots each row has, from the top row down. A square grid of three rows of three dots is `3, 3, 3`. A diamond is `1, 3, 5, 3, 1`: one dot at the top, then three, then five in the middle row, then back down. The rows are centred on the widest row, so every dot of the diamond sits on a regular square lattice. Add the row counts to find the number of dots: 1 + 3 + 5 + 3 + 1 is 13.\n\n## Coordinates\n\nThe app measures positions in grid units, where one step from a dot to the next dot in its row is 1. The first dot of the first row is (0, 0). The x number grows to the right and the y number grows **downwards**, like a page. In the diamond the top dot is at (2, 0), the middle row runs from (0, 2) to (4, 2) and the bottom dot is at (2, 4). You never type coordinates when you draw; they matter when you write a pattern in the editor, and they are how the app compares your drawing with a reference.\n\n## Where the pen goes\n\nEach exercise says how the pen behaves:\n\n- **Snap to dots**: your line jumps from dot to dot. Drag from one dot to another, or use the keyboard: Tab to the board, arrow keys move a cursor between dots, Enter starts a stroke and adds a point, Escape ends it.\n- **Snap to dots and the points between them**: the pen also lands on midpoints, which is how a loop gets half a step away from a dot.\n- **Free**: a pen with no snapping, like drawing with a finger or a stylus.\n\nWatch the diamond being drawn on its grid, one line at a time.\n\n```instrument\n{\"instrument\":\"canvas\",\"caption\":\"The diamond grid, with an outer and an inner diamond.\",\"config\":{\"grid\":{\"kind\":\"square\",\"rows\":[1,3,5,3,1]},\"steps\":[[{\"points\":[[2,0],[3,1],[4,2],[3,3],[2,4],[1,3],[0,2],[1,1]],\"closed\":true}],[{\"points\":[[2,1],[3,2],[2,3],[1,2]],\"closed\":true}]],\"symmetry\":\"rot-4\"}}\n```",
+    "keyPoints": [
+      "Rows are listed from top to bottom; each number is how many dots that row has.",
+      "Rows are centred on the widest row, so 1, 3, 5, 3, 1 makes a diamond of 13 dots.",
+      "The first dot is at (0, 0); x grows to the right and y grows downwards.",
+      "In the exercises, \"snap to dots\" means the pen jumps from dot to dot."
+    ],
+    "sources": [],
+    "verified": false
+  },
+  {
+    "id": "straight-lines",
+    "moduleId": "dots-and-lines",
+    "order": 3,
+    "title": "Straight lines between dots",
+    "minutes": 6,
+    "difficulty": "basic",
+    "bodyMd": "The simplest patterns join dots with straight lines. On a 3 by 3 grid you can already make a square frame, a diamond joining the middle dots of the four sides, and a cross. Put the square and the diamond together and you get an envelope shape.\n\nThe app compares your drawing with the reference by overlap, so the order and direction of your strokes do not matter, only where the lines end up. A good order still helps you remember a pattern: finish one shape before starting the next, and keep moving in one direction (clockwise or anticlockwise).\n\n## Stroke order\n\nWatch the square frame first, then the envelope. Notice that each side is a separate stroke. In the exercises you can draw a side as one stroke or as several, as long as the lines end up in the right place.\n\n```instrument\n{\"instrument\":\"canvas\",\"caption\":\"The square frame, one side at a time.\",\"config\":{\"grid\":{\"kind\":\"square\",\"rows\":[3,3,3]},\"steps\":[[{\"points\":[[0,0],[2,0]]}],[{\"points\":[[2,0],[2,2]]}],[{\"points\":[[2,2],[0,2]]}],[{\"points\":[[0,2],[0,0]]}]],\"symmetry\":\"rot-4\"}}\n```\n\n```instrument\n{\"instrument\":\"canvas\",\"caption\":\"The envelope: a square frame with a diamond inside.\",\"config\":{\"grid\":{\"kind\":\"square\",\"rows\":[3,3,3]},\"steps\":[[{\"points\":[[0,0],[2,0]]}],[{\"points\":[[2,0],[2,2]]}],[{\"points\":[[2,2],[0,2]]}],[{\"points\":[[0,2],[0,0]]}],[{\"points\":[[1,0],[2,1]]}],[{\"points\":[[2,1],[1,2]]}],[{\"points\":[[1,2],[0,1]]}],[{\"points\":[[0,1],[1,0]]}]],\"symmetry\":\"rot-4\"}}\n```\n\n## A habit that helps\n\nBefore you draw, say the pattern in words: \"square round the outside, then a diamond joining the middle of each side\". After you draw, check every dot you meant to touch. If you get stuck during an exercise, the **Show next stroke** button plays the next stroke you have not drawn yet.",
+    "keyPoints": [
+      "A stroke is one pen-down to pen-up movement; a pattern is a list of strokes in a drawing order.",
+      "Square frames, diamonds and crosses use only straight lines between dots.",
+      "Drawing order does not change the score, but a good order is easier to remember.",
+      "Use \"Show next stroke\" if you forget what comes next."
+    ],
+    "sources": [],
+    "verified": false
+  },
+  {
+    "id": "nested-shapes",
+    "moduleId": "dots-and-lines",
+    "order": 4,
+    "title": "Shapes inside shapes",
+    "minutes": 6,
+    "difficulty": "intermediate",
+    "bodyMd": "With four rows of four dots you can draw a square inside a square: the outer square joins the corner dots and the inner one joins the four dots in the middle. On the diamond grid the outer shape is a diamond made of eight diagonal lines, and the inner one joins the dots one step in from each point.\n\n## Reading a nested pattern\n\nLook for the outside first, then work inwards. In the diamond below, the outer diamond passes through eight dots: the top, the bottom, the two ends of the middle row and the four dots between them. The inner diamond passes through the four dots next to the centre dot.\n\n```instrument\n{\"instrument\":\"canvas\",\"caption\":\"The diamond grid, with an outer and an inner diamond.\",\"config\":{\"grid\":{\"kind\":\"square\",\"rows\":[1,3,5,3,1]},\"steps\":[[{\"points\":[[2,0],[3,1],[4,2],[3,3],[2,4],[1,3],[0,2],[1,1]],\"closed\":true}],[{\"points\":[[2,1],[3,2],[2,3],[1,2]],\"closed\":true}]],\"symmetry\":\"rot-4\"}}\n```\n\n## Zigzags\n\nA zigzag is a single stroke that turns at dots. On a 4 by 4 grid the zigzag goes from the bottom left up to the second dot of the top row, down to the third dot of the bottom row, and up to the top right. Because it is one continuous stroke you can draw it without lifting the pen.\n\n```instrument\n{\"instrument\":\"canvas\",\"caption\":\"A zigzag: one line that turns at dots.\",\"config\":{\"grid\":{\"kind\":\"square\",\"rows\":[4,4,4,4]},\"steps\":[[{\"points\":[[0,3],[1,0]]}],[{\"points\":[[1,0],[2,3]]}],[{\"points\":[[2,3],[3,0]]}]],\"symmetry\":\"rot-2\"}}\n```\n\nIn the **complete** exercises some strokes are already drawn and locked in grey. You add the rest. The score counts the locked strokes and yours together.",
+    "keyPoints": [
+      "A bigger grid lets you nest one shape inside another.",
+      "On a diamond grid, shapes built from diagonal lines go through the dots of the rows above and below.",
+      "Zigzags are one stroke that changes direction at dots.",
+      "Complete exercises lock part of the drawing; add only the missing strokes."
+    ],
+    "sources": [],
+    "verified": false
+  },
+  {
+    "id": "going-around-a-dot",
+    "moduleId": "loops-around-dots",
+    "order": 5,
+    "title": "Going around a dot",
+    "minutes": 6,
+    "difficulty": "intermediate",
+    "bodyMd": "Until now the lines joined dots. A loop does something different: it goes *around* a dot without touching it. The Wikipedia article on kolam lists a kind of pattern in which a stroke runs once around each dot and returns to its starting point, so the loop idea is a real part of the topic. The loops in this pack are plain closed curves chosen so the app can check them exactly; they are not claimed to be traditional designs.\n\n## One small loop\n\nTake a dot. Mark the four points half a step above, to the right of, below and to the left of it. A smooth closed curve through those four points circles the dot. In the exercises the pen can land on those half-step points: choose \"snap to dots and the points between them\", tap or drag through the four points and let the curve smoothing round them off (the curve button in the toolbar). You can also draw freehand.\n\n## Four loops on a 2 by 2 grid\n\nFour dots, four loops. Neighbouring loops touch at the point halfway between their dots.\n\n```instrument\n{\"instrument\":\"canvas\",\"caption\":\"Four small loops, one round each dot.\",\"config\":{\"grid\":{\"kind\":\"square\",\"rows\":[2,2]},\"steps\":[[{\"points\":[[0,-0.5],[0.5,0],[0,0.5],[-0.5,0]],\"closed\":true,\"curve\":true}],[{\"points\":[[1,-0.5],[1.5,0],[1,0.5],[0.5,0]],\"closed\":true,\"curve\":true}],[{\"points\":[[1,0.5],[1.5,1],[1,1.5],[0.5,1]],\"closed\":true,\"curve\":true}],[{\"points\":[[0,0.5],[0.5,1],[0,1.5],[-0.5,1]],\"closed\":true,\"curve\":true}]],\"symmetry\":\"rot-4\"}}\n```\n\n## How the app checks loops\n\nBesides the overlap score, the app counts which dots lie inside a closed line. If a dot you should have gone around is left outside, the feedback says so (\"2 dots are not enclosed\"). A line whose two ends meet counts as closed, so a freehand circle that is nearly shut still works.",
+    "keyPoints": [
+      "A loop is a closed line; a dot is enclosed when it lies inside a loop.",
+      "Wikipedia lists a kind of kolam where a stroke runs around each dot and returns to its start.",
+      "In these exercises a loop goes round a dot at half a step from it, through the points between dots.",
+      "The app tells you how many dots are not enclosed."
+    ],
+    "sources": [
+      {
+        "title": "Kolam (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/Kolam",
+        "reachable": true,
+        "checkedAt": "2026-12-16T00:00:00.000Z"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "one-loop-many-dots",
+    "moduleId": "loops-around-dots",
+    "order": 6,
+    "title": "One loop around many dots",
+    "minutes": 5,
+    "difficulty": "intermediate",
+    "bodyMd": "A loop can go around several dots at once. Around three dots in a row it is a pill shape; around a plus shape of five dots it is a rounded diamond; around a 3 by 3 block it is a rounded square.\n\n## Choosing points for a ring\n\nImagine the group of dots and put points half a step outside it. For the five dots of the plus the four extreme points are above the top dot, right of the right dot, below the bottom dot and left of the left dot. A smooth closed curve through them is a ring that encloses all five. For a block of nine dots, four points would cut the corners, so use eight: the four sides and the four corners, each half a step out.\n\n```instrument\n{\"instrument\":\"canvas\",\"caption\":\"A ring round five dots.\",\"config\":{\"grid\":{\"kind\":\"square\",\"rows\":[1,3,1]},\"steps\":[[{\"points\":[[1,-0.5],[2.5,1],[1,2.5],[-0.5,1]],\"closed\":true,\"curve\":true}]],\"symmetry\":\"rot-4\"}}\n```\n\n```instrument\n{\"instrument\":\"canvas\",\"caption\":\"A ring round nine dots.\",\"config\":{\"grid\":{\"kind\":\"square\",\"rows\":[3,3,3]},\"steps\":[[{\"points\":[[0.5,-0.5],[1.5,-0.5],[2.5,0.5],[2.5,1.5],[1.5,2.5],[0.5,2.5],[-0.5,1.5],[-0.5,0.5]],\"closed\":true,\"curve\":true}]],\"symmetry\":\"rot-4\"}}\n```\n\n## Measuring yourself\n\nWith the pen set to *free* you can draw the ring in one go. The overlap score is forgiving about small wobbles, but the enclosed-dot check is strict: every dot the reference ring goes around must be inside yours. If your ring cuts across a dot, the feedback tells you how many dots were left out.",
+    "keyPoints": [
+      "A single closed line can enclose a whole group of dots.",
+      "Keep the loop about half a step outside the outermost dots.",
+      "Round shapes need more points than straight ones: four points make a diamond-like ring, eight an even circle.",
+      "A freehand loop is judged by overlap, so a small wobble does not matter."
+    ],
+    "sources": [],
+    "verified": false
+  },
+  {
+    "id": "mirror-and-turn",
+    "moduleId": "symmetry",
+    "order": 7,
+    "title": "Symmetry: mirror and turn",
+    "minutes": 7,
+    "difficulty": "intermediate",
+    "bodyMd": "Both Wikipedia pages that this pack cites say that symmetry matters in kolam: the kolam article says it emphasises symmetry, and the rangoli article says the Tamil kolam prizes symmetry, complexity and precision. In this pack symmetry is a measurable property of a drawing on a grid.\n\n## Four kinds\n\n- **Mirror left to right**: fold along a vertical line through the centre; the two halves match.\n- **Mirror top to bottom**: fold along a horizontal line through the centre.\n- **Half-turn**: turn the drawing 180 degrees about the centre and it looks the same.\n- **Quarter-turn**: turn it 90 degrees and it looks the same. A square frame, a diamond and a pinwheel all have this.\n\nThe centre is the middle of the grid, which is not always a dot: on a 4 by 4 grid it is the middle of the central square.\n\n```instrument\n{\"instrument\":\"canvas\",\"caption\":\"The tent: the left and right halves mirror each other.\",\"config\":{\"grid\":{\"kind\":\"square\",\"rows\":[3,3,3]},\"steps\":[[{\"points\":[[0,2],[1,0]]}],[{\"points\":[[1,0],[2,2]]}],[{\"points\":[[2,2],[0,2]]}]],\"symmetry\":\"mirror-v\"}}\n```\n\n```instrument\n{\"instrument\":\"canvas\",\"caption\":\"The pinwheel: one arm turned by a quarter-turn three times.\",\"config\":{\"grid\":{\"kind\":\"square\",\"rows\":[3,3,3]},\"steps\":[[{\"points\":[[0,0],[1,0],[2,1]]}],[{\"points\":[[2,0],[2,1],[1,2]]}],[{\"points\":[[2,2],[1,2],[0,1]]}],[{\"points\":[[0,2],[0,1],[1,0]]}]],\"symmetry\":\"rot-4\"}}\n```\n\n```instrument\n{\"instrument\":\"canvas\",\"caption\":\"The hourglass: it looks the same after a half-turn.\",\"config\":{\"grid\":{\"kind\":\"square\",\"rows\":[3,3,3]},\"steps\":[[{\"points\":[[0,0],[2,0]]}],[{\"points\":[[2,0],[0,2]]}],[{\"points\":[[0,2],[2,2]]}],[{\"points\":[[2,2],[0,0]]}]],\"symmetry\":\"rot-2\"}}\n```\n\n## How the app measures it\n\nIt makes the transformed copy of your drawing and overlaps it with the original: 100% means the two match exactly. The symmetry number appears next to your score and in the feedback, and it does not change whether you pass. While you draw, a live symmetry number shows under the board. Some exercises offer a **mirror my strokes** switch that draws the mirror copy as you draw; it is off unless the exercise allows it, because copying the symmetry by hand is usually the point.",
+    "keyPoints": [
+      "A mirror line makes the left side match the right (or the top match the bottom).",
+      "A half-turn and a quarter-turn turn the whole drawing about the centre of the grid.",
+      "The app measures symmetry by overlapping your drawing with its own mirror image or turned copy.",
+      "Symmetry is reported separately from the score."
+    ],
+    "sources": [
+      {
+        "title": "Kolam (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/Kolam",
+        "reachable": true,
+        "checkedAt": "2026-12-16T00:00:00.000Z"
+      },
+      {
+        "title": "Rangoli (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/Rangoli",
+        "reachable": true,
+        "checkedAt": "2026-12-16T00:00:00.000Z"
+      }
+    ],
+    "verified": false
+  },
+  {
+    "id": "add-your-own",
+    "moduleId": "symmetry",
+    "order": 8,
+    "title": "Draw your own, and add real patterns",
+    "minutes": 6,
+    "difficulty": "intermediate",
+    "bodyMd": "This pack deliberately holds only patterns that can be defined and checked exactly. Many real designs are curved, intricate, or follow rules this app does not know. They should be added by someone who knows them, and the editor is built for that: you do not write coordinates, you **draw**.\n\n## Authoring by doing\n\n1. Duplicate this pack, open the editor and add a new item with the **Drawing on a grid** tool.\n2. Design the grid: pick a preset, or type the dots in each row (for example 1, 3, 5, 3, 1), or make a square or a diamond with a click.\n3. Choose the task (trace, reproduce, complete or free), where the pen snaps and whether there is symmetry.\n4. Press **Draw the reference** and draw the pattern in the order you want to teach it. Each pen-down to pen-up becomes one step. With a symmetry set, you can switch on mirroring so the copies join the same step.\n5. Use the step list to merge, split, reorder or delete steps. Press **Playback** to see it as a learner will, and **Test this pattern** to check the reference against itself and against an empty drawing.\n6. Put the pattern in a lesson with an *instrument* block, which gives learners the stroke-by-stroke playback.\n\n```instrument\n{\"instrument\":\"canvas\",\"caption\":\"The arch: draw the left side and the right side mirrors it.\",\"config\":{\"grid\":{\"kind\":\"square\",\"rows\":[4,4,4,4]},\"steps\":[[{\"points\":[[0,3],[0,1],[1,0]]}],[{\"points\":[[1,0],[2,0]]}],[{\"points\":[[2,0],[3,1],[3,3]]}]],\"symmetry\":\"mirror-v\"}}\n```\n\n## The real thing\n\nA screen is not a floor. The two practice-log exercises ask you to draw on paper (or any surface you like), take a photo if you want one, and check your work against a short rubric. The AI engine can look at the photo when it supports images; otherwise you mark yourself against the rubric.",
+    "keyPoints": [
+      "The pack editor can turn a drawing into playback and exercises: draw it once, stroke by stroke.",
+      "Each pen-down to pen-up becomes a step; steps can be merged, split, reordered and deleted.",
+      "The editor tests that the reference scores at least 98% against itself and that an empty drawing fails.",
+      "Practise on real ground or paper too: the practice-log exercises ask for a photo."
+    ],
+    "sources": [],
+    "verified": false
+  }
+]

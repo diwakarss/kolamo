@@ -204,6 +204,7 @@ export function StepIcon({ state }: { state: StudioStep['state'] }): JSX.Element
 
 /** What a failed step means in plain words. */
 export function failedMeaning(label: string): string {
+  if (/^Tool:/i.test(label)) return 'The tool could not be written, so it is not in the pack. The practice for its modules uses standard question types instead; you can add a tool later from the pack with Studio ("Add a tool").'
   if (/item|practice/i.test(label)) return 'This module will be missing its practice items. You can generate them later from the pack (Studio, "More practice").'
   if (/lesson/i.test(label)) return 'This module will have no lessons. You can ask for them later from the pack (Studio, "Add a module on...") or write them in the editor.'
   if (/reference|cheat/i.test(label)) return 'The reference sheet will have fewer entries for this module. You can add entries by hand in the editor.'

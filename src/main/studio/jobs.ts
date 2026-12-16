@@ -1,6 +1,6 @@
 // OWNER: AI. Job queue: FIFO, one running job, state held in main, published via emitJob.
 import { randomUUID } from 'node:crypto'
-import type { JobKind, PackOutline, StudioJob, StudioStep } from '../../shared/pack'
+import type { CustomInstrument, JobKind, PackOutline, StudioJob, StudioStep } from '../../shared/pack'
 import { emitJob } from '../study/events'
 
 export interface JobCtx {
@@ -10,6 +10,8 @@ export interface JobCtx {
   cancelled(): boolean
   setPackId(id: string): void
   setOutline(o: PackOutline): void
+  /** A tool written in preview mode (not saved): the renderer lets the learner try it first. */
+  setInstrument(i: CustomInstrument): void
 }
 
 interface Entry {
@@ -117,6 +119,10 @@ function pump(): void {
     },
     setOutline(o) {
       e.job.outline = o
+      publish(e)
+    },
+    setInstrument(i) {
+      e.job.instrument = i
       publish(e)
     }
   }
