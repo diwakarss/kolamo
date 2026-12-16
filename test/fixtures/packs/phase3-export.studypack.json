@@ -1,0 +1,695 @@
+{
+ "manifest": {
+  "schema": 1,
+  "id": "old-export-ai",
+  "title": "An older export (before tools)",
+  "subtitle": "Support lifecycle, AI workflows, RAG, inference, builds and failures",
+  "description": "Prepare to support customers who build with AI and developer tools: run the support lifecycle, work with RAG and inference stacks, and read build and runtime failures. Every lesson cites official documentation, and the practice mixes recall, scenarios, diagnosis of real-looking logs and mock-interview questions.",
+  "goal": "interview",
+  "origin": "generated",
+  "capabilities": [],
+  "accent": "#0d9488",
+  "icon": "Cpu",
+  "createdAt": "2026-12-16T00:00:00.000Z",
+  "updatedAt": "2026-12-16T00:00:00.000Z",
+  "version": 1,
+  "modules": [
+   {
+    "id": "support-lifecycle",
+    "title": "The support lifecycle",
+    "summary": "Intake and triage, severity versus priority, environment collection, reproduction, escalation packets, customer updates, closure, knowledge capture and support metrics.",
+    "order": 1
+   },
+   {
+    "id": "ai-support-workflows",
+    "title": "AI-assisted support workflows",
+    "summary": "Summarisation, routing, duplicate detection, drafting with human review, agents with tools and MCP, evaluating an assistant, failure modes, rollout and measuring impact.",
+    "order": 2
+   }
+  ]
+ },
+ "lessons": [
+  {
+   "id": "sl-intake-triage",
+   "moduleId": "support-lifecycle",
+   "order": 1,
+   "title": "Intake, triage, severity and priority",
+   "minutes": 8,
+   "difficulty": "basic",
+   "bodyMd": "A good intake turns a vague complaint (\"the assistant is slow\") into a statement someone else could act on without calling the customer. The goal of the first reply is not to solve the case. It is to collect what you need to classify it and to tell the customer what happens next.\n\n## What every case needs at intake\n\n| Field | Example |\n|---|---|\n| What happened | \"Chat answers take 40 s; last week they took 5 s\" |\n| What was expected | \"Under 8 s, as in the pilot\" |\n| Scope | One user, one tenant, every tenant |\n| Start time and timezone | \"Since 2026-12-14 09:20 UTC\" |\n| Change before it started | Upgrade, new model, new data load, new proxy |\n| Environment | Product and version, OS, hardware, deployment type, model name and size |\n| Evidence | Log excerpt, request ID, screenshot, a failing request that can be replayed |\n| Business impact | \"Pilot demo on Friday\" |\n\nAsk for the environment block once, in a template, rather than drip-feeding questions. A customer who has answered eight questions in one reply is less irritated than one who has answered two questions four times.\n\n## Severity versus priority\n\nSeverity is a statement about impact: how much of the customer's business is affected and whether a workaround exists. Priority is a decision about order of work. A cosmetic defect on a launch-day page can be low severity and high priority; a total outage in a sandbox nobody is using can be high severity and low priority. Keep both fields. Teams that collapse them into one argue about the label instead of the problem.\n\nA common severity scale, which your own organization will define differently:\n\n- Sev 1: production down or data loss, no workaround.\n- Sev 2: major feature degraded, workaround is painful.\n- Sev 3: limited impact or workaround exists.\n- Sev 4: question, request, cosmetic.\n\n## Classify, then route\n\nMost cases fall into a few classes: how-to question, configuration error, defect, performance problem, outage, feature request. The class decides the path. A how-to goes to documentation; a configuration error goes to a guided fix; a suspected defect needs a reproduction and an escalation packet; an outage triggers the incident process, with an incident commander and a communication owner as described in Google's SRE material on managing incidents.\n\n```mermaid\nflowchart TD\n  A[New case] --> B{Enough detail to reproduce?}\n  B -- No --> C[Send environment template and ask for evidence]\n  C --> B\n  B -- Yes --> D{Class}\n  D -- How-to --> E[Answer with doc link and close]\n  D -- Config --> F[Guided fix, confirm with customer]\n  D -- Defect or performance --> G[Reproduce]\n  D -- Outage --> H[Start incident process]\n  G --> I{Reproduced?}\n  I -- Yes --> J[Escalation packet]\n  I -- No --> K[Document attempts, request more data]\n```\n\n## Reproduction\n\nReproduce in the closest environment you can build: same version, same model, same configuration, smallest input that still fails. Record the exact steps and the result. If you cannot reproduce, that is still data: write down what you tried, so the next person does not repeat it. Do not tell a customer \"cannot reproduce\" as a closing statement; say what you tested and what you need to see differently.\n\n## Common intake mistakes\n\n- Accepting \"it does not work\" as a problem statement.\n- Setting severity from the customer's tone instead of the impact.\n- Asking for logs without saying which file, which time window and how to redact secrets.\n- Forgetting to confirm the time zone, which turns every log correlation into a guessing game.\n",
+   "keyPoints": [
+    "Intake is about getting a reproducible problem statement, not just a ticket number.",
+    "Severity describes impact on the customer; priority is the order in which you work, which also weighs deadlines, contracts and capacity.",
+    "Collect environment data once, early, with a template, instead of in five round trips.",
+    "Classify the case (how-to, defect, configuration, performance, outage) before choosing a path.",
+    "Reproduce before escalating whenever you can; if you cannot, say exactly what you tried."
+   ],
+   "sources": [
+    {
+     "title": "Google SRE Book: Managing Incidents",
+     "url": "https://sre.google/sre-book/managing-incidents/",
+     "reachable": true,
+     "checkedAt": "2026-12-16"
+    },
+    {
+     "title": "Google SRE Book: Postmortem Culture",
+     "url": "https://sre.google/sre-book/postmortem-culture/",
+     "reachable": true,
+     "checkedAt": "2026-12-16"
+    }
+   ],
+   "verified": false
+  },
+  {
+   "id": "sl-escalation-packets",
+   "moduleId": "support-lifecycle",
+   "order": 2,
+   "title": "Escalation packets and engineering handoffs",
+   "minutes": 8,
+   "difficulty": "intermediate",
+   "bodyMd": "Escalation fails most often because the packet is thin, not because engineering is unwilling. An engineer who receives \"customer says answers are wrong, please investigate\" has to start by asking questions, and the case loses a day.\n\n## Anatomy of a packet\n\n1. **One-line summary.** Product, version, symptom, impact.\n2. **Impact and urgency.** Who is affected, since when, what deadline.\n3. **Environment.** Versions, hardware, deployment, model name and precision, relevant configuration.\n4. **Timeline.** Dated events including the last known good state and any change.\n5. **Evidence.** Log excerpts with timestamps, request IDs, config files, benchmark output, a minimal reproduction.\n6. **Tried so far.** Each step and its result, including negative results.\n7. **Hypotheses.** Labeled as such, with the evidence for and against.\n8. **The ask.** \"Confirm whether this is a known defect in 2.3.1 and provide a workaround\", not \"please look\".\n9. **Customer-facing state.** What the customer has been told and when the next update is due.\n\n## A worked example\n\n> **Summary:** Model server v2.3.1 returns `CUDA out of memory` after about 20 minutes under 16 concurrent users; started after the move from 7B to 13B model. Sev 2, pilot demo Friday.\n>\n> **Environment:** 1 x 24 GB GPU, fp16, max context 8192, `--max-num-seqs 64`, Ubuntu 22.04, driver 535.\n>\n> **Timeline:** 12-10 stable with 7B. 12-13 switched to 13B. 12-14 09:20 UTC first OOM. Restarts clear it for about 20 minutes.\n>\n> **Evidence:** server.log lines 4410-4452 (attached), request IDs `req_a1`, `req_a2`; GPU memory sampled every 10 s shows steady climb from 21 to 24 GB.\n>\n> **Tried:** reduced context to 4096 (OOM took 35 minutes instead of 20); reduced concurrency to 8 (no OOM in 2 hours).\n>\n> **Hypothesis (unconfirmed):** KV cache plus weights exceed memory at high concurrency; the 13B weights alone use about 26 GB in fp16, so the customer may actually be running a quantized build. Needs confirmation of the actual precision.\n>\n> **Ask:** Confirm the memory budget for this configuration and recommend safe limits. Customer has not been told a cause; next update due 16:00.\n\nNotice that the packet admits a gap (precision unconfirmed) and still escalates. That is the right call when impact is high.\n\n## Escalating with incomplete information\n\nYou often cannot wait for perfect data. Escalate on impact, and be explicit about what is missing and how you are getting it. Writing \"Not yet known: exact precision, driver version; requested from customer at 10:15\" saves engineering from guessing. Never fill gaps with assumptions presented as facts.\n\n## Roles during a handoff\n\nGoogle's SRE guidance on incident management stresses clear roles and explicit handoffs: the person who hands off tells the successor, and the successor acknowledges. The same discipline applies to cases. Name the support owner, the engineering owner and the person who writes to the customer. When ownership changes, say so in the case notes.\n\n## After the escalation\n\nStay in the loop. Check the case at agreed intervals, relay status to the customer in their language, and capture the outcome (root cause, fix version, workaround) in the knowledge base so the next case is faster.\n\n```mermaid\nsequenceDiagram\n  participant C as Customer\n  participant S as Support\n  participant E as Engineering\n  C->>S: Report with evidence\n  S->>S: Reproduce, build packet\n  S->>E: Escalation packet with explicit ask\n  E->>S: Questions or findings\n  S->>C: Update on agreed cadence\n  E->>S: Fix or workaround\n  S->>C: Verify with customer, close\n```\n",
+   "keyPoints": [
+    "An escalation packet lets an engineer start working without contacting you or the customer first.",
+    "State the symptom, scope, timeline, environment, evidence, what you already tried, and the exact ask.",
+    "Separate facts from hypotheses and label which is which.",
+    "Escalate with incomplete information when impact demands it, and say clearly what is missing.",
+    "Keep one owner of the customer relationship; engineering owns the fix, support owns communication."
+   ],
+   "sources": [
+    {
+     "title": "Google SRE Book: Managing Incidents",
+     "url": "https://sre.google/sre-book/managing-incidents/",
+     "reachable": true,
+     "checkedAt": "2026-12-16"
+    }
+   ],
+   "verified": false
+  },
+  {
+   "id": "sl-updates-closure",
+   "moduleId": "support-lifecycle",
+   "order": 3,
+   "title": "Customer updates, closure and knowledge capture",
+   "minutes": 7,
+   "difficulty": "basic",
+   "bodyMd": "Customers forgive a hard problem more easily than silence. Updates are a product of your support process, and they are easy to get wrong in two directions: too vague to be useful, or so speculative that you have to retract them.\n\n## What a good update contains\n\n1. **Status in one sentence.** \"We have reproduced the out-of-memory error on our side.\"\n2. **What we know and what we do not.** Facts first, then hypotheses clearly labeled.\n3. **What we are doing next.** A concrete action, not \"investigating\".\n4. **What we need from you, if anything.** One specific request with instructions.\n5. **When you will hear from us again.** A time, not \"soon\".\n\nCompare:\n\n- Weak: \"We are still looking into this and will update you.\"\n- Strong: \"We reproduced the failure with a 13B model at 16 concurrent requests. We believe memory pressure from the KV cache is the cause but have not confirmed it. Next we will run the same test with context limited to 4096. Please send the output of `nvidia-smi` taken while the problem is happening. Next update by 16:00 UTC.\"\n\n## Cadence\n\nAgree the cadence at intake and tie it to severity: for example every few hours for a production-down case, daily for a major degradation, at milestones for a low-severity case. Write the commitment in the case so a colleague can honor it. If there is nothing new, send the update anyway and say so; Google's SRE material on incident management makes the same point with a dedicated communications role that sends periodic updates to stakeholders.\n\n## Closure\n\nClose a case when the customer's problem is solved and they have confirmed it, or when you have given a clear final answer and waited a stated period. Before closing:\n\n- Confirm the fix works in their environment, not only in yours.\n- State what changed and why it fixes the problem.\n- Say what to do if it comes back, and how to reopen.\n- Record the resolution code accurately (defect, configuration, how-to, not reproducible, customer abandoned). Honest codes make your metrics useful.\n\nClosing early to improve a backlog number produces reopens, and reopens hurt trust more than a slow close.\n\n## Knowledge capture\n\nA solved case that is not written down will be solved again from scratch next month. Write a short article or case note with:\n\n- Symptom in the customer's words and in exact error text.\n- Environment where it applies (versions, hardware, deployment).\n- Cause.\n- Fix or workaround, with commands.\n- How to verify the fix.\n- What you had to ask for, so next time intake asks it up front.\n\nSearch it yourself before publishing: if your own query does not find it, a customer's will not either.\n\n## Reviews after significant incidents\n\nFor outages and serious defects, the Google SRE book recommends a blameless postmortem: record the incident and impact, the actions taken, the root causes, and prioritized follow-up actions, and share it with stakeholders. Blameless means focusing on contributing causes and systems, not on punishing people, so that people keep reporting problems honestly. Define triggers in advance, such as data loss, a rollback, or resolution time above a threshold, so the decision to write one is not negotiated each time.\n\n## Checklist before you press Close\n\n- Customer confirmed or waiting period elapsed.\n- Resolution code accurate.\n- Knowledge article written or updated.\n- Product feedback or bug linked, with its ID in the case.\n- Any promised follow-up has an owner and a date.\n",
+   "keyPoints": [
+    "Update on a schedule agreed with the customer, even when the update is \"no change\".",
+    "A good update says what is known, what is being done, what is needed from the customer, and when you will write next.",
+    "Close only after the customer confirms, or after a stated waiting period with a documented reason.",
+    "Capture the case as knowledge: symptom, cause, fix, how to verify, and what information was needed.",
+    "For significant incidents write a blameless review that ends in owned follow-up actions."
+   ],
+   "sources": [
+    {
+     "title": "Google SRE Book: Postmortem Culture",
+     "url": "https://sre.google/sre-book/postmortem-culture/",
+     "reachable": true,
+     "checkedAt": "2026-12-16"
+    },
+    {
+     "title": "Google SRE Book: Managing Incidents",
+     "url": "https://sre.google/sre-book/managing-incidents/",
+     "reachable": true,
+     "checkedAt": "2026-12-16"
+    }
+   ],
+   "verified": false
+  },
+  {
+   "id": "sl-metrics",
+   "moduleId": "support-lifecycle",
+   "order": 4,
+   "title": "Support metrics and what they can mislead you about",
+   "minutes": 7,
+   "difficulty": "intermediate",
+   "bodyMd": "Metrics exist to find problems in the process and to show whether a change helped. They are not a scoreboard for individuals. Know what each one measures and how it fails.\n\n## The core set\n\n| Metric | Definition | Typical failure |\n|---|---|---|\n| First response time | Case creation to first human reply that is more than an auto-acknowledgment | Gamed by sending \"we are looking into it\" |\n| Time to resolve | Case creation to resolution, often in business hours | Mean skewed by a few very old cases |\n| Backlog | Open cases, split by age and severity | Count looks stable while the oldest cases rot |\n| Reopen rate | Share of closed cases reopened within a window | Low if customers give up rather than reopen |\n| CSAT | Survey score after closure | Low response rate; angry or delighted customers over-respond |\n| Deflection | Self-service sessions that resolve an issue without a case | Counting article views as deflections |\n| Escalation rate | Share of cases sent to engineering | High can mean weak triage or real defects |\n\n## Worked example: why the mean misleads\n\nTen cases resolve in these hours: 2, 3, 3, 4, 5, 6, 6, 8, 9, 400. The mean is 44.6 hours. The median is 5.5 hours. The mean says \"slow\"; the median says \"usually fine, with one terrible case\". Report the median and the 90th percentile, and review the outlier by hand. The outlier is often a case waiting on the customer or on engineering, which should be shown as a separate waiting state so the clock reflects support's own part.\n\n## Pairing metrics\n\nPair each speed metric with a quality check:\n\n- First response time with reopen rate.\n- Time to resolve with CSAT.\n- Backlog size with backlog age.\n- Deflection with the rate at which customers who viewed an article then open a case on the same topic within a day.\n\nIf response time falls and reopens rise, the team is replying quickly without solving.\n\n## Measuring AI-assisted support\n\nWhen an assistant drafts replies or suggests articles, you need extra measures: share of drafts sent unchanged, share edited, share rejected, time saved per case, and error reports traced to an AI suggestion. Compare against a baseline period or a control group, otherwise seasonality will be credited to the tool.\n\n## Reading a dashboard\n\nAsk three questions of any chart:\n\n1. What is the denominator? (All cases, one product, one tier.)\n2. Which cases are excluded? (Spam, merged cases, waiting on customer.)\n3. What would I see if the number were gamed?\n\n## From metrics to action\n\nA metric is useful when it points to a lever. Long time to first response: staffing, routing, or an overloaded queue. High reopen rate: closing without confirmation, or fixes that do not hold. High escalation rate for one product: missing documentation or training, or a real defect trend that should go to engineering as a pattern rather than a stream of tickets. The Google SRE material on postmortems adds the same discipline for incidents: track follow-up actions to completion, since a review without owned actions changes nothing.\n",
+   "keyPoints": [
+    "First response time measures responsiveness; time to resolve measures outcome; neither says whether the answer was right.",
+    "Report resolution time with percentiles or medians, since a few very old cases skew the mean.",
+    "Backlog size needs an age profile; a flat count can hide a growing tail of old cases.",
+    "Reopen rate and CSAT check the quality of closures; deflection checks self-service, but only if you measure resolved, not just viewed.",
+    "Every metric can be gamed; pair speed metrics with a quality metric."
+   ],
+   "sources": [
+    {
+     "title": "Google SRE Book: Postmortem Culture",
+     "url": "https://sre.google/sre-book/postmortem-culture/",
+     "reachable": true,
+     "checkedAt": "2026-12-16"
+    }
+   ],
+   "verified": false
+  },
+  {
+   "id": "ai-assist-patterns",
+   "moduleId": "ai-support-workflows",
+   "order": 1,
+   "title": "Where AI helps in a support workflow",
+   "minutes": 8,
+   "difficulty": "basic",
+   "bodyMd": "AI helps most where support work is reading, sorting and drafting, and least where it is judgment about risk. The patterns below are the common starting points. For each, ask what happens when the model is wrong.\n\n## The patterns\n\n| Pattern | What it does | Cost of an error | Suggested control |\n|---|---|---|---|\n| Case summarisation | Condenses a long thread for a new owner | Missed detail, wrong timeline | Link to the source messages; agent skims |\n| Routing and classification | Predicts product area, severity, team | Mis-route, delay | Confidence threshold; low confidence goes to a human queue |\n| Duplicate detection | Finds similar open cases or known issues | Wrongly merged cases | Suggest, never auto-merge |\n| Knowledge suggestion | Retrieves relevant articles | Irrelevant or stale advice | Show article title, date, link |\n| Draft replies | Writes a response from context and articles | Wrong or overconfident statement to the customer | Human edits and sends |\n| Backlog reporting | Summarises themes and trends from cases | Misleading trend | Counts come from queries, the model only narrates |\n\n## Principles that hold across patterns\n\n**Keep numbers out of the model.** If a report says \"37 cases mention timeouts\", the count should come from a database query, not from the model counting. Let the model describe; let code compute.\n\n**Draft, do not send.** A draft saves most of the typing time. The agent still checks facts, tone, and anything about commitments or refunds. Sending unreviewed output removes the one control that catches hallucination.\n\n**Show your sources.** If a draft cites \"KB-1042, updated 2026-10-02\", the agent can open it and verify in seconds. The OWASP guidance on misinformation names retrieval from trusted sources, human oversight and clear labeling of AI-generated content as core mitigations.\n\n**Treat ticket text as untrusted.** Customers paste logs, emails and web pages into tickets. Any of that can contain instructions aimed at a model. OWASP describes this as indirect prompt injection: external content with instructions that change model behavior. A summarizer that can also close tickets or send email is a dangerous combination.\n\n## Example: a summarisation prompt and its guardrails\n\nA typical flow for a case with 40 messages: the system selects the messages, strips signatures and quoted replies, asks the model for a fixed-format summary (symptom, environment, steps taken, current status, open questions), and stores the result with a pointer to the source message IDs. The agent sees the summary and can click through. If the model returns text that does not follow the format, the system discards it and falls back to the raw thread.\n\n## Choosing the first project\n\nPick a pattern where:\n\n- Volume is high and the task is repetitive (summaries for handoffs).\n- Errors are cheap to catch (an agent reads it before use).\n- You can measure the effect (minutes per handoff, edit rate).\n\nAvoid starting with autonomous customer replies or automated closure. Both put the model's mistakes directly in front of customers and in your metrics.\n\n## What to tell agents\n\nBe plain about limits. The assistant is wrong sometimes, more often on rare products, recent releases and anything not in the knowledge base. Agents should treat suggestions like a colleague's quick guess: useful, fast, and checked before it goes to the customer.\n",
+   "keyPoints": [
+    "Good first uses are summarisation, classification and routing, duplicate detection, knowledge suggestion, and drafting replies.",
+    "Each use has a different failure cost; match the amount of human review to that cost.",
+    "Draft-with-review beats auto-send for anything customer-facing.",
+    "Ground suggestions in your own knowledge base and show the source, so agents can verify quickly.",
+    "Start with read-only assistance, then add actions behind approval."
+   ],
+   "sources": [
+    {
+     "title": "OWASP GenAI: LLM09 Misinformation",
+     "url": "https://genai.owasp.org/llmrisk/llm092025-misinformation/",
+     "reachable": true,
+     "checkedAt": "2026-12-16"
+    },
+    {
+     "title": "OWASP GenAI: LLM01 Prompt Injection",
+     "url": "https://genai.owasp.org/llmrisk/llm01-prompt-injection/",
+     "reachable": true,
+     "checkedAt": "2026-12-16"
+    }
+   ],
+   "verified": false
+  },
+  {
+   "id": "ai-agents-mcp",
+   "moduleId": "ai-support-workflows",
+   "order": 2,
+   "title": "Agents, tool calling and the Model Context Protocol",
+   "minutes": 9,
+   "difficulty": "intermediate",
+   "bodyMd": "An agent is a loop around a model. The model reads the conversation and the list of available tools, and either answers or asks for a tool call. Your application runs the tool, appends the result, and calls the model again. The loop ends when the model produces a final answer or hits a limit you set.\n\n## The tool-calling round trip\n\nWith Anthropic's API, for a client tool you define, the model replies with `stop_reason: \"tool_use\"` and one or more `tool_use` blocks naming the tool and its arguments. Your code runs the operation and sends back a `tool_result` block that carries the matching tool use ID. Then the model produces its answer. The documentation is explicit that client tools run in your application; only server tools such as web search run on the provider's infrastructure.\n\n```mermaid\nsequenceDiagram\n  participant U as Agent user\n  participant A as Application\n  participant M as Model\n  participant T as Ticket system\n  U->>A: Summarise case 4471 and find similar cases\n  A->>M: Messages plus tool definitions\n  M-->>A: tool_use search_cases(query)\n  A->>A: Check permission and arguments\n  A->>T: Run search (read-only)\n  T-->>A: Results\n  A->>M: tool_result with results\n  M-->>A: Final text answer\n  A->>U: Answer with case links\n```\n\nThe important line is \"check permission and arguments\". The model proposes; the application decides.\n\n## What the Model Context Protocol adds\n\nMCP is an open standard for connecting AI applications to external systems. Its architecture has a host (the AI application), one client per server connection, and servers that provide context. Servers can expose three primitives: tools (functions the model can invoke), resources (data such as file contents or records), and prompts (reusable templates). Clients discover them with list calls such as `tools/list` and run tools with `tools/call`. It uses JSON-RPC 2.0, and supports a local stdio transport and a Streamable HTTP transport for remote servers.\n\nFor a support organization the practical benefit is reuse: one MCP server for the ticket system or the knowledge base can serve several AI applications, instead of each application writing its own integration.\n\n## Designing tools for support work\n\n- **Narrow tools.** `get_case(id)` and `search_cases(query, product)` are better than a generic `run_sql(query)`.\n- **Read before write.** Start with read-only tools. A tool that changes state (`add_internal_note`, `change_severity`, `send_reply`) needs approval.\n- **Typed arguments.** Validate arguments in code. A model can produce a plausible but wrong ID.\n- **Short, useful results.** Large tool results consume context and distract the model. Return the fields needed.\n- **Clear descriptions.** The description is the model's only guide to when to use the tool.\n\n## Human in the loop\n\nA simple rule: the more irreversible or externally visible an action, the more review it needs.\n\n| Action | Control |\n|---|---|\n| Read a case | Auto |\n| Add an internal note | Auto with audit log |\n| Draft a customer reply | Agent reviews and sends |\n| Change severity, close, refund | Explicit approval by a named role |\n\nOWASP's guidance on prompt injection recommends least privilege, handling privileged functions in code rather than through the model, and human approval for high-risk actions. An MCP server you did not write is also an input you should treat with care: review what it exposes before connecting it.\n\n## Loop hygiene\n\nSet a maximum number of iterations, a time budget and a token budget. Stop and hand to a human on repeated tool errors. Record the full trace (messages, tool calls, results) so you can replay a bad run later.\n",
+   "keyPoints": [
+    "An agent is a loop: the model decides, your code runs a tool, the result goes back to the model, repeat until done.",
+    "The model never executes tools itself for client tools; your application does, so your application enforces permissions.",
+    "MCP standardizes how an application discovers and calls tools, resources and prompts on external servers.",
+    "Give each tool the least privilege it needs and require approval for actions that change things.",
+    "Log every tool call with its arguments, result and who approved it."
+   ],
+   "sources": [
+    {
+     "title": "Claude docs: Tool use overview",
+     "url": "https://platform.claude.com/docs/en/build-with-claude/tool-use/overview",
+     "reachable": true,
+     "checkedAt": "2026-12-16"
+    },
+    {
+     "title": "Model Context Protocol: What is MCP?",
+     "url": "https://modelcontextprotocol.io/docs/getting-started/intro",
+     "reachable": true,
+     "checkedAt": "2026-12-16"
+    },
+    {
+     "title": "Model Context Protocol: Architecture overview",
+     "url": "https://modelcontextprotocol.io/docs/learn/architecture",
+     "reachable": true,
+     "checkedAt": "2026-12-16"
+    },
+    {
+     "title": "OWASP GenAI: LLM01 Prompt Injection",
+     "url": "https://genai.owasp.org/llmrisk/llm01-prompt-injection/",
+     "reachable": true,
+     "checkedAt": "2026-12-16"
+    }
+   ],
+   "verified": false
+  }
+ ],
+ "items": [
+  {
+   "id": "a-support-lifecycle-recall-01",
+   "type": "recall",
+   "moduleId": "support-lifecycle",
+   "lessonId": "sl-intake-triage",
+   "difficulty": "basic",
+   "tags": [
+    "triage"
+   ],
+   "title": "Severity vs priority",
+   "promptMd": "What is the difference between severity and priority on a support case?",
+   "answerMd": "Severity describes impact on the customer (scope, workaround). Priority is the order in which work is done, which also weighs deadlines, contracts and capacity."
+  },
+  {
+   "id": "a-support-lifecycle-recall-02",
+   "type": "recall",
+   "moduleId": "support-lifecycle",
+   "lessonId": "sl-intake-triage",
+   "difficulty": "basic",
+   "tags": [
+    "intake"
+   ],
+   "title": "Core intake fields",
+   "promptMd": "Name six pieces of information a good intake captures.",
+   "answerMd": "What happened, what was expected, scope, start time with timezone, recent change, environment (versions, hardware, deployment), evidence (logs, request IDs), business impact."
+  },
+  {
+   "id": "a-support-lifecycle-recall-03",
+   "type": "recall",
+   "moduleId": "support-lifecycle",
+   "lessonId": "sl-intake-triage",
+   "difficulty": "basic",
+   "tags": [
+    "intake"
+   ],
+   "title": "Why timezone matters",
+   "promptMd": "Why ask for the timezone of every timestamp a customer sends?",
+   "answerMd": "Without it you cannot correlate customer logs with your own or with server logs; offsets of hours turn correlation into guesswork."
+  },
+  {
+   "id": "a-support-lifecycle-mcq-01",
+   "type": "mcq",
+   "moduleId": "support-lifecycle",
+   "lessonId": "sl-intake-triage",
+   "difficulty": "basic",
+   "tags": [
+    "triage"
+   ],
+   "title": "Severity or priority?",
+   "promptMd": "A cosmetic typo appears on a customer's launch-day landing page. Which description fits best?",
+   "choices": [
+    "High severity, high priority",
+    "Low severity, high priority",
+    "High severity, low priority",
+    "Low severity, low priority"
+   ],
+   "correct": [
+    1
+   ],
+   "explainMd": "Impact on the business function is small (low severity), but the deadline makes it urgent to fix (high priority). The choice \"High severity, high priority...\" confuses visibility with impact. The choices \"High severity, low priority...\" and \"Low severity, low priority...\" ignore the launch-day deadline."
+  },
+  {
+   "id": "a-support-lifecycle-mcq-02",
+   "type": "mcq",
+   "moduleId": "support-lifecycle",
+   "lessonId": "sl-intake-triage",
+   "difficulty": "basic",
+   "tags": [
+    "intake"
+   ],
+   "title": "Best first reply",
+   "promptMd": "A customer writes \"the assistant is slow\". What is the best first reply?",
+   "choices": [
+    "Close the case as insufficient information",
+    "Apologize and say engineering has been notified",
+    "Ask for a restart and test again",
+    "Ask a short set of specific questions (since when, which requests, scope, environment, example request ID) in one message"
+   ],
+   "correct": [
+    3
+   ],
+   "explainMd": "A single structured request moves the case forward. The choice \"Apologize and say engineering has...\" escalates with nothing actionable. The choice \"Ask for a restart and...\" is a guess that may destroy evidence. The choice \"Close the case as insufficient...\" gives up without trying to collect information."
+  },
+  {
+   "id": "a-support-lifecycle-mcq-03",
+   "type": "mcq",
+   "moduleId": "support-lifecycle",
+   "lessonId": "sl-escalation-packets",
+   "difficulty": "intermediate",
+   "tags": [
+    "escalation"
+   ],
+   "title": "Escalate or wait?",
+   "promptMd": "Impact is high (Sev 2, demo Friday) and you still lack the driver version. What should you do?",
+   "choices": [
+    "Escalate now, state the driver version is unknown and was requested at a stated time",
+    "Guess the driver version from similar cases and escalate",
+    "Tell the customer to escalate through their account manager",
+    "Wait until every field is filled in before escalating"
+   ],
+   "correct": [
+    0
+   ],
+   "explainMd": "Impact justifies escalating with explicit gaps. The choice \"Wait until every field is...\" delays under pressure. The choice \"Guess the driver version from...\" presents an assumption as a fact. The choice \"Tell the customer to escalate...\" pushes the support job onto the customer."
+  },
+  {
+   "id": "a-support-lifecycle-explain-01",
+   "type": "explain",
+   "moduleId": "support-lifecycle",
+   "lessonId": "sl-intake-triage",
+   "difficulty": "intermediate",
+   "tags": [
+    "triage"
+   ],
+   "title": "Explain severity and priority",
+   "promptMd": "Explain how you decide severity and priority on a new case, and why you keep them separate.",
+   "rubric": [
+    {
+     "point": "Defines severity as customer impact and workaround availability",
+     "weight": 3
+    },
+    {
+     "point": "Defines priority as order of work including deadlines, contracts and capacity",
+     "weight": 3
+    },
+    {
+     "point": "Gives a concrete example where they differ",
+     "weight": 2
+    },
+    {
+     "point": "Explains the cost of conflating them (arguments over labels, wrong queue order)",
+     "weight": 2
+    },
+    {
+     "point": "Mentions revisiting both as facts change",
+     "weight": 1
+    }
+   ],
+   "modelAnswerMd": "Severity is a statement about impact: how many users or functions are affected, whether data is at risk and whether a workaround exists. Priority is a scheduling decision: what we work on first given deadlines, contractual commitments and the capacity we have. I keep them separate because they answer different questions. A typo on a launch-day page is low severity but high priority; a full outage in an unused sandbox may be high severity but low priority. If you collapse them into one field, people argue about the label instead of the problem, and queue order drifts from real business need. I set severity from facts in the intake (scope, workaround, data risk), not from the tone of the message, then set priority with the customer's dates and my team's load in mind. Both can change: a workaround lowers severity, a new deadline raises priority, so I revisit them when facts change.",
+   "followUps": [
+    "What would make you raise severity on an open case?",
+    "How do you handle a customer who insists on Sev 1 for a Sev 3 problem?",
+    "Who owns the final priority call?"
+   ],
+   "personal": false
+  },
+  {
+   "id": "a-support-lifecycle-explain-02",
+   "type": "explain",
+   "moduleId": "support-lifecycle",
+   "lessonId": "sl-escalation-packets",
+   "difficulty": "intermediate",
+   "tags": [
+    "escalation"
+   ],
+   "title": "Build an escalation packet",
+   "promptMd": "Walk me through what you put in an escalation packet for a suspected product defect, and why.",
+   "rubric": [
+    {
+     "point": "One-line summary with product, version, symptom and impact",
+     "weight": 2
+    },
+    {
+     "point": "Environment and timeline including last known good state and recent change",
+     "weight": 3
+    },
+    {
+     "point": "Evidence: timestamped logs, request IDs, minimal reproduction",
+     "weight": 3
+    },
+    {
+     "point": "What was tried, including negative results",
+     "weight": 2
+    },
+    {
+     "point": "Hypotheses labeled separately from facts, and gaps listed",
+     "weight": 2
+    },
+    {
+     "point": "A specific ask and the customer-facing state with next update time",
+     "weight": 2
+    }
+   ],
+   "modelAnswerMd": "I want engineering to start without contacting me or the customer. So the packet opens with one line: product, version, symptom, impact and urgency. Then the environment (versions, hardware, deployment, model, config) and a dated timeline with the last known good state and what changed. Next is evidence: log excerpts with timestamps and timezone, request IDs, config files and the smallest reproduction I could build. I list what I tried and the results, including things that did not help, so nobody repeats them. Hypotheses go in their own section, labeled, with evidence for and against, and I list unknowns with when I asked the customer for them. I finish with the exact ask, for example \"confirm whether this is a known defect in 2.3.1 and give a safe workaround\", and what the customer has been told and when the next update is due.",
+   "followUps": [
+    "What do you do if engineering still asks basic questions?",
+    "How would the packet change for an outage?",
+    "How do you handle a reproduction that only fails sometimes?"
+   ],
+   "personal": false
+  },
+  {
+   "id": "a-support-lifecycle-explain-03",
+   "type": "explain",
+   "moduleId": "support-lifecycle",
+   "lessonId": "sl-escalation-packets",
+   "difficulty": "intermediate",
+   "tags": [
+    "escalation",
+    "behavioral"
+   ],
+   "title": "Escalated with incomplete information",
+   "promptMd": "Tell me about a time you had to escalate a case with incomplete information.",
+   "rubric": [
+    {
+     "point": "Situation: concrete case, stakes and why waiting was costly",
+     "weight": 2
+    },
+    {
+     "point": "Task: what you were responsible for and the constraint (missing data)",
+     "weight": 1
+    },
+    {
+     "point": "Action: how you separated facts from unknowns and what you did to get the missing data",
+     "weight": 3
+    },
+    {
+     "point": "Communication: how you set expectations with the customer and engineering",
+     "weight": 2
+    },
+    {
+     "point": "Result: measurable outcome and honest account of what happened",
+     "weight": 2
+    },
+    {
+     "point": "Learning: what you changed in intake or templates afterward",
+     "weight": 2
+    }
+   ],
+   "modelAnswerMd": "A strong answer is structured and specific. It names a real case, what was at stake (a deadline, an outage, a revenue risk) and why waiting for complete data was not acceptable. It describes the actions in order: what you already knew, what was missing and why, how you wrote the packet so unknowns were explicit and not guessed, and how you requested the missing data in parallel. It covers communication with both sides: what you told the customer about next steps and timing, and what you told engineering about confidence. It ends with the result, with numbers if possible (time to resolution, outcome) and an honest account if it only partly worked. Finally it states what you changed afterward, such as adding fields to the intake template. Avoid vague claims; use \"I\", not \"we\", for your own contribution.",
+   "followUps": [
+    "What was missing and how did you get it?",
+    "Did engineering push back? How did you respond?",
+    "What would you do differently?"
+   ],
+   "personal": true
+  },
+  {
+   "id": "a-support-lifecycle-diagnose-01",
+   "type": "diagnose",
+   "moduleId": "support-lifecycle",
+   "lessonId": "sl-intake-triage",
+   "difficulty": "basic",
+   "tags": [
+    "intake",
+    "ticket"
+   ],
+   "title": "Ticket with missing details",
+   "artifact": {
+    "kind": "ticket",
+    "text": "Case 88231   Priority: (blank)   Product: AI Assistant\nSubject: Assistant not working since upgrade\nOpened: 2026-12-14 14:02   Customer: Contoso Retail (example)\n\nDescription:\nSince we upgraded last week the assistant is useless. Answers are wrong and\nit times out. Our director is asking for a fix today. Please fix ASAP.\n\nAttachments: screenshot.png (a chat window showing \"Request failed\")"
+   },
+   "questionMd": "Review this new case. What is missing, how would you set severity and priority, and what do you send back?",
+   "expectedFindings": [
+    {
+     "point": "Identifies missing facts: version before and after upgrade, scope (all users or some), exact error text, timing, example request or ID",
+     "weight": 3
+    },
+    {
+     "point": "Notes \"wrong answers\" and \"times out\" are two separate symptoms needing separate tracking",
+     "weight": 2
+    },
+    {
+     "point": "Does not set Sev 1 from tone; states severity is provisional pending impact facts, while acknowledging the urgency in priority",
+     "weight": 2
+    },
+    {
+     "point": "Proposes a single structured reply with an environment template and explicit evidence requests",
+     "weight": 2
+    }
+   ],
+   "askFor": [
+    "Product and server versions before and after the upgrade, and the date of the upgrade",
+    "Exact error message and HTTP status from the failed request, with request ID and timestamp with timezone",
+    "Scope: all users or some, all questions or specific ones",
+    "One example question with the wrong answer and the expected answer",
+    "Whether the knowledge base or model changed in the same upgrade"
+   ],
+   "modelAnswerMd": "The case has two symptoms (wrong answers, timeouts) and almost no facts: no versions, no error text, no scope, no timestamps. I would not set Sev 1 because of the tone; I set a provisional severity from what I can confirm, note the director's deadline in priority, and tell the customer that I will revisit both once I know the scope. I reply once with a short template: versions before and after the upgrade, exact error and request ID with timezone, scope, one failing example with expected answer, and what else changed in the upgrade. I split the case into two tracks (errors and answer quality) because their causes differ, tell them when they will hear from me next, and ask for a call if the deadline is real."
+  },
+  {
+   "id": "a-support-lifecycle-diagnose-02",
+   "type": "diagnose",
+   "moduleId": "support-lifecycle",
+   "lessonId": "sl-escalation-packets",
+   "difficulty": "intermediate",
+   "tags": [
+    "escalation"
+   ],
+   "title": "Weak escalation packet",
+   "artifact": {
+    "kind": "ticket",
+    "text": "ESCALATION  Case 90417   From: Support Tier 1   To: Engineering\nPriority: High   Severity: (not set)   Product: Support Assistant (RAG)\nOpened by: tier1-agent   Customer: Fabrikam Logistics (example)\n\nCustomer says RAG answers are bad. They are very upset. Please investigate.\nMight be the new model. Might be their data. Not sure.\nI already restarted the service. No change.\nLogs attached (all.zip, 410 MB).\nCustomer wants an update by end of day.\nCustomer contact: see CRM."
+   },
+   "questionMd": "Critique this escalation. List what is wrong and rewrite the missing structure.",
+   "expectedFindings": [
+    {
+     "point": "No product, version, environment or timeline",
+     "weight": 2
+    },
+    {
+     "point": "No specific symptom or example query and answer",
+     "weight": 2
+    },
+    {
+     "point": "Hypotheses unlabeled and unsupported; no tried-so-far list",
+     "weight": 2
+    },
+    {
+     "point": "Evidence is an unfiltered 410 MB dump with no pointer to relevant lines or time window",
+     "weight": 2
+    },
+    {
+     "point": "No explicit ask and no stated customer-facing commitment or owner",
+     "weight": 2
+    }
+   ],
+   "askFor": [
+    "One failing question, the answer given, the passages retrieved and what the correct answer should be",
+    "Versions of product, model and index, and date of the last change",
+    "Time window and request IDs for the failing calls",
+    "Whether it fails for all users or some, and since when"
+   ],
+   "modelAnswerMd": "The packet gives engineering nothing to start with. Missing: product and version, environment, a timeline, one concrete failing example, and the exact ask. \"Might be the new model, might be their data\" is speculation with no evidence; it should be labeled as a hypothesis with a way to test it (compare retrieved passages with the old model). The 410 MB archive is a dump; point to the file, time window and request IDs. I would rewrite with: summary line, impact and the end-of-day commitment, environment and last known good date, one example with retrieved chunks and expected answer, what was tried, labeled hypotheses, and the ask: \"Determine whether the fault is retrieval or generation for this query set.\""
+  },
+  {
+   "id": "a-support-lifecycle-diagnose-03",
+   "type": "diagnose",
+   "moduleId": "support-lifecycle",
+   "lessonId": "sl-metrics",
+   "difficulty": "advanced",
+   "tags": [
+    "metrics"
+   ],
+   "title": "Dashboard that hides a problem",
+   "artifact": {
+    "kind": "output",
+    "text": "Weekly support dashboard (Product: Model Server)\nWeek           Opened  Closed  Backlog  Mean_TTR_h  FRT_h  Reopen%  CSAT\n2026-W46       120     118     41       18.2        1.1    4.0      4.4\n2026-W47       122     121     42       17.9        1.0    4.5      4.4\n2026-W48       119     120     41       18.0        0.9    7.8      4.1\n2026-W49       125     126     40       17.6        0.7    11.9     3.8\nNote: closed includes cases auto-closed after 3 days with no customer reply.\nNote: FRT counts auto-acknowledgment emails as first response from W48."
+   },
+   "questionMd": "The backlog and mean TTR look stable. What is the dashboard hiding, and what would you do next?",
+   "expectedFindings": [
+    {
+     "point": "Reopen rate and CSAT are deteriorating while volume metrics are flat",
+     "weight": 3
+    },
+    {
+     "point": "FRT improvement is explained by counting auto-acknowledgments from W48, not by better service",
+     "weight": 3
+    },
+    {
+     "point": "Auto-closing after 3 days inflates Closed and flatters backlog and TTR",
+     "weight": 2
+    },
+    {
+     "point": "Proposes honest definitions, median or percentile TTR, backlog by age, and reopen drill-down",
+     "weight": 2
+    }
+   ],
+   "askFor": [
+    "Backlog age distribution, not only the count",
+    "Reopen cases split by whether they were auto-closed",
+    "Median and 90th percentile resolution time",
+    "Resolution code breakdown by week"
+   ],
+   "modelAnswerMd": "Volume metrics are flat but quality is falling: reopen rate has risen from 4.0 to 11.9 percent and CSAT from 4.4 to 3.8. Two definition changes explain the flattering numbers. First response time dropped because auto-acknowledgments count as a first response from W48. Second, cases auto-closed after three days without a reply count as closed, which keeps backlog and mean time to resolve steady while customers who give up come back as reopens. Next I would restore the first-response definition to human replies, report median and 90th percentile resolution, show backlog by age, and break reopens down by auto-closed versus agent-closed. If auto-closure drives the reopens, change the rule to ask for confirmation and record an honest resolution code."
+  },
+  {
+   "id": "a-support-lifecycle-sequence-01",
+   "type": "sequence",
+   "moduleId": "support-lifecycle",
+   "lessonId": "sl-intake-triage",
+   "difficulty": "basic",
+   "tags": [
+    "triage"
+   ],
+   "title": "Triage steps",
+   "promptMd": "Put the steps of handling a new case in order.",
+   "steps": [
+    "Acknowledge and capture the problem statement and environment",
+    "Classify the case (how-to, config, defect, performance, outage)",
+    "Set provisional severity and priority from impact",
+    "Reproduce in a matching environment",
+    "Route or escalate with a packet if it is a defect",
+    "Send an update with next steps and time"
+   ],
+   "explainMd": "You need facts before classifying, a class before choosing a path, and a reproduction before claiming a defect. The customer hears from you again at a stated time."
+  },
+  {
+   "id": "a-support-lifecycle-sequence-02",
+   "type": "sequence",
+   "moduleId": "support-lifecycle",
+   "lessonId": "sl-updates-closure",
+   "difficulty": "intermediate",
+   "tags": [
+    "closure"
+   ],
+   "title": "Closing a case well",
+   "promptMd": "Order these closure steps.",
+   "steps": [
+    "Deliver the fix or workaround with instructions",
+    "Ask the customer to verify in their environment",
+    "Record an accurate resolution code",
+    "Write or update the knowledge article",
+    "Link any product bug and follow-up owner",
+    "Close the case and state how to reopen"
+   ],
+   "explainMd": "Verification precedes the record, because the resolution code depends on the outcome. Knowledge capture and linking happen before the final close so nothing is lost."
+  },
+  {
+   "id": "a-ai-support-workflows-sequence-01",
+   "type": "sequence",
+   "moduleId": "ai-support-workflows",
+   "lessonId": "ai-agents-mcp",
+   "difficulty": "intermediate",
+   "tags": [
+    "agents",
+    "tools"
+   ],
+   "title": "Tool-calling round trip",
+   "promptMd": "Order the steps of a client-tool round trip.",
+   "steps": [
+    "Application sends the messages and tool definitions",
+    "Model replies with stop reason tool_use and a tool call with an ID",
+    "Application validates arguments and checks permission",
+    "Application runs the tool",
+    "Application sends the history, the assistant tool_use message and a tool_result with the same ID",
+    "Model returns the final answer"
+   ],
+   "explainMd": "The model only proposes the call; validation and permission checks happen in the application before execution. The result must be returned with the matching ID so the model can pair it with its request."
+  }
+ ],
+ "cheatsheet": [
+  {
+   "section": "The support lifecycle",
+   "term": "Severity",
+   "meaningMd": "Impact on the customer: scope, data risk, workaround available. Set from facts, not tone.",
+   "example": "Sev 1 = production down, no workaround"
+  },
+  {
+   "section": "The support lifecycle",
+   "term": "Intake fields",
+   "meaningMd": "What happened, expected, scope, start time (with timezone), recent change, environment, evidence, business impact."
+  },
+  {
+   "section": "The support lifecycle",
+   "term": "Reproduction",
+   "meaningMd": "Same version, model and config; smallest failing input; record steps and result. A failed attempt is still data."
+  },
+  {
+   "section": "The support lifecycle",
+   "term": "Escalation packet",
+   "meaningMd": "Summary, impact, environment, timeline, evidence, tried so far, labeled hypotheses, exact ask, customer state and next update.",
+   "example": "Ask: \"Confirm whether this is a known defect in 2.3.1 and give a workaround.\""
+  },
+  {
+   "section": "The support lifecycle",
+   "term": "Customer update",
+   "meaningMd": "Status; known vs unknown; next action; what we need from you; time of next update."
+  },
+  {
+   "section": "The support lifecycle",
+   "term": "Closure checklist",
+   "meaningMd": "Customer confirmed or waiting period elapsed; accurate resolution code; knowledge article; bug linked; follow-ups owned."
+  },
+  {
+   "section": "The support lifecycle",
+   "term": "Blameless review",
+   "meaningMd": "Record impact, actions, root causes and owned follow-ups; focus on systems, not individuals. Define triggers in advance."
+  },
+  {
+   "section": "The support lifecycle",
+   "term": "First response time",
+   "meaningMd": "Creation to first meaningful human reply. Auto-acknowledgments inflate it; pair with reopen rate."
+  }
+ ]
+}

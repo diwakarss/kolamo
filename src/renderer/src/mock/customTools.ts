@@ -63,7 +63,7 @@ export function writeMockTool(id: CustomInstrument['id'], title: string, spec: s
   let html = ref.html
   if (marker === 'always-fail' || (!repaired && marker === 'scan-fail')) html = html.replace('</body>', '<script>fetch("http://example.invalid/x")</script></body>')
   else if (!repaired && marker === 'live-fail') html = html.replace('</body>', '<script>throw new Error("boom: the tool crashes while starting")</script></body>')
-  return { id, title: title || ref.title, description: ref.description, html, grading, origin: 'generated', spec: spec.slice(0, 2000), configGuide: ref.configGuide, exampleConfigs: clone(ref.exampleConfigs ?? []) }
+  return { id, title: title || ref.title, description: `Preview stand-in. ${ref.description} (The app's AI engine writes the real tool from your description.)`, html, grading, origin: 'generated', spec: spec.slice(0, 2000), configGuide: ref.configGuide, exampleConfigs: clone(ref.exampleConfigs ?? []) }
 }
 
 export function amendMockTool(cur: CustomInstrument, note: string, marker: Marker, repaired: boolean): CustomInstrument {

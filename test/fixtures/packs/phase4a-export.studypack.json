@@ -1,0 +1,92 @@
+{
+ "manifest": {
+  "schema": 1,
+  "id": "phase4a-export",
+  "title": "Phase 4a export",
+  "subtitle": "",
+  "description": "A pack exported by the first instrument build: a numeric item and a hand-written tool, none of the later tool fields.",
+  "goal": "skill",
+  "origin": "manual",
+  "capabilities": [],
+  "instruments": [
+   {
+    "id": "numeric",
+    "purpose": "Check quantities"
+   },
+   {
+    "id": "custom:counter",
+    "purpose": "Count clicks"
+   }
+  ],
+  "accent": "#4f7cff",
+  "icon": "Calculator",
+  "createdAt": "2026-12-10T10:00:00.000Z",
+  "updatedAt": "2026-12-10T10:00:00.000Z",
+  "version": 3,
+  "modules": [
+   {
+    "id": "start",
+    "title": "Start",
+    "summary": "",
+    "order": 1
+   }
+  ]
+ },
+ "lessons": [
+  {
+   "id": "one",
+   "moduleId": "start",
+   "order": 1,
+   "title": "Percentages",
+   "minutes": 3,
+   "difficulty": "basic",
+   "bodyMd": "A percentage is a number out of one hundred. A percentage is a number out of one hundred. A percentage is a number out of one hundred. A percentage is a number out of one hundred. A percentage is a number out of one hundred. A percentage is a number out of one hundred. A percentage is a number out of one hundred. A percentage is a number out of one hundred. ",
+   "keyPoints": [
+    "Out of 100"
+   ],
+   "sources": [],
+   "verified": true
+  }
+ ],
+ "items": [
+  {
+   "id": "n1",
+   "type": "instrument",
+   "instrument": "numeric",
+   "moduleId": "start",
+   "difficulty": "basic",
+   "tags": [],
+   "title": "Ten percent of 650",
+   "promptMd": "What is 10% of 650 g?",
+   "config": {
+    "answer": 65,
+    "tolerance": {
+     "abs": 0.5
+    },
+    "unit": "g"
+   }
+  },
+  {
+   "id": "c1",
+   "type": "instrument",
+   "instrument": "custom:counter",
+   "moduleId": "start",
+   "difficulty": "basic",
+   "tags": [],
+   "title": "Click three times",
+   "promptMd": "Press the button three times.",
+   "config": {}
+  }
+ ],
+ "cheatsheet": [],
+ "customInstruments": [
+  {
+   "id": "custom:counter",
+   "title": "Counter",
+   "description": "Counts clicks.",
+   "html": "<!doctype html><html><head><title>Counter</title></head><body><button id=\"b\">Add</button><script>var n=0;document.getElementById(\"b\").onclick=function(){n++;parent.postMessage({t:\"submit\",submission:{n:n},score:Math.min(1,n/3),summary:\"clicked \"+n},\"*\")};parent.postMessage({t:\"ready\"},\"*\")</script></body></html>",
+   "grading": "computed",
+   "origin": "manual"
+  }
+ ]
+}

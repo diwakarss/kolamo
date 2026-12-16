@@ -440,6 +440,46 @@ describe('generating a tool for a pack', () => {
   })
 })
 
+describe('with a real engine the requested spec is what drives generation (the fake engine ignores it, by design)', () => {
+  const html = '<!doctype html><html><head><title>Zebra clock</title><style>body{font-family:sans-serif}</style></head><body><p id="zq">ZEBRA-MARKER</p><button id="go">Done</button><script>tool.onInit(function(i){document.getElementById("go").onclick=function(){tool.submit({submission:{ok:true},summary:"read the clock"})}});tool.selfTest=function(){return {ok:true}}</script></body></html>'
+  const reply = `===META===\n${JSON.stringify({ title: 'Zebra clock', description: 'Read a striped clock.', configGuide: 'Fields: "hour" (number)', exampleConfigs: [{ hour: 1 }, { hour: 2 }, { hour: 3 }] })}\n===HTML===\n${html}\n===END===`
+  it('the prompt carries the learner\'s description, the title, the topic and the grading mode, and two different specs give different prompts', () => {
+    const a = toolPrompt({ topic: 'Telling time', title: 'Clock reader', spec: 'a striped analogue clock where the learner sets the hands', grading: 'judged' })
+    const b = toolPrompt({ topic: 'Telling time', title: 'Clock reader', spec: 'a sundial the learner rotates to the sun', grading: 'judged' })
+    expect(a.user).toContain('a striped analogue clock where the learner sets the hands')
+    expect(a.user).toContain('Clock reader')
+    expect(a.user).toContain('Telling time')
+    expect(a.user).toContain('GRADING MODE: judged')
+    expect(a.user).not.toContain('sundial')
+    expect(b.user).toContain('sundial')
+    expect(a.user).not.toBe(b.user)
+  })
+  it('generateInstrument sends the spec to the engine and saves what the ENGINE wrote, not a reference tool', async () => {
+    okLive()
+    const seen: string[] = []
+    setLlmForTests({ available: async () => true, complete: async (_s, u) => { seen.push(u); return reply } })
+    const s = await createEmptyPack('Clocks', 'skill')
+    const job = await waitForJob((await generateInstrument(s.manifest.id, 'A striped analogue clock where the learner sets the hands', undefined, { title: 'Zebra clock', grading: 'judged' })).id)
+    expect(job.state).toBe('done')
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toContain('A striped analogue clock where the learner sets the hands')
+    expect(seen[0]).toContain('GRADING MODE: judged')
+    const tool = loadPack(s.manifest.id).customInstruments[0]
+    expect(tool.html).toContain('ZEBRA-MARKER')
+    expect(tool.html).not.toContain(REFERENCE_TOOLS.fretboard.html.slice(200, 400))
+    expect(tool).toMatchObject({ title: 'Zebra clock', grading: 'judged', origin: 'generated' })
+    expect(tool.spec).toContain('striped analogue clock')
+  })
+  it('when the engine returns something that is not a tool, nothing is saved and nothing falls back to a reference tool', async () => {
+    okLive()
+    setLlmForTests({ available: async () => true, complete: async () => 'Sorry, I cannot do that.' })
+    const s = await createEmptyPack('Clocks', 'skill')
+    const job = await waitForJob((await generateInstrument(s.manifest.id, 'A clock', undefined, { title: 'Clock', grading: 'computed' })).id)
+    expect(job.state).toBe('failed')
+    expect(loadPack(s.manifest.id).customInstruments).toHaveLength(0)
+  })
+})
+
 describe('generateInstrument (StudyApi): new tool, preview, amend', () => {
   it('a new tool is saved with its description as the purpose; preview mode returns it without saving', async () => {
     okLive()

@@ -110,7 +110,7 @@ export interface CanvasConfig {
   steps?: Stroke[][] // ordered playback for lessons and hints
   snap: 'dots' | 'between' | 'free' // where the pen snaps
   symmetry?: 'none' | 'mirror-v' | 'mirror-h' | 'rot-2' | 'rot-4'
-  passScore?: number // default 0.75
+  passScore?: number // 0.3..1; default by snap: 0.9 dots, 0.8 between, 0.75 free (defaultPassScore in canvas.ts)
   /** Optional addition (canvas builder): show the "mirror my strokes" drawing aid when `symmetry` is set. Off unless true. */
   assist?: boolean
 }

@@ -73,16 +73,18 @@ export function fakeComplete(system: string, user: string): string {
   if (system.includes('interview debriefs')) return 'A **fake** debrief. Drill the gaps and try again.'
   if (u.includes('Draft the OUTLINE')) {
     const topic = u.match(/^Topic: (.+)/m)?.[1]?.trim() || 'Fake topic'
-    const tools = /^- numeric: /m.test(u)
+    // [fake:native2] in the topic plans TWO native instruments (numeric and canvas); combined with [fake:tool] the outline has three tools
+    const two = /\[fake:native2\]/.test(topic)
+    const tools = /^- numeric: /m.test(u) || two
     // a topic with [fake:tool] (or [fake:tool-scan-fail], [fake:tool-always-fail] ...) plans one custom tool, see studio/fakeTool.ts
     const toolMark = /\[fake:tool(?:-([a-z-]+))?\]/.exec(topic)
     const custom = toolMark ? [{ id: 'fretboard', title: 'Fretboard note finder', spec: `Show a marked position on a guitar fretboard; the learner names the note.${toolMark[1] ? ` [fake:${toolMark[1]}]` : ''}`, grading: 'computed' }] : []
     return JSON.stringify({
-      ...(tools || custom.length ? { instruments: tools ? [{ id: 'numeric', purpose: 'Check the arithmetic in the exercises.' }] : [], customSpecs: custom } : {}),
+      ...(tools || custom.length ? { instruments: tools ? [{ id: 'numeric', purpose: 'Check the arithmetic in the exercises.' }, ...(two ? [{ id: 'canvas', purpose: 'Draw the shape the exercise describes.' }] : [])] : [], customSpecs: custom } : {}),
       title: topic.replace(/\s*\[fake:[a-z-]+\]/g, '').slice(0, 48), subtitle: 'Drafted by the fake engine', description: 'A small pack for testing.', icon: 'BookOpen', accent: '#7c3aed',
       modules: [
         { id: 'basics', title: 'Basics', summary: 'The first ideas.', lessons: [{ title: 'First idea', summary: 'x', minutes: 5 }, { title: 'Second idea', summary: 'y', minutes: 5 }], itemPlan: { recall: 2, mcq: 1, explain: 1 } },
-        { id: 'practice', title: 'Practice', summary: 'Using it.', lessons: [{ title: 'Using it', summary: 'z', minutes: 5 }], itemPlan: { diagnose: 1, sequence: 1, explain: 1, ...(tools ? { 'instrument:numeric': 2 } : {}), ...(custom.length ? { 'instrument:custom:fretboard': 3 } : {}) } }
+        { id: 'practice', title: 'Practice', summary: 'Using it.', lessons: [{ title: 'Using it', summary: 'z', minutes: 5 }], itemPlan: { diagnose: 1, sequence: 1, explain: 1, ...(tools ? { 'instrument:numeric': 2 } : {}), ...(two ? { 'instrument:canvas': 1 } : {}), ...(custom.length ? { 'instrument:custom:fretboard': 3 } : {}) } }
       ]
     })
   }
