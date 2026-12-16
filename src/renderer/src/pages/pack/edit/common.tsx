@@ -13,19 +13,12 @@ export interface SectionProps {
   go: (path: string) => void
 }
 
-/** Warns before the window closes while there are unsaved changes, and tells Edit about them. */
+/** Tells Edit about unsaved changes; Edit holds the navigation guard (see useNavigationGuard). */
 export function useDirtyGuard(dirty: boolean, onDirty: (d: boolean) => void): void {
   const cb = useRef(onDirty)
   cb.current = onDirty
   useEffect(() => {
     cb.current(dirty)
-    if (!dirty) return
-    const h = (e: BeforeUnloadEvent): void => {
-      e.preventDefault()
-      e.returnValue = ''
-    }
-    window.addEventListener('beforeunload', h)
-    return () => window.removeEventListener('beforeunload', h)
   }, [dirty])
   useEffect(() => () => cb.current(false), [])
 }

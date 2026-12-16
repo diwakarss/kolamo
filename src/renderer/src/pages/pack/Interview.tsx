@@ -2,92 +2,41 @@ import { AlertTriangle, Loader2, Mic } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { InterviewSession, Pack } from '../../../../shared/pack'
 import { errMsg } from '../../lib/format'
-import { navigate, parseRoute, paths } from '../../lib/router'
+import { navigate, paths, useNavigationGuard } from '../../lib/router'
 import { useStudyTimer } from '../../lib/useStudyTimer'
-import { Button, EmptyState, Modal, Skeleton } from '../../ui'
-import { usePackPractiseCommands } from './practise/commands'
+import { Button, EmptyState, Skeleton } from '../../ui'
 import { InterviewLive } from './practise/InterviewLive'
 import { InterviewReport } from './practise/InterviewReport'
 import { InterviewScoreStep } from './practise/InterviewScoreStep'
 import { InterviewSetup } from './practise/InterviewSetup'
-import { loadSelf, needsScoring, recall, remember, withSelfScores, type SelfScores } from './practise/interviewStore'
+import { loadSelf, needsScoring, withSelfScores, type SelfScores } from './practise/interviewStore'
 import './practise.css'
 
 export function Interview({ pack, sessionId }: { pack: Pack; sessionId?: string }): JSX.Element {
   useStudyTimer(pack.manifest.id)
-  usePackPractiseCommands(pack)
   const sid = sessionId?.split('?')[0] || undefined
   return sid ? <SessionScreen key={sid} pack={pack} sid={sid} /> : <InterviewSetup pack={pack} />
 }
 
-/**
- * Warns before leaving a live interview by intercepting clicks on navigation links and tabs (the router listens to
- * hashchange first, so the change itself cannot be cancelled). Palette and browser-back navigation are not blocked:
- * the session id is in the route, so the interview can be resumed.
- */
-function useLeaveGuard(active: boolean, packId: string, sid: string): { pending: boolean; stay: () => void; leave: () => void } {
-  const [pending, setPending] = useState<(() => void) | null>(null)
-  const allow = useRef(false)
-  useEffect(() => {
-    if (!active) return
-    const onClick = (e: MouseEvent): void => {
-      if (allow.current || e.defaultPrevented) return
-      const el = (e.target as HTMLElement | null)?.closest?.('a[href^="#/"], [role="tab"]') as HTMLElement | null
-      if (!el || el.closest('[role="dialog"]')) return
-      if (el instanceof HTMLAnchorElement) {
-        const r = parseRoute(el.getAttribute('href') ?? '')
-        if (r.name === 'pack' && r.packId === packId && r.tab === 'interview' && r.rest[0] === sid) return
-      }
-      e.preventDefault()
-      e.stopPropagation()
-      setPending(() => () => {
-        allow.current = true
-        el.click()
-        window.setTimeout(() => { allow.current = false }, 0)
-      })
-    }
-    const onUnload = (e: BeforeUnloadEvent): void => {
-      e.preventDefault()
-      e.returnValue = ''
-    }
-    document.addEventListener('click', onClick, true)
-    window.addEventListener('beforeunload', onUnload)
-    return () => {
-      document.removeEventListener('click', onClick, true)
-      window.removeEventListener('beforeunload', onUnload)
-    }
-  }, [active, packId, sid])
-  return {
-    pending: !!pending,
-    stay: () => setPending(null),
-    leave: () => {
-      const go = pending
-      setPending(null)
-      go?.()
-    }
-  }
-}
-
 function SessionScreen({ pack, sid }: { pack: Pack; sid: string }): JSX.Element {
   const packId = pack.manifest.id
-  const [session, setSession] = useState<InterviewSession | null>(() => recall(sid))
+  const [session, setSession] = useState<InterviewSession | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(!session)
+  const [loading, setLoading] = useState(true)
   const [self, setSelf] = useState<SelfScores>(() => loadSelf(sid))
   const [scoring, setScoring] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const finishStarted = useRef(false)
 
-  // Resume: memory / sessionStorage first, then the finished-session history.
+  // Resume: ask the main process (it keeps unfinished sessions on disk), so a reload or restart does not lose them.
   useEffect(() => {
     if (session) return
     let alive = true
     window.study
-      .listInterviews(packId)
-      .then((l) => {
+      .getInterview(sid)
+      .then((hit) => {
         if (!alive) return
-        const hit = l.find((x) => x.id === sid)
-        if (hit) setSession(hit)
+        if (hit && hit.config.packId === packId) setSession(hit)
         else setError('not-found')
         setLoading(false)
       })
@@ -102,7 +51,7 @@ function SessionScreen({ pack, sid }: { pack: Pack; sid: string }): JSX.Element 
   }, [packId, sid]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const live = !!session && !session.endedAt && !session.report && session.current < session.turns.length
-  const guard = useLeaveGuard(live, packId, sid)
+  useNavigationGuard(live, 'Leave this interview? Your answers so far are saved and you can come back to this address to pick up where you left off.')
 
   const onSession = useCallback((s: InterviewSession) => setSession(s), [])
   const finish = useCallback(async (): Promise<void> => {
@@ -112,7 +61,6 @@ function SessionScreen({ pack, sid }: { pack: Pack; sid: string }): JSX.Element 
     setError(null)
     try {
       const s = await window.study.finishInterview(sid)
-      remember(s)
       setSession(s)
       if (needsScoring(s, loadSelf(sid))) setScoring(true)
     } catch (e) {
@@ -137,7 +85,7 @@ function SessionScreen({ pack, sid }: { pack: Pack; sid: string }): JSX.Element 
           tone="error"
           icon={<AlertTriangle size={22} />}
           title={error === 'not-found' ? 'This interview is no longer available' : 'Could not open this interview'}
-          description={error === 'not-found' ? 'Unfinished interviews cannot be resumed after the app restarts. Finished ones stay in your history.' : error}
+          description={error === 'not-found' ? 'No interview with this address exists in your history. It may have been deleted with its pack.' : error}
           action={<Button variant="primary" onClick={() => navigate(paths.pack(packId, 'interview'))}>Back to interviews</Button>}
         />
       </div>
@@ -158,21 +106,7 @@ function SessionScreen({ pack, sid }: { pack: Pack; sid: string }): JSX.Element 
     )
   }
   if (live) {
-    return (
-      <>
-        <InterviewLive pack={pack} session={session} onSession={onSession} onFinish={() => void finish()} />
-        <Modal
-          open={guard.pending}
-          onClose={guard.stay}
-          title="Leave this interview?"
-          description="Your answers so far are saved. You can come back to this address to pick up where you left off."
-          size="sm"
-          footer={<><Button variant="ghost" onClick={guard.leave}>Leave</Button><Button variant="primary" onClick={guard.stay}>Keep going</Button></>}
-        >
-          <p className="t-small t-muted">The timer for the current question keeps running only while this page is open.</p>
-        </Modal>
-      </>
-    )
+    return <InterviewLive pack={pack} session={session} onSession={onSession} onFinish={() => void finish()} />
   }
   if (scoring && needsScoring(session, self)) {
     return <InterviewScoreStep pack={pack} session={session} onDone={(s) => { setSelf(s); setScoring(false) }} />

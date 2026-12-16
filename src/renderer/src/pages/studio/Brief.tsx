@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { FetchedSource, PackBrief, PackGoal } from '../../../../shared/pack'
 import { errMsg } from '../../lib/format'
 import { Badge, Button, Field, IconButton, Input, SegmentedControl, Textarea, cx } from '../../ui'
-import { ActionBar, Callout, DEPTHS, GOALS, isHttpUrl } from './common'
+import { ActionBar, Callout, DEPTHS, GOALS, depthEstimate, isHttpUrl } from './common'
 
 const EXAMPLES = [
   'Prepare for a technical support interview at <company>',
@@ -155,7 +155,7 @@ export function Brief(props: { brief: PackBrief; onChange: (p: Partial<PackBrief
               <span className="st-choice-title">{d.label}</span>
               <span className="st-depth-nums"><b>{d.lessons}</b> lessons<span>·</span><b>{d.items}</b> practice items</span>
               <span className="st-choice-blurb">About {d.study} of study</span>
-              <span className="st-choice-effect">Writing takes {d.write}, depending on your AI engine.</span>
+              <span className="st-choice-effect">Writing takes about {depthEstimate(d.value).label} ({depthEstimate(d.value).calls} AI calls, 40 to 90 s each).</span>
             </button>
           ))}
         </div>

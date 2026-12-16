@@ -1,30 +1,6 @@
 import type { InterviewConfig, InterviewReport, InterviewSession, Pack, PointVerdict } from '../../../../../shared/pack'
 
-/** Renderer-side memory of interview sessions so a reload (or navigating away and back) can resume. */
-const cache = new Map<string, InterviewSession>()
-const key = (id: string): string => `interview:session:${id}`
 const selfKey = (id: string): string => `interview:self:${id}`
-
-export function remember(s: InterviewSession): void {
-  cache.set(s.id, s)
-  try {
-    sessionStorage.setItem(key(s.id), JSON.stringify(s))
-  } catch {
-    /* ignore */
-  }
-}
-
-export function recall(id: string): InterviewSession | null {
-  const hit = cache.get(id)
-  if (hit) return hit
-  try {
-    const raw = sessionStorage.getItem(key(id))
-    if (raw) return JSON.parse(raw) as InterviewSession
-  } catch {
-    /* ignore */
-  }
-  return null
-}
 
 export interface SelfScore { score: number; points: PointVerdict[] }
 export type SelfScores = Record<number, SelfScore>

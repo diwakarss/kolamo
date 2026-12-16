@@ -1,4 +1,5 @@
 // OWNER: AI. answer() for all item types (auto, AI, self).
+import { isPermutation, sequenceScore } from '../../shared/sequence'
 import type {
   AnswerPayload, DiagnoseItem, ExplainItem, GradeOutcome, InterviewConfig, ItemState, PackItem, PointVerdict, ReviewGrade, RubricPoint
 } from '../../shared/pack'
@@ -144,14 +145,7 @@ export function lcsLength(a: number[], b: number[]): number {
   return dp[a.length][b.length]
 }
 
-/** order = learner's arrangement as positions in the shown list; shownOrder[k] = original index of the step shown at position k. */
-export function sequenceScore(n: number, order: number[], shownOrder?: number[]): number {
-  if (n === 0) return 0
-  const useMap = Array.isArray(shownOrder) && shownOrder.length === n
-  const learner = order.map((p) => (useMap ? shownOrder![p] : p)).filter((x) => Number.isInteger(x))
-  const correct = Array.from({ length: n }, (_, i) => i)
-  return lcsLength(learner, correct) / n
-}
+export { sequenceScore }
 
 // ───────────────────────── answer ─────────────────────────
 
@@ -188,7 +182,8 @@ export async function answer(packId: string, itemId: string, payload: AnswerPayl
     case 'sequence': {
       const p = payload as Extract<AnswerPayload, { type: 'sequence' }>
       const n = item.steps.length
-      const score = sequenceScore(n, p.order ?? [], p.shownOrder)
+      if (!isPermutation(p.order, n)) throw new Error(`Sequence answer must be a permutation of 0..${n - 1}`)
+      const score = sequenceScore(n, p.order)
       const correct = item.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')
       const lead = score === 1 ? 'Correct order.' : `${Math.round(score * n)} of ${n} steps are in a correct relative order.`
       return done(score, 'auto', `${lead}\n\n**Correct order:**\n${correct}\n\n${item.explainMd}`.trim())

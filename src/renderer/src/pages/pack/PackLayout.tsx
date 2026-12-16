@@ -12,17 +12,19 @@ import { Overview } from './Overview'
 import { Practise } from './Practise'
 import { Reference } from './Reference'
 import { Review } from './Review'
+import { usePackPractiseCommands } from './practise/commands'
 import { Sandbox } from './Sandbox'
 
 /** Loads one pack and renders the tab bar plus the active tab. Route: #/pack/:packId/:tab?/:rest... */
-export function PackLayout(props: { packId: string; tab: PackTab; rest: string[] }): JSX.Element {
-  const { packId, tab, rest } = props
+export function PackLayout(props: { packId: string; tab: PackTab; rest: string[]; query: Record<string, string> }): JSX.Element {
+  const { packId, tab, rest, query } = props
   const pack = usePack(packId)
   const packs = usePacks()
   const summary = packs.data?.find((p) => p.manifest.id === packId)?.progress
   const p = pack.data
   const hasSql = !!p?.manifest.capabilities.includes('sql')
   const builtin = p?.manifest.origin === 'builtin'
+  usePackPractiseCommands(p ?? undefined)
 
   // Hidden tabs fall back to the overview.
   useEffect(() => {
@@ -61,7 +63,7 @@ export function PackLayout(props: { packId: string; tab: PackTab; rest: string[]
   let body: JSX.Element
   switch (tab) {
     case 'learn': body = <Learn pack={p} lessonId={rest[0]} />; break
-    case 'practise': body = <Practise pack={p} itemId={rest[0]} />; break
+    case 'practise': body = <Practise key={JSON.stringify(query)} pack={p} itemId={rest[0]} query={query} />; break
     case 'review': body = <Review pack={p} />; break
     case 'interview': body = <Interview pack={p} sessionId={rest[0]} />; break
     case 'reference': body = <Reference pack={p} />; break

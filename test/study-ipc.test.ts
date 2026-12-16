@@ -6,7 +6,7 @@ const EXPECTED = [
   'listPacks', 'getPack', 'deletePack', 'duplicatePack', 'exportPack', 'importPack', 'validatePack',
   'saveManifest', 'saveLesson', 'deleteLesson', 'saveItem', 'deleteItem', 'saveCheatsheet', 'createEmptyPack',
   'getProgress', 'markLessonRead', 'setLessonVerified', 'answer', 'dueItems', 'resetProgress', 'stats', 'logStudyTime',
-  'startInterview', 'answerInterview', 'skipInterviewQuestion', 'finishInterview', 'listInterviews',
+  'startInterview', 'answerInterview', 'skipInterviewQuestion', 'finishInterview', 'listInterviews', 'getInterview',
   'tutor',
   'fetchSources', 'draftOutline', 'generatePack', 'extendPack', 'moreItems', 'regenerateLesson', 'verifySources',
   'listJobs', 'cancelJob',

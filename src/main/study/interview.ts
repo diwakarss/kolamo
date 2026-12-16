@@ -77,6 +77,11 @@ async function withLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
 
 const copy = <T>(v: T): T => structuredClone(v)
 
+/** Drop cached sessions of a deleted pack so they cannot be resurrected from memory. */
+export function forgetPackInterviews(packId: string): void {
+  for (const [id, s] of cache) if (s.config.packId === packId) cache.delete(id)
+}
+
 export function resetInterviewCacheForTests(): void {
   cache.clear()
   locks.clear()
@@ -388,6 +393,14 @@ export async function finishInterview(sessionId: string): Promise<InterviewSessi
     save(s)
     return copy(s)
   })
+}
+
+export async function getInterview(sessionId: string): Promise<InterviewSession | null> {
+  try {
+    return copy(findSession(sessionId))
+  } catch {
+    return null
+  }
 }
 
 export async function listInterviews(packId: string): Promise<InterviewSession[]> {

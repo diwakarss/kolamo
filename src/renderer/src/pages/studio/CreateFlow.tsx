@@ -165,7 +165,7 @@ export function CreateFlow(): JSX.Element {
             brief={d.brief}
             onChange={setBrief}
             nextLabel={sameBrief ? 'Back to the outline' : d.outline ? 'Draft a new outline' : 'Draft outline'}
-            nextNote={d.outline && !sameBrief ? 'Drafting again replaces the outline you edited.' : d.outline ? undefined : 'Drafting the outline takes about a minute; nothing is written yet.'}
+            nextNote={d.outline && !sameBrief ? 'Drafting again replaces the outline you edited.' : d.outline ? undefined : 'Drafting the outline is one AI call (about a minute or two); nothing is written yet.'}
             onNext={() => (sameBrief ? patch({ step: 1 }) : void startOutline(d.brief))}
           />
         </>
@@ -302,7 +302,7 @@ function OutlineStep(props: {
         <div>
           <div className="t-eyebrow">Drafting</div>
           <h2 className="t-h2">Reading your brief and planning the modules</h2>
-          <p className="t-muted">This usually takes a minute or two. You can leave and come back; the draft is kept.</p>
+          <p className="t-muted">This is one AI call, so it usually takes one to two minutes. You can leave and come back; the draft is kept.</p>
         </div>
         {job ? (
           <>

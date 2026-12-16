@@ -7,7 +7,7 @@ import { errMsg } from '../../../lib/format'
 import { navigate, paths } from '../../../lib/router'
 import { Badge, Bar, Button, Card, MarkdownView } from '../../../ui'
 import { DRILL_KEY } from './commands'
-import { personaTitle, remember } from './interviewStore'
+import { personaTitle } from './interviewStore'
 
 export function InterviewReport(props: { pack: Pack; session: InterviewSession; unscored: boolean; onScore: () => void }): JSX.Element {
   const { pack, session, unscored, onScore } = props
@@ -31,7 +31,6 @@ export function InterviewReport(props: { pack: Pack; session: InterviewSession; 
     setErr(null)
     try {
       const s = await window.study.startInterview(session.config)
-      remember(s)
       navigate(paths.pack(packId, 'interview', s.id))
     } catch (e) {
       setErr(errMsg(e))

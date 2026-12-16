@@ -3,11 +3,15 @@ import { aiStatus, complete } from '../engine/registry'
 
 export interface Llm {
   available(): Promise<boolean>
-  complete(system: string, user: string): Promise<string>
+  /** timeoutMs defaults to GRADE_TIMEOUT_MS. */
+  complete(system: string, user: string, timeoutMs?: number): Promise<string>
 }
 
-// Note: engine/registry.complete does not take a timeout; the engines apply their own
-// defaults (Claude Code CLI: 120 s). Threading a longer timeout needs an engine-file change.
+/** Grading, interview and tutor calls. */
+export const GRADE_TIMEOUT_MS = 180_000
+/** Pack Studio generation calls (a lesson batch or item batch can take a minute or two through the CLI). */
+export const GENERATE_TIMEOUT_MS = 600_000
+
 const real: Llm = {
   async available() {
     try {
@@ -17,7 +21,7 @@ const real: Llm = {
       return false
     }
   },
-  complete: (system, user) => complete(system, user)
+  complete: (system, user, timeoutMs = GRADE_TIMEOUT_MS) => complete(system, user, timeoutMs)
 }
 
 let override: Llm | null = null

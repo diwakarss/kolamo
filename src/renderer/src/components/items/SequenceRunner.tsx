@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Check, GripVertical, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { AnswerPayload, GradeOutcome, SequenceItem } from '../../../../shared/pack'
 import { errMsg } from '../../lib/format'
+import { inOrderPositions } from '../../../../shared/sequence'
 import { Button, IconButton, Kbd, MarkdownView } from '../../ui'
 import { ScoreRing, useCtrlEnter } from './shared'
 
@@ -56,7 +57,7 @@ export function SequenceRunner({ item, submit }: { item: SequenceItem; submit: (
     setBusy(true)
     setErr(null)
     try {
-      setOutcome(await submit({ type: 'sequence', order: arr.map((step) => shownOrder.indexOf(step)), shownOrder }))
+      setOutcome(await submit({ type: 'sequence', order: arr, shownOrder }))
     } catch (e) {
       setErr(errMsg(e))
     } finally {
@@ -65,7 +66,8 @@ export function SequenceRunner({ item, submit }: { item: SequenceItem; submit: (
   }
   useCtrlEnter(() => void check(), !done)
 
-  const correctCount = arr.filter((step, pos) => step === pos).length
+  // Marks come from the same longest-in-order run the grader scores, so the headline and the ticks agree.
+  const keep = done ? inOrderPositions(arr) : null
 
   return (
     <div className="ir-seq">
@@ -75,7 +77,7 @@ export function SequenceRunner({ item, submit }: { item: SequenceItem; submit: (
       </div>
       <ol className="ir-steps" aria-label="Steps to put in order">
         {arr.map((step, pos) => {
-          const right = step === pos
+          const right = !!keep?.has(pos)
           return (
             <li
               key={step}
@@ -128,7 +130,7 @@ export function SequenceRunner({ item, submit }: { item: SequenceItem; submit: (
                   <IconButton size="sm" icon={<ArrowDown size={14} />} label="Move down" disabled={pos === arr.length - 1} onClick={() => move(pos, pos + 1, true)} tabIndex={-1} />
                 </span>
               )}
-              {done && !right && <span className="ir-step-tag">Belongs at {step + 1}</span>}
+              {done && step !== pos && <span className="ir-step-tag">Belongs at {step + 1}</span>}
             </li>
           )
         })}
@@ -144,8 +146,8 @@ export function SequenceRunner({ item, submit }: { item: SequenceItem; submit: (
           <div className={`ir-result-card is-${outcome.pass ? 'ok' : 'danger'}`} role="status">
             <ScoreRing score={outcome.score} size={56} stroke={5} />
             <div className="u-grow">
-              <strong>{correctCount} of {item.steps.length} steps in the right place</strong>
-              <MarkdownView source={outcome.feedbackMd.replace(/^\d+ of \d+ steps in the right place\.\s*/, '') || item.explainMd} />
+              <strong>{keep?.size ?? 0} of {item.steps.length} steps in a correct relative order</strong>
+              <MarkdownView source={outcome.feedbackMd.replace(/^\d+ of \d+ steps are in a correct relative order\.\s*/, '').replace(/^Correct order\.\s*/, '') || item.explainMd} />
             </div>
           </div>
           <details className="ir-details" open={!outcome.pass}>

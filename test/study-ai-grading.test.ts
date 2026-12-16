@@ -7,6 +7,7 @@ vi.mock('../src/main/study/progress', async () => (await import('./fixtures/ai/h
 const sqlGrade = vi.fn()
 vi.mock('../src/main/services/grader', () => ({ grade: (...a: unknown[]) => sqlGrade(...a) }))
 
+import { inOrderPositions } from '../src/shared/sequence'
 import { answer, gradeOpenAnswer, lcsLength, mcqScore, sequenceScore } from '../src/main/study/grading'
 import { setLlmForTests } from '../src/main/study/llm'
 
@@ -57,12 +58,22 @@ describe('mcq scoring', () => {
 })
 
 describe('sequence scoring', () => {
-  it('maps the learner order through shownOrder back to original indexes', () => {
-    // shown list = originals [2,0,3,1]; learner arranges shown positions 1,3,0,2 = originals 0,1,2,3
-    expect(sequenceScore(4, [1, 3, 0, 2], [2, 0, 3, 1])).toBe(1)
-    // learner leaves the shown order untouched = originals [2,0,3,1]; LCS with 0..3 is 2
-    expect(sequenceScore(4, [0, 1, 2, 3], [2, 0, 3, 1])).toBe(0.5)
-    expect(sequenceScore(4, [3, 2, 1, 0], [0, 1, 2, 3])).toBe(0.25)
+  it('order[k] is the original index placed at position k; shownOrder is never read', () => {
+    expect(sequenceScore(4, [0, 1, 2, 3])).toBe(1)
+    expect(sequenceScore(4, [2, 0, 3, 1])).toBe(0.5) // longest in-order run: 0,1 or 2,3 (two steps)
+    expect(sequenceScore(4, [3, 2, 1, 0])).toBe(0.25)
+    expect(sequenceScore(4, [1, 0, 2, 3])).toBe(0.75)
+  })
+  it('the UI marks and the score agree (shared module)', () => {
+    for (const order of [[0, 1, 2, 3], [2, 0, 3, 1], [3, 2, 1, 0], [1, 0, 2, 3]]) expect(inOrderPositions(order).size / 4).toBe(sequenceScore(4, order))
+  })
+  it('rejects an answer that is not a permutation', async () => {
+    await expect(a('s1', { type: 'sequence', order: [0, 0, 2, 3], shownOrder: [0, 1, 2, 3] })).rejects.toThrow(/permutation/)
+    await expect(a('s1', { type: 'sequence', order: [0, 1], shownOrder: [0, 1] })).rejects.toThrow(/permutation/)
+  })
+  it('a shuffled presentation does not change grading', async () => {
+    const o = await a('s1', { type: 'sequence', order: [0, 1, 2, 3], shownOrder: [2, 0, 3, 1] })
+    expect(o.score).toBe(1)
   })
   it('lcs', () => expect(lcsLength([1, 2, 3, 4], [2, 4, 1, 3])).toBe(2))
   it('answer() feedback shows correct order and explanation', async () => {

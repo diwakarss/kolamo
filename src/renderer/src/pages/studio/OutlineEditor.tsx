@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { OutlineModule, PackOutline } from '../../../../shared/pack'
 import { PackIcon } from '../../lib/icons'
 import { Card, Field, Input, Textarea, Tree, cx, type TreeNode } from '../../ui'
-import { ACCENTS, ICON_CHOICES, ITEM_TYPES, MIN_PER_ITEM, NumberStepper, PackCardPreview, fmtHours, uid, type GenItemType } from './common'
+import { ACCENTS, ICON_CHOICES, ITEM_TYPES, MIN_PER_ITEM, estimateCalls, estimateTime, NumberStepper, PackCardPreview, fmtHours, uid, type GenItemType } from './common'
 
 type Plan = OutlineModule['itemPlan']
 type NData = { kind: 'module'; summary: string; plan: Plan } | { kind: 'lesson'; summary: string; minutes: number }
@@ -69,6 +69,7 @@ export function OutlineEditor(props: { outline: PackOutline; onChange: (o: PackO
     onChange({ ...outline, modules: toModules(next) })
   }
   const totals = useMemo(() => outlineTotals(toModules(tree)), [tree])
+  const est = useMemo(() => estimateTime(estimateCalls(toModules(tree).map((m) => ({ lessons: m.lessons.length, items: Object.values(m.itemPlan).reduce<number>((a, b) => a + (b ?? 0), 0) })))), [tree])
 
   const find = (nodes: N[], id: string | null): { node: N; parent: N | null } | null => {
     if (!id) return null
@@ -95,6 +96,7 @@ export function OutlineEditor(props: { outline: PackOutline; onChange: (o: PackO
         <div className="st-total"><b>{totals.lessons}</b><span>lessons</span></div>
         <div className="st-total"><b>{totals.items}</b><span>practice items</span></div>
         <div className="st-total"><b>~{fmtHours(totals.hours)}</b><span>of study</span></div>
+        <div className="st-total" title={`${est.calls} AI calls of roughly 40 to 90 seconds each through the Claude Code CLI`}><b>{est.label}</b><span>to write ({est.calls} AI calls)</span></div>
         <div className="st-total-types">
           {ITEM_TYPES.filter((t) => totals.byType[t.type] > 0).map((t) => <span key={t.type} className="st-typepill"><b>{totals.byType[t.type]}</b> {t.plural.toLowerCase()}</span>)}
         </div>

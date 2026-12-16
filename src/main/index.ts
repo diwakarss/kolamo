@@ -13,9 +13,11 @@ import { tutorAsk } from './services/tutor'
 import * as store from './services/store'
 import { registerStudyIpc } from './study/ipc'
 import { APP_NAME } from '../shared/pack'
+import { pinnedUserDataPath } from './userData'
 
 // Dev/test harnesses can run against an isolated data dir.
-if (process.env['SSG_USERDATA']) app.setPath('userData', process.env['SSG_USERDATA'])
+// userData is pinned to the folder the app has always used, independent of the app name (see userData.ts).
+app.setPath('userData', process.env['SSG_USERDATA'] || pinnedUserDataPath(app.getPath('appData')))
 
 type Handlers = { [K in keyof SsgApi]: (...args: Parameters<SsgApi[K]>) => ReturnType<SsgApi[K]> | Awaited<ReturnType<SsgApi[K]>> }
 

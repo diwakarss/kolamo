@@ -13,7 +13,7 @@ import { PackIcon } from './lib/icons'
 import { navigate, paths, useRoute } from './lib/router'
 import { saveSettings, usePack, usePacks, useSettings } from './lib/study'
 import { setThemeMode, useTheme } from './lib/theme'
-import { TutorContextProvider } from './lib/tutorContext'
+import { TutorContextProvider, useTutorCommands } from './lib/tutorContext'
 import { Library } from './pages/Library'
 import { PackLayout } from './pages/pack/PackLayout'
 import { Settings } from './pages/Settings'
@@ -60,6 +60,13 @@ function Shell(): JSX.Element {
       storeSet(TUTOR_KEY, o ? '0' : '1')
       return !o
     })
+  const [prefill, setPrefill] = useState<{ text: string; n: number } | null>(null)
+  useTutorCommands((c) => {
+    if (!stateRef.current.isPack) return
+    setTutorOpen(c.open)
+    storeSet(TUTOR_KEY, c.open ? '1' : '0')
+    if (c.open && c.prefill) setPrefill((p) => ({ text: c.prefill as string, n: (p?.n ?? 0) + 1 }))
+  })
   const toggleRail = (): void =>
     setCollapsed((c) => {
       storeSet(RAIL_KEY, c ? '0' : '1')
@@ -134,12 +141,12 @@ function Shell(): JSX.Element {
       case 'studio':
         return <Studio packId={route.packId} />
       case 'pack':
-        return <PackLayout packId={route.packId as string} tab={route.tab ?? 'overview'} rest={route.rest} />
+        return <PackLayout packId={route.packId as string} tab={route.tab ?? 'overview'} rest={route.rest} query={route.query} />
       default:
         if (DevKit && route.path === '/_kit') return <Suspense fallback={null}><DevKit /></Suspense>
         return <EmptyState title="Page not found" description="That address does not match anything in the app." />
     }
-  }, [route.path]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [route.path, JSON.stringify(route.query)]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="shell">
@@ -150,7 +157,7 @@ function Shell(): JSX.Element {
           <ErrorBoundary resetKey={route.path}>{content}</ErrorBoundary>
         </main>
       </div>
-      <TutorPanel open={tutorOpen && route.name === 'pack'} onClose={toggleTutor} packId={currentPackId} />
+      <TutorPanel open={tutorOpen && route.name === 'pack'} onClose={toggleTutor} packId={currentPackId} prefill={prefill} />
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <Onboarding open={!!settings.data && !settings.data.onboarded} />
     </div>

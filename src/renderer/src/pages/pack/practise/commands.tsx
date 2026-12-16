@@ -23,11 +23,12 @@ export function requestPractiseStart(kind: 'quick' | 'weak' | 'open'): void {
  * Call it from any screen of the pack (PackLayout is the best place so the commands exist on every tab).
  * "Jump to item by title" is already registered by App.tsx for the open pack.
  */
-export function usePackPractiseCommands(pack: Pack): void {
-  const id = pack.manifest.id
-  const hasItems = pack.items.length > 0
+export function usePackPractiseCommands(pack: Pack | undefined): void {
+  const id = pack?.manifest.id ?? ''
+  const hasItems = !!pack && pack.items.length > 0
+  const title = pack?.manifest.title ?? ''
   useCommands(
-    () => [
+    () => !pack ? [] : [
       {
         id: `pp:review:${id}`, title: 'Start spaced review', subtitle: pack.manifest.title, group: 'Actions', icon: <RotateCcw size={15} />, shortcut: 'g r', keywords: 'due flashcards session',
         run: () => {
@@ -48,6 +49,6 @@ export function usePackPractiseCommands(pack: Pack): void {
           ]
         : [])
     ],
-    [id, hasItems, pack.manifest.title]
+    [id, hasItems, title]
   )
 }

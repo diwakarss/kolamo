@@ -3,7 +3,7 @@ import type {
   CheatEntry, ItemType, Pack, PackBrief, PackItem, PackLesson, PackOutline, OutlineModule, SourceRef, StudioJob, StudioStep, ValidationIssue
 } from '../../shared/pack'
 import { PACK_SCHEMA_VERSION } from '../../shared/pack'
-import { getLlm } from '../study/llm'
+import { GENERATE_TIMEOUT_MS, getLlm } from '../study/llm'
 import { isBuiltin, loadPack, packExists, uniquePackId, updatePack, writePack } from '../study/packStore'
 import { validateCheatsheet, validateItems, validateLessons, validateOutline, validatePackData } from '../study/validate'
 import { checkReachable, fetchSourceTexts, type FetchedText } from './fetchSources'
@@ -37,7 +37,7 @@ interface FragmentResult<T> { ok: T[]; issues: ValidationIssue[]; failed?: strin
 async function attempt(prompt: Prompt): Promise<{ raw: string | null; parsed?: unknown; error?: string }> {
   let raw: string | null = null
   try {
-    raw = await getLlm().complete(prompt.system, prompt.user)
+    raw = await getLlm().complete(prompt.system, prompt.user, GENERATE_TIMEOUT_MS)
   } catch (e) {
     return { raw, error: `The AI engine failed: ${e instanceof Error ? e.message : String(e)}` }
   }

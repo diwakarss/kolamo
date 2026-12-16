@@ -31,10 +31,33 @@ export const GOALS: { value: PackGoal; label: string; blurb: string; effect: str
 ]
 
 export const DEPTHS: { value: Depth; label: string; lessons: number; items: number; study: string; write: string; hours: number }[] = [
-  { value: 'quick', label: 'Quick', lessons: 8, items: 40, study: '2 h', write: '3 to 6 min', hours: 2 },
-  { value: 'standard', label: 'Standard', lessons: 24, items: 150, study: '8 h', write: '10 to 20 min', hours: 8 },
-  { value: 'deep', label: 'Deep', lessons: 45, items: 300, study: '20 h', write: '25 to 45 min', hours: 20 }
+  { value: 'quick', label: 'Quick', lessons: 8, items: 40, study: '2 h', write: '', hours: 2 },
+  { value: 'standard', label: 'Standard', lessons: 24, items: 150, study: '8 h', write: '', hours: 8 },
+  { value: 'deep', label: 'Deep', lessons: 45, items: 300, study: '20 h', write: '', hours: 20 }
 ]
+
+/** One call through the Claude Code CLI takes roughly 40 to 90 seconds. */
+export const SECONDS_PER_CALL = { low: 40, high: 90 }
+const LESSONS_PER_CALL = 4 // keep in step with MAX_LESSONS_PER_CALL in src/main/studio/prompts.ts
+const ITEMS_PER_CALL = 15 // and MAX_ITEMS_PER_CALL
+
+/** AI calls to write a pack: per module ceil(lessons/4) + ceil(items/15) + 1 (reference sheet); +1 for the outline. */
+export function estimateCalls(modules: { lessons: number; items: number }[], includeOutline = false): number {
+  return (includeOutline ? 1 : 0) + modules.reduce((a, m) => a + Math.ceil(m.lessons / LESSONS_PER_CALL) + Math.ceil(m.items / ITEMS_PER_CALL) + 1, 0)
+}
+
+export interface TimeEstimate { calls: number; lowMin: number; highMin: number; label: string }
+export function estimateTime(calls: number): TimeEstimate {
+  const lowMin = Math.max(1, Math.round((calls * SECONDS_PER_CALL.low) / 60))
+  const highMin = Math.max(lowMin + 1, Math.round((calls * SECONDS_PER_CALL.high) / 60))
+  return { calls, lowMin, highMin, label: `${lowMin} to ${highMin} min` }
+}
+
+/** Rough estimate for a depth preset before there is an outline (modules split the lessons and items evenly). */
+export function depthEstimate(depth: Depth): TimeEstimate {
+  const t = { quick: { m: 3, l: 8, i: 40 }, standard: { m: 6, l: 24, i: 150 }, deep: { m: 10, l: 45, i: 300 } }[depth]
+  return estimateTime(estimateCalls(Array.from({ length: t.m }, () => ({ lessons: t.l / t.m, items: t.i / t.m })), true))
+}
 
 export const plural = (n: number, one: string, many = one + 's'): string => `${n} ${n === 1 ? one : many}`
 

@@ -191,7 +191,15 @@ export type AnswerPayload =
   | { type: 'mcq'; selected: number[] }
   | { type: 'explain'; text: string; selfScore?: number /* 0..1, used when no AI engine */ }
   | { type: 'diagnose'; text: string; selfScore?: number }
-  | { type: 'sequence'; order: number[] /* permutation of indexes into item.steps as shown */; shownOrder: number[] }
+  /**
+   * order[k]    = ORIGINAL index (into item.steps, which are stored in the correct order) of the step the learner
+   *               placed at position k in their final arrangement. A perfect answer is [0, 1, 2, ...]. Must be a
+   *               permutation of 0..steps.length-1 or the call rejects.
+   * shownOrder[k] = original index of the step that was SHOWN at position k before the learner moved anything
+   *               (the shuffle). Informational only; grading never reads it.
+   * Score = longest run of steps already in correct relative order / steps.length (src/shared/sequence.ts).
+   */
+  | { type: 'sequence'; order: number[]; shownOrder: number[] }
   | { type: 'sql'; sql: string }
 
 export interface PointVerdict { point: string; verdict: 'covered' | 'partial' | 'missed'; note: string }
@@ -367,6 +375,7 @@ export interface StudyApi {
   skipInterviewQuestion(sessionId: string): Promise<InterviewSession>
   finishInterview(sessionId: string): Promise<InterviewSession> // builds the report
   listInterviews(packId: string): Promise<InterviewSession[]> // newest first, finished only
+  getInterview(sessionId: string): Promise<InterviewSession | null> // any session, finished or not; null when unknown (resume)
 
   // Tutor
   tutor(req: StudyTutorRequest): Promise<{ text: string; error?: string }>

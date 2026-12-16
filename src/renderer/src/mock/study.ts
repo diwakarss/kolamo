@@ -5,6 +5,7 @@ import type {
   ItemType, Pack, PackBrief, PackItem, PackOutline, PackProgress, PackProgressSummary, PackSummary, PointVerdict, PrivateNotes,
   RubricPoint, StudioJob, StudioStep, StudyApi, StudyStats, ValidationIssue
 } from '../../../shared/pack'
+import { isPermutation, sequenceScore } from '../../../shared/sequence'
 import { AI_CHEATSHEET, AI_ITEMS, AI_LESSONS, AI_MANIFEST } from './aiPack'
 import { GEN_MANIFEST } from './genPack'
 import { SQL_CHEATSHEET, SQL_ITEMS, SQL_LESSONS, SQL_MANIFEST } from './sqlPack'
@@ -210,11 +211,9 @@ function gradeItem(item: PackItem, payload: AnswerPayload): Omit<GradeOutcome, '
     }
     case 'sequence': {
       if (payload.type !== 'sequence') throw new Error('Wrong payload for sequence item')
-      // payload.order: indexes into item.steps as shown (shownOrder[k] = original index at shown position k)
-      const placed = payload.order.map((shownPos) => payload.shownOrder[shownPos])
-      const correctPos = placed.filter((orig, pos) => orig === pos).length
-      const score = correctPos / item.steps.length
-      return { score, pass: score >= 0.7, gradedBy: 'auto', feedbackMd: `${correctPos} of ${item.steps.length} steps in the right place. ${item.explainMd}` }
+      if (!isPermutation(payload.order, item.steps.length)) throw new Error(`Sequence answer must be a permutation of 0..${item.steps.length - 1}`)
+      const score = sequenceScore(item.steps.length, payload.order)
+      return { score, pass: score >= 0.7, gradedBy: 'auto', feedbackMd: `${Math.round(score * item.steps.length)} of ${item.steps.length} steps are in a correct relative order. ${item.explainMd}` }
     }
     case 'sql': {
       if (payload.type !== 'sql') throw new Error('Wrong payload for sql item')
@@ -462,6 +461,7 @@ export const studyMock: StudyApi = {
     bumpDay({ minutes: Math.round(s.turns.length * 2) })
     return wait(s)
   },
+  getInterview: async (sid) => { try { return wait(structuredClone(sessions.get(sid) ?? findSession(sid).s)) } catch { return wait(null) } },
   listInterviews: async (id) => wait((interviews.get(id) ?? []).filter((s) => s.endedAt)),
 
   tutor: async (req) => {

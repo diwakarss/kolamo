@@ -8,7 +8,7 @@ import { navigate, paths } from '../../lib/router'
 import { useProgress } from '../../lib/study'
 import { useStudyTimer } from '../../lib/useStudyTimer'
 import { Badge, Button, EmptyState, Input, Kbd, Select, SegmentedControl, Skeleton, Tooltip } from '../../ui'
-import { DRILL_KEY, START_EVENT, START_KEY, usePackPractiseCommands } from './practise/commands'
+import { DRILL_KEY, START_EVENT, START_KEY } from './practise/commands'
 import { SessionRunner } from './practise/SessionRunner'
 import './practise.css'
 
@@ -17,14 +17,8 @@ type SortKey = 'pack' | 'weak' | 'due'
 interface Filters { q: string; module: string; type: string; status: StatusFilter; difficulty: string; lesson: string }
 const NO_FILTERS: Filters = { q: '', module: '', type: '', status: 'all', difficulty: '', lesson: '' }
 
-function hashQuery(): URLSearchParams {
-  const h = window.location.hash
-  const i = h.indexOf('?')
-  return new URLSearchParams(i >= 0 ? h.slice(i + 1) : '')
-}
-
-function initialFilters(packId: string): Filters {
-  const q = hashQuery()
+function initialFilters(packId: string, query: Record<string, string>): Filters {
+  const q = { get: (k: string): string | null => query[k] ?? null }
   let saved: Partial<Filters> = {}
   try {
     saved = JSON.parse(sessionStorage.getItem(`practise:filters:${packId}`) ?? '{}') as Partial<Filters>
@@ -62,13 +56,12 @@ function shuffle<T>(a: T[]): T[] {
   return r
 }
 
-export function Practise({ pack, itemId: rawItemId }: { pack: Pack; itemId?: string }): JSX.Element {
+export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; itemId?: string; query?: Record<string, string> }): JSX.Element {
   const packId = pack.manifest.id
   const itemId = rawItemId?.split('?')[0] || undefined
   useStudyTimer(packId)
-  usePackPractiseCommands(pack)
   const progress = useProgress(packId)
-  const [filters, setFilters] = useState<Filters>(() => initialFilters(packId))
+  const [filters, setFilters] = useState<Filters>(() => initialFilters(packId, query))
   const [sort, setSort] = useState<SortKey>('pack')
   const [drill, setDrill] = useState<string[] | null>(null)
   const [session, setSession] = useState<{ ids: string[]; title: string } | null>(null)

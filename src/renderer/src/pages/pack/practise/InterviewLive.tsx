@@ -5,7 +5,7 @@ import { fmtClock, scoreTone, wordCount } from '../../../components/items/itemMe
 import { Artifact, ScoreRing, SoftTimer, onCtrlEnter, useCtrlEnter, useElapsed, useKeys } from '../../../components/items/shared'
 import { errMsg } from '../../../lib/format'
 import { Badge, Button, Kbd, MarkdownView, Modal, Textarea } from '../../../ui'
-import { personaTitle, remember } from './interviewStore'
+import { personaTitle } from './interviewStore'
 
 const oneLine = (md: string): string => {
   const t = md.replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim()
@@ -41,7 +41,6 @@ export function InterviewLive(props: { pack: Pack; session: InterviewSession; on
     const answered = session.current
     try {
       const s = await window.study.answerInterview(session.id, text.trim(), elapsed)
-      remember(s)
       onSession(s)
       setVerdict({ turn: s.turns[answered], next: s.turns[s.current], finished: s.current >= s.turns.length })
       setText('')
@@ -57,7 +56,6 @@ export function InterviewLive(props: { pack: Pack; session: InterviewSession; on
     setErr(null)
     try {
       const s = await window.study.skipInterviewQuestion(session.id)
-      remember(s)
       onSession(s)
       setText('')
       if (s.current >= s.turns.length) onFinish()

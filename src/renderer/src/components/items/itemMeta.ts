@@ -68,12 +68,6 @@ export function fmtDuration(seconds: number): string {
   return m < 60 ? `${m} min ${s % 60 ? `${s % 60}s` : ''}`.trim() : `${Math.floor(m / 60)} h ${m % 60} min`
 }
 
-/** Opens the tutor panel (it has no imperative API: it toggles on Ctrl+/ and its open state is mirrored in the DOM). */
-export function openTutor(): void {
-  if (document.querySelector('.tutor-panel.is-open')) return
-  window.dispatchEvent(new KeyboardEvent('keydown', { key: '/', ctrlKey: true, bubbles: true }))
-}
-
 export function isTypingTarget(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null
   if (!el || !el.tagName) return false

@@ -20,10 +20,14 @@ async function electron(): Promise<typeof import('electron')> {
 }
 
 // TypeScript enforces that every StudyApi method has a handler here.
-const handlers: Handlers = {
+export const handlers: Handlers = {
   listPacks: () => packStore.listPacks(),
   getPack: (id) => packStore.getPack(id),
-  deletePack: (id) => packStore.deletePack(id),
+  deletePack: async (id) => {
+    const left = await packStore.deletePack(id)
+    interview.forgetPackInterviews(id)
+    return left
+  },
   duplicatePack: (id, title) => packStore.duplicatePack(id, title),
   exportPack: (id) => packStore.exportPack(id),
   importPack: () => packStore.importPack(),
@@ -51,6 +55,7 @@ const handlers: Handlers = {
   skipInterviewQuestion: (sid) => interview.skipInterviewQuestion(sid),
   finishInterview: (sid) => interview.finishInterview(sid),
   listInterviews: (id) => interview.listInterviews(id),
+  getInterview: (sid) => interview.getInterview(sid),
 
   tutor: (req) => tutor.studyTutor(req),
 

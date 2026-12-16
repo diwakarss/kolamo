@@ -2,12 +2,12 @@ import { CheckCheck, Copy, FileText, ListChecks, Lock, Settings2, Sparkles, Tabl
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Pack, ValidationIssue } from '../../../../shared/pack'
 import { errMsg } from '../../lib/format'
-import { navigate, paths } from '../../lib/router'
+import { navigate, paths, useNavigationGuard } from '../../lib/router'
 import { invalidate } from '../../lib/study'
 import { Badge, Button, Card, Drawer, EmptyState, Tabs, useToast } from '../../ui'
 import { VALIDATE_FLAG } from '../studio/studioCommands'
 import { IssueGroup } from '../studio/ReviewStep'
-import { ConfirmModal, type SectionProps } from './edit/common'
+import { type SectionProps } from './edit/common'
 import { Details } from './edit/Details'
 import { Items } from './edit/Items'
 import { Lessons } from './edit/Lessons'
@@ -23,7 +23,6 @@ export function Edit({ pack, section, subId }: { pack: Pack; section?: string; s
   const packId = pack.manifest.id
   const sec: Section = (SECTIONS as readonly string[]).includes(section ?? '') ? (section as Section) : 'details'
   const dirtyRef = useRef(false)
-  const [pending, setPending] = useState<string | null>(null)
   const [issues, setIssues] = useState<ValidationIssue[] | null>(null)
   const [vOpen, setVOpen] = useState(false)
   const [vBusy, setVBusy] = useState(false)
@@ -32,10 +31,8 @@ export function Edit({ pack, section, subId }: { pack: Pack; section?: string; s
   const onDirty = useCallback((d: boolean) => {
     dirtyRef.current = d
   }, [])
-  const go = useCallback((path: string) => {
-    if (dirtyRef.current) setPending(path)
-    else navigate(path)
-  }, [])
+  const go = useCallback((path: string) => navigate(path), [])
+  useNavigationGuard(() => dirtyRef.current, 'You have unsaved changes in the editor. Leave without saving?')
 
   const validate = useCallback(async (): Promise<void> => {
     setVBusy(true)
@@ -124,17 +121,7 @@ export function Edit({ pack, section, subId }: { pack: Pack; section?: string; s
       <div className="ed-body">{body}</div>
 
       <Drawer open={vOpen} onClose={() => setVOpen(false)} title="Validation" width={480}>
-        <div
-          className="u-stack-lg"
-          onClickCapture={(e) => {
-            const a = (e.target as HTMLElement).closest('a')
-            if (a && dirtyRef.current) {
-              e.preventDefault()
-              setVOpen(false)
-              setPending(a.getAttribute('href')?.replace(/^#/, '') ?? null)
-            } else if (a) setVOpen(false)
-          }}
-        >
+        <div className="u-stack-lg" onClickCapture={(e) => { if ((e.target as HTMLElement).closest('a')) setVOpen(false) }}>
           {issues && errors.length === 0 && warnings.length === 0 && (
             <div className="u-row"><CheckCheck size={18} className="st-ico-ok" /><span>No problems found. The pack is structurally sound.</span></div>
           )}
@@ -144,21 +131,6 @@ export function Edit({ pack, section, subId }: { pack: Pack; section?: string; s
         </div>
       </Drawer>
 
-      <ConfirmModal
-        open={pending !== null}
-        title="Discard unsaved changes?"
-        confirm="Discard and continue"
-        danger
-        cancel="Keep editing"
-        body="You have changes that are not saved. If you continue they will be lost."
-        onClose={() => setPending(null)}
-        onConfirm={() => {
-          const p = pending
-          setPending(null)
-          dirtyRef.current = false
-          if (p) navigate(p)
-        }}
-      />
     </div>
   )
 }

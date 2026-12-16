@@ -11,8 +11,8 @@ const history = new Map<string, Msg[]>() // per pack, kept while the app runs
 
 const DEFAULT_SUGGESTIONS = ['Explain this in simpler terms', 'Quiz me on this', 'What should I focus on next?']
 
-export function TutorPanel(props: { open: boolean; onClose: () => void; packId: string | null }): JSX.Element {
-  const { open, onClose, packId } = props
+export function TutorPanel(props: { open: boolean; onClose: () => void; packId: string | null; prefill?: { text: string; n: number } | null }): JSX.Element {
+  const { open, onClose, packId, prefill } = props
   const ctx = useTutorValue()
   const ai = useAiStatus()
   const [msgs, setMsgs] = useState<Msg[]>([])
@@ -21,6 +21,9 @@ export function TutorPanel(props: { open: boolean; onClose: () => void; packId: 
   const log = useRef<HTMLDivElement>(null)
   const connected = hasAiEngine(ai.data)
 
+  useEffect(() => {
+    if (prefill) setText(prefill.text)
+  }, [prefill?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setMsgs(packId ? history.get(packId) ?? [] : []), [packId])
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight })

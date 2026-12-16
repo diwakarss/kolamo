@@ -6,7 +6,7 @@ import { Notice, ScoreRing, useAiReady } from '../../../components/items/shared'
 import { errMsg } from '../../../lib/format'
 import { link, navigate, paths } from '../../../lib/router'
 import { Button, Card, Checkbox, EmptyState, SegmentedControl, Skeleton } from '../../../ui'
-import { PERSONAS, personaTitle, remember } from './interviewStore'
+import { PERSONAS, personaTitle } from './interviewStore'
 
 const PERSONA_ICON = { recruiter: <MessageCircle size={18} />, technical: <Code2 size={18} />, 'hiring-manager': <Briefcase size={18} /> }
 
@@ -43,7 +43,6 @@ export function InterviewSetup({ pack, initial }: { pack: Pack; initial?: Interv
     setErr(null)
     try {
       const s = await window.study.startInterview({ ...cfg, packId, questionCount: Math.max(1, Math.min(cfg.questionCount, max || cfg.questionCount)) })
-      remember(s)
       navigate(paths.pack(packId, 'interview', s.id))
     } catch (e) {
       setErr(errMsg(e))

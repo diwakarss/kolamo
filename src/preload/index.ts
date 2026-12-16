@@ -64,6 +64,7 @@ const study: StudyApi = {
   skipInterviewQuestion: sc('skipInterviewQuestion'),
   finishInterview: sc('finishInterview'),
   listInterviews: sc('listInterviews'),
+  getInterview: sc('getInterview'),
   tutor: sc('tutor'),
   fetchSources: sc('fetchSources'),
   draftOutline: sc('draftOutline'),

@@ -48,7 +48,7 @@ export async function tutorAsk(req: TutorRequest): Promise<TutorReply> {
   if (req.error) parts.push(`Error shown:\n${req.error}`)
   parts.push(`Question: ${req.question}`)
   try {
-    const text = await complete(systemPrompt(!!ex), parts.join('\n\n'))
+    const text = await complete(systemPrompt(!!ex), parts.join('\n\n'), 180_000)
     return { text }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)

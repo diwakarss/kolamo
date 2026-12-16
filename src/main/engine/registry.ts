@@ -32,16 +32,16 @@ export async function aiSetApiKey(provider: 'anthropic', key: string): Promise<A
 }
 
 /** Complete with the chosen engine (never silently falls back to a paid one); if none is chosen, the first available. */
-export async function complete(system: string, user: string): Promise<string> {
+export async function complete(system: string, user: string, timeoutMs?: number): Promise<string> {
   const stored = getSettings().activeAi
   const chosen = ALL_ENGINES.find((e) => e.id === stored)
   if (chosen) {
     const h = await chosen.health()
     if (!h.available) throw new Error(`${chosen.label} is not available: ${h.detail ?? 'unknown reason'}`)
-    return chosen.complete(system, user)
+    return chosen.complete(system, user, timeoutMs)
   }
   for (const e of ALL_ENGINES) {
-    if ((await e.health()).available) return e.complete(system, user)
+    if ((await e.health()).available) return e.complete(system, user, timeoutMs)
   }
   throw new Error('No AI engine is connected')
 }

@@ -6,7 +6,8 @@ import { link, paths } from '../../lib/router'
 import { invalidateProgress, useProgress } from '../../lib/study'
 import { useTutorContext } from '../../lib/tutorContext'
 import { Badge, Button, EmptyState, Tag } from '../../ui'
-import { DIFF_LABEL, TYPE_LABEL, itemPrompt, openTutor, pct } from './itemMeta'
+import { openTutor } from '../../lib/tutorContext'
+import { DIFF_LABEL, TYPE_LABEL, itemPrompt, pct } from './itemMeta'
 import { McqRunner } from './McqRunner'
 import { OpenRunner } from './OpenRunner'
 import { RecallRunner } from './RecallRunner'
@@ -71,7 +72,7 @@ function Runner({ pack, item, onDone, onSkip }: ItemRunnerProps): JSX.Element {
   }
   const followUp = (q: string, context: string): void => {
     setExtra({ context, suggestions: [q, 'Critique my answer to the first question', 'Give me a model answer to this follow-up'] })
-    openTutor()
+    openTutor(q)
   }
 
   let body: JSX.Element

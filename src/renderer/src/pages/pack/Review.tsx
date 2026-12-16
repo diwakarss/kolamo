@@ -8,7 +8,7 @@ import { navigate, paths } from '../../lib/router'
 import { invalidate, useProgress } from '../../lib/study'
 import { useStudyTimer } from '../../lib/useStudyTimer'
 import { Badge, Button, Card, EmptyState, Kbd, Skeleton } from '../../ui'
-import { REVIEW_AUTOSTART_KEY, START_EVENT, usePackPractiseCommands } from './practise/commands'
+import { REVIEW_AUTOSTART_KEY, START_EVENT } from './practise/commands'
 import { SessionRunner, type SessionSummaryInfo } from './practise/SessionRunner'
 import './practise.css'
 
@@ -45,7 +45,6 @@ function nextDueText(progress: PackProgress | null, validIds: Set<string>): stri
 export function Review({ pack }: { pack: Pack }): JSX.Element {
   const packId = pack.manifest.id
   useStudyTimer(packId)
-  usePackPractiseCommands(pack)
   const progress = useProgress(packId)
   const [queue, setQueue] = useState<{ ids: string[]; title: string; kind: 'due' | 'new' } | null>(null)
   const [fetched, setFetched] = useState<{ due: string[]; fresh: string[] } | null>(null)
