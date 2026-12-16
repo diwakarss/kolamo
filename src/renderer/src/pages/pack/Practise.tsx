@@ -384,7 +384,7 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
                       <StatusMark status={status} due={due} />
                       <span className="pr-row-title" title={it.title}>{it.title}</span>
                       {due && <span className="pr-due" title="Due for review"><Clock size={12} /></span>}
-                      <span className="pr-row-type">{it.type === 'instrument' && <PackIcon name={instrumentIconName(it.instrument)} size={11} style={{ marginRight: 3, verticalAlign: '-1px' }} />}{itemTypeShort(it, pack)}</span>
+                      <span className={'pr-row-type' + (it.type === 'instrument' ? ' is-tool' : '')} title={itemTypeLabel(it, pack)}>{it.type === 'instrument' && <PackIcon name={instrumentIconName(it.instrument)} size={12} />}<span>{itemTypeShort(it, pack)}</span></span>
                       <span className={`pr-row-score${st?.bestScore != null ? ` is-${scoreTone(st.bestScore)}` : ''}`}>{st?.bestScore != null ? pct(st.bestScore) : '–'}</span>
                     </button>
                   </li>

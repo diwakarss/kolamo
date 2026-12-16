@@ -197,6 +197,8 @@
 .pr-row.is-active { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--pack-accent); }
 .pr-row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pr-row-type { flex-shrink: 0; font-size: var(--fs-xs); color: var(--muted); width: 52px; text-align: right; }
+.pr-row-type.is-tool { width: 86px; white-space: nowrap; overflow: hidden; display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.pr-row-type.is-tool svg { flex: none; color: var(--pack-accent, var(--accent)); }
 .pr-row-score { flex-shrink: 0; width: 38px; text-align: right; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--faint); }
 .pr-row-score.is-ok, .pr-score.is-ok { color: var(--ok); } .pr-row-score.is-warn, .pr-score.is-warn { color: var(--warn); } .pr-row-score.is-danger, .pr-score.is-danger { color: var(--danger); }
 .pr-score { font-weight: 650; font-variant-numeric: tabular-nums; font-size: var(--fs-sm); }

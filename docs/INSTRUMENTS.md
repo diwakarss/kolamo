@@ -1,5 +1,7 @@
 # Instruments: subject-specific learning and evaluation (phase 4 specification)
 
+> **Status.** Phase 4a (the framework, the `numeric` reference instrument and the custom-instrument sealed frame) is built. The section "As built: where the framework differs from the specification" at the end of this page lists every deviation; the text above it is the original specification. How to add an instrument: [ADDING-AN-INSTRUMENT.md](ADDING-AN-INSTRUMENT.md).
+
 ## Why
 
 A pack about interview preparation, a pack about Kolam and a pack about baking need different tools. Until now every pack had the same six item types plus one special case (the SQL sandbox). From this phase a pack declares its **instruments**: the tools the learner works with and the way their work is checked.
@@ -198,3 +200,35 @@ The pack editor's canvas form records what the author draws as `reference`, and 
 ## Definition of done
 
 Contract and docs updated; every native instrument has runner, grader, validator, editor form and tests; custom instrument sandbox verified by tests that a hostile document cannot reach `window.study`, the network or the parent DOM; Pack Studio can plan, generate, validate and repair a custom instrument with a fake engine in tests; showcase packs validate; mock and real APIs in parity; typecheck, tests, both builds pass; screenshots of each instrument in light and dark.
+
+## As built: where the framework differs from the specification
+
+Everything in the sections above holds unless this list says otherwise.
+
+**Contract**
+- `ItemType` also has `'instrument'`; `KnowledgeItemType` (the five types Pack Studio writes directly) and `InstrumentPlanKey` (`instrument:<id>`) are exported. `JobKind` gains `'instrument'` (the job started by `generateInstrument`). `StudyApi.moreItems` accepts a `KnowledgeItemType` or an `instrument:<id>` key.
+- `StudyApi` gains `saveItemScratch(packId, itemId, state)` and `getItemScratch(packId, itemId)` (the spec asked for them in the task, not in this page). `saveManifest`'s patch may include `instruments`.
+- `manifest.instruments` and `Pack.customInstruments` are **required** in the TypeScript types (defaults are applied when a pack is loaded or imported), so consumers need no null checks. Exports omit `customInstruments` when empty, so unchanged packs export exactly as before. `PACK_SCHEMA_VERSION` stays 1.
+- `PackOutline.instruments` and `customSpecs` are required in the type; `validateOutline` always returns them (empty for old drafts).
+- Custom ids in outlines: a `customSpecs[].id` is normalised to `custom:<slug>`; plan keys for custom tools are `instrument:custom:<slug>`.
+- `InstrumentInfo` for the six native instruments is static data in `src/shared/instruments.ts` (`INSTRUMENT_INFO`); an instrument is *offered* (catalog, Studio, editor) only when its module is registered. `sql` is registered as an info-only entry (SQL exercises remain `type: 'sql'` items) and is never offered for generation.
+
+**Main process**
+- `MainInstrument` also has `promptGuide: string` (config schema and an example item, shown to the model). `GradeCore` also has `pass?: boolean` (override the 0.7 pass mark) and `error` means "no score was produced": the outcome is not recorded and the learner is offered a self-check, which calls `grade` again with `ctx.selfScore`.
+- The rubric-grading machinery moved from `grading.ts` into `src/main/study/rubric.ts` (`gradeRubric`, `buildRubricPrompt`, `scoreFromVerdicts`); `gradeOpenAnswer` and `judgeWithRubric` (`src/main/instruments/judge.ts`) are thin callers.
+- Custom grading (`src/main/instruments/custom.ts`): the renderer sends `submission: { submission, score?, summary }`. `computed` requires `score` (clamped 0..1); `judged` judges `summary` against the item's rubric; `self` asks for a self-rating (a rubric is optional; without one the learner picks Again / Hard / Good / Easy).
+- Validation: the static scan has a few extra rules beyond the list in this page (`<base>`, meta refresh, `@import`, `importScripts`, `sendBeacon`, `window.open`, `top.location`); absolute http(s) URLs are rejected except the W3C XML namespace URLs that inline SVG needs. A judged instrument's items must carry a rubric. The scan is shared (`scanCustomInstrumentHtml` in `src/shared/instruments.ts`). The "live check in a hidden sealed frame" is the custom-instrument builder's job (the `ready` handshake it needs is implemented in `SealedFrame`).
+- Storage names: scratch state is `progress/<packId>.scratch.json` and the practice log is `private/<packId>.log.json` (the spec's `-scratch` / `-log` suffixes could collide with another pack's id; a dot cannot appear in a pack id). Photos are `private/<packId>/media/<id>.<ext>`. `deletePack` removes all of them. Custom instruments are `packs/<packId>/widgets.json`.
+- Images: `Engine.completeWithImages` and `Engine.supportsImages` are optional. Implemented for the Anthropic API (base64 image blocks) and Ollama (`images` field, only when `/api/show` reports `vision` or the model name is a known vision model). **The Claude Code CLI does support images**: `claude -p --input-format stream-json --output-format stream-json --verbose --tools "" --no-session-persistence` takes an SDK user message whose content has base64 image blocks and returns the answer in the final `result` line. Verified against Claude Code 2.1.x with a live call (a red 32x32 PNG was described as "Red"); a gated test (`CLAUDE_LIVE_IMAGES=1`) repeats it. `Llm` (`study/llm.ts`) gains optional `supportsImages()` and `completeWithImages()`; the fake engine supports images.
+
+**Sealed frame (differs from the specification)**
+- The frame is **not** `srcdoc`. A `srcdoc` (or `blob:` or `data:`) document inherits the embedding page's Content-Security-Policy, and the app's own policy (`script-src 'self'`) would block the tool's inline script (verified in Chromium). Instead the iframe is `<iframe sandbox="allow-scripts" src="sandbox-frame.html">`, a static bootstrap document (`src/renderer/public/sandbox-frame.html`) with its own CSP (exactly the one in this page). The bootstrap posts `{ t: 'boot' }`; the host answers `{ t: 'doc', html }`; the bootstrap writes the tool's document with `document.open/write/close` (re-adding the same CSP). The app CSP is unchanged.
+- Handshake: the tool posts `{ t: 'ready' }`; the host answers with `{ t: 'init', config, theme, accent, saved }` (once). The 5 second timeout covers boot plus ready. `{ t: 'boot' }` is therefore an additional frame-to-host message that tools never send.
+- Validation is `parseFrameMessage` in `src/shared/instruments.ts`: exact keys only, `resize` clamped to 120..1200, `state` at most 50 KB of plain JSON, `submit` needs a text `summary` (at most 20,000 characters) and a `score` in 0..1 when present; the host also requires `event.source` to be the frame's window and ignores messages before `ready` (except `boot`).
+- Verified in a real browser by `scripts/verify-sealed-frame.cjs` (web preview) and in the real Electron app by the smoke test: a hostile document cannot read `parent.study` or the parent DOM, reach `window.top` or navigate it, use storage or cookies, `eval`, open a window, or fetch / XHR / WebSocket / image / `import()` anything; forged and malformed messages are ignored.
+
+**Renderer**
+- `RendererInstrument` also has optional `checkConfig`, `quick`, `mockGrade` and `sampleSubmission` (see ADDING-AN-INSTRUMENT.md). Interview sessions ignore instrument items; "10 quick questions" includes only instruments with `quick: true`.
+- The pack editor manages tools in Details (add from the catalog, add a hand-written custom tool with a live safety scan, edit the purpose, remove when unused); the new-item picker lists the pack's tools. Studio's Outline step shows tool cards, custom-tool cards and a stepper per tool in each module's plan. Extend's "More practice" offers the pack's tools.
+- `#/_sealed` (browser preview only) is a lab page that loads any HTML into the sealed frame and shows the messages that come back.
+

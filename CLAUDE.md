@@ -14,9 +14,10 @@ Electron 33, electron-vite 2, React 18 + TypeScript (strict), CodeMirror 6, `mss
 - `src/main/study/`: `packStore.ts` (read/write/import/export), `validate.ts`, `progress.ts` (SM-2 scheduling, daily stats, legacy import), `grading.ts`, `interview.ts`, `tutor.ts`, `notes.ts`, `settings.ts`, `legacySqlPack.ts` (builds the `sql-server` pack from the old corpus), `llm.ts` (the single seam for every AI call, timeouts, test injection), `fakeLlm.ts` (test only), `ipc.ts` (every `StudyApi` method, TypeScript-enforced), `paths.ts`, `events.ts`.
 - `src/main/studio/`: Pack Studio: `prompts.ts`, `generator.ts`, `jobs.ts` (one job at a time, cancellable), `fetchSources.ts` (SSRF-guarded fetching), `json.ts`.
 - `src/main/engine/`: AI adapters (`agentCli.ts` Claude Code CLI, `apiAnthropic.ts`, `ollama.ts`) and `registry.ts`. `src/main/db/`, `services/grader.ts`, `corpus/`: the SQL sandbox and legacy content.
+- `src/shared/instruments.ts`, `src/shared/numeric.ts`: instrument config/submission types, `INSTRUMENT_INFO`, the custom-instrument static scan and sealed-frame message validation, numeric's pure code. `src/main/instruments/` (registry, judge, custom grading, one file per native instrument) and `src/renderer/src/instruments/` (registry, one folder per instrument, `custom/SealedFrame.tsx`): **the instrument framework**; to add an instrument follow `docs/ADDING-AN-INSTRUMENT.md` (spec: `docs/INSTRUMENTS.md`). `src/main/study/practice.ts`: practice photos, practice log, per-item scratch state. `src/main/study/rubric.ts`: rubric grading shared by open answers and instruments. `src/renderer/public/sandbox-frame.html`: the sealed frame's bootstrap.
 - `src/renderer/src/`: `App.tsx` (shell, shortcuts), `pages/` (`Library`, `Settings`, `pack/*` tabs, `pack/edit/*`, `pack/learn/*`, `pack/practise/*`, `studio/*`), `components/` (items runners, tutor panel, palette, jobs tray), `ui/` (the design kit, see `ui/README.md`), `lib/` (router, study data hooks, tutor context, commands), `mock/` (in-memory `StudyApi` for `npm run dev:web`).
 - `resources/packs/`: built-in packs shipped via `extraResources`. `content-build/`: editable sources of `ai-devtools-support`, NOT shipped (`electron-builder.yml` `files` does not include it); `node scripts/merge-content.mjs` rebuilds the shipped pack from it and `test/study-core-merged-pack.test.ts` validates the result.
-- `test/`: vitest (node). `scripts/`: `merge-content.mjs`, `smoke-electron.cjs`, `screenshots.cjs`.
+- `test/`: vitest (node). `scripts/`: `merge-content.mjs`, `smoke-electron.cjs`, `screenshots.cjs`, `screenshots-instruments.cjs`, `verify-sealed-frame.cjs`.
 
 ## Commands
 ```
@@ -54,7 +55,7 @@ Headless real-app checks (not in `npm test`; need `npm i --no-save playwright-co
 - Legacy SQL: `test/content.test.ts`, `grader.test.ts`, `schema.test.ts`, `store.test.ts`, `pglite-persist.test.ts`; `mssql.live.test.ts` skips without `SSG_MSSQL_*`.
 
 ## How grading works
-`answer(packId, itemId, payload)` in `study/grading.ts`: recall (self grade), mcq (partial credit for multi-answer), sequence (longest in-order run), explain/diagnose (rubric verdicts by the AI, or the learner's `selfScore`), sql (legacy `services/grader.ts`: single SELECT/WITH only, result sets compared with numeric tolerance 0.005, order only when `orderMatters`). Pass mark is 0.7. Progress is recorded in `progress.ts` (`recordOutcome`).
+`answer(packId, itemId, payload)` in `study/grading.ts`: `instrument` items dispatch to the registered instrument's `grade()` (native) or to `instruments/custom.ts` (`custom:*`); a `GradeCore.error` means no score was produced, so the outcome is not recorded and the UI offers a self-check. recall (self grade), mcq (partial credit for multi-answer), sequence (longest in-order run), explain/diagnose (rubric verdicts by the AI, or the learner's `selfScore`), sql (legacy `services/grader.ts`: single SELECT/WITH only, result sets compared with numeric tolerance 0.005, order only when `orderMatters`). Pass mark is 0.7. Progress is recorded in `progress.ts` (`recordOutcome`).
 
 ## What was and was not verified
 See `HANDOVER.md` section "What was verified here and what was not".

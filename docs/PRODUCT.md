@@ -62,6 +62,7 @@ Jobs tray     bottom-left indicator for running Studio jobs, click for details
 | explain | Writes (or dictates) an answer to an open question | AI against a rubric; self-check against the rubric when no AI |
 | diagnose | Reads a log, error, ticket, code or config and says what is wrong and what to ask for | AI against expected findings; self-check when no AI |
 | sql | Writes a query, run against the sandbox | auto (result comparison) |
+| instrument | Works with a tool the pack declares (a number box, code, a drawing grid, a procedure, a practice log, or a pack's own custom tool) | by the tool: computed, compared, or judged; see [INSTRUMENTS.md](INSTRUMENTS.md) |
 
 Scores are 0..1. Pass is 0.7 or more. Every answer updates spaced-review scheduling (SM-2 style: ease from 2.5, floor 1.3; first intervals 1 and 3 days; a fail resets the interval and returns the item the same day).
 

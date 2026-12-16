@@ -9,11 +9,12 @@ The TypeScript source of truth is [`src/shared/pack.ts`](../src/shared/pack.ts);
   "manifest": { /* PackManifest */ },
   "lessons":  [ /* PackLesson[] */ ],
   "items":    [ /* PackItem[] */ ],
-  "cheatsheet": [ /* CheatEntry[] */ ]
+  "cheatsheet": [ /* CheatEntry[] */ ],
+  "customInstruments": [ /* CustomInstrument[], optional */ ]
 }
 ```
 
-A pack file never contains progress, private notes, stories or interview history. Those stay on the learner's computer and are not exported. When you import a file, its `id` is made unique (`my-pack`, `my-pack-2`, ...), its `origin` becomes `imported`, and it can then be edited in the Pack editor.
+A pack file never contains progress, private notes, stories, interview history, practice photos or the practice log. Those stay on the learner's computer and are not exported. When you import a file, its `id` is made unique (`my-pack`, `my-pack-2`, ...), its `origin` becomes `imported`, and it can then be edited in the Pack editor.
 
 ## Rules that apply everywhere
 
@@ -32,6 +33,7 @@ A pack file never contains progress, private notes, stories or interview history
 | `goal` | `interview` \| `skill` \| `exam` \| `general` | Steers which item types Pack Studio writes and how the pack is described. |
 | `origin` | `builtin` \| `generated` \| `imported` \| `manual` | Set by the app. Write `manual` in files you create. |
 | `capabilities` | `[]` or `["sql"]` | `"sql"` adds the SQL sandbox tab and allows `sql` items. See "SQL packs". |
+| `instruments` | `{ id, purpose }[]` | Optional (default `[]`). The tools the pack uses and why: `numeric`, `code`, `canvas`, `procedure`, `practice-log`, or `custom:<slug>` for a tool in `customInstruments`. `capabilities: ["sql"]` implies the `sql` instrument; do not list it. An instrument used by an item but not listed is added on import (with a warning). See [INSTRUMENTS.md](INSTRUMENTS.md). |
 | `accent` | CSS colour | Used for the pack card and progress ring, e.g. `#4f7cff`. |
 | `icon` | string | One of the icon names listed in [`src/shared/icons.ts`](../src/shared/icons.ts) (`BookOpen`, `Database`, `Cpu`, ...). Anything else shows `BookOpen`. |
 | `createdAt`, `updatedAt` | ISO string | |
@@ -83,6 +85,13 @@ Every item has: `id`, `moduleId`, optional `lessonId` (must exist), `difficulty`
 
 ### sql (SQL exercise; only in packs with the `sql` capability)
 `kind` (`exercise` or `scenario`), `promptMd`, `hint`, `solution` (`{ "pglite": "...", "mssql": "..." }`), `orderMatters` (boolean), `explainMd`. The learner's query runs in the sandbox and its result is compared with the result of the solution. Only the built-in SQL pack's exercises have a grader behind them today; a `sql` item in an imported pack falls back to self-checking.
+
+### instrument (a tool the learner works with)
+`instrument` (an id from `manifest.instruments`), `promptMd` (what to do), `config` (the tool's own task definition: each instrument validates it; for a numeric answer it is `{ "answer": 650, "tolerance": { "abs": 5 }, "unit": "g", "workedSolutionMd": "..." }`), and optional `rubric`, `modelAnswerMd`, `explainMd`. Tools whose result is judged (the practice log, custom tools graded `judged`) need a `rubric`. Items of an instrument the app does not know are dropped on import with a message. The configs of each instrument are documented in [INSTRUMENTS.md](INSTRUMENTS.md) and `src/shared/instruments.ts`.
+
+## customInstruments
+
+Optional. A pack can carry its own tools: `{ "id": "custom:my-tool", "title", "description", "html", "grading": "computed"|"judged"|"self", "origin": "generated"|"manual", "spec"? }`. `html` is one complete HTML document (inline CSS and JavaScript only, at most 200 KB) that runs in a sealed frame with no network and no access to the app. It is scanned when saved and when imported: a tool that fetches, loads scripts or styles, opens frames, or reaches for its parent window is rejected, and items that use it are dropped. On disk this is `widgets.json`.
 
 ## cheatsheet
 

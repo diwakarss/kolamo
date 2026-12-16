@@ -82,3 +82,7 @@ Jobs run one at a time, emit via `study/events.ts` `emitJob`, and are kept in me
 
 ## Storage layout
 As in docs/PRODUCT.md "Storage". Files are written with temp-file + rename. Corrupt or missing files fall back to empty defaults and never throw to the renderer.
+
+## instruments (phase 4a)
+`src/main/instruments/registry.ts` (`registerInstrument`, `getInstrument`, `catalog`, `MainInstrument`, `GradeCore`, `GradeCtx`), `index.ts` (the one place instruments are registered), `judge.ts` (`judgeWithRubric`), `custom.ts` (`gradeCustom`). `study/rubric.ts` (`gradeRubric`) is the shared rubric grader; `study/practice.ts` stores photos, the practice log (`appendPracticeEntry`) and scratch state. `grading.ts` dispatches `instrument` items; `validate.ts` validates them (`validateCustomInstrument`, `instrumentUsage`); `packStore.ts` reads and writes `widgets.json` and keeps `manifest.instruments` complete (`ensureInstrumentsListed`). Details: `docs/ADDING-AN-INSTRUMENT.md`.
+

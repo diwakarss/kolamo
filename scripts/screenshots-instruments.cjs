@@ -29,7 +29,18 @@ const states = [
   ['numeric-result-wrong', `${AI}/practise/n-kv-token`, async (p) => { await typeNumber(p, '1,280') }],
   ['numeric-result-slip', `${AI}/practise/n-quant-size`, async (p) => { await typeNumber(p, '65') }],
   ['lesson-embed', `${AI}/learn/inference-serving`, async (p) => { await p.locator('.in-embed').first().scrollIntoViewIfNeeded(); await p.getByLabel('Your number').fill('13'); await click(p, /^Check$/); await settle(p, 400) }],
-  ['lesson-embed-error', `${AI}/learn/inference-serving`, async (p) => { await p.evaluate(() => window.scrollTo(0, 0)) }],
+  ['lesson-embed-errors', '#/', async (p) => {
+    const s = await copy(p)
+    await p.evaluate(async (id) => {
+      const pack = await window.study.getPack(id)
+      const l = pack.lessons[0]
+      const bad = '\n\n```instrument\n{ "instrument": "numeric", "config": \n```\n\n```instrument\n{ "instrument": "teleporter", "config": {} }\n```\n\n```instrument\n{ "instrument": "numeric", "config": { "answer": "lots" } }\n```\n'
+      await window.study.saveLesson(id, { ...l, bodyMd: l.bodyMd + bad })
+      location.hash = `#/pack/${id}/learn/${l.id}`
+    }, s.manifest.id)
+    await settle(p, 900)
+    await p.locator('.in-embed.is-error').first().scrollIntoViewIfNeeded()
+  }],
   ['practise-board-filter', `${AI}/practise?type=instrument:numeric`],
   ['overview-instruments', AI],
   ['editor-item-numeric', '#/', async (p) => { const s = await copy(p); await p.evaluate((id) => { location.hash = `#/pack/${id}/edit/items/n-downtime` }, s.manifest.id); await settle(p, 900) }],

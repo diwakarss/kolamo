@@ -7,7 +7,7 @@ type Mode = 'abs' | 'rel' | 'both' | 'exact'
 
 const modeOf = (t: NumericConfig['tolerance'] | undefined): Mode => (t?.abs !== undefined && t?.rel !== undefined ? 'both' : t?.abs !== undefined ? 'abs' : t?.rel !== undefined ? 'rel' : 'exact')
 
-/** Form for a numeric item's config. Numbers are held as text while typing so "1." and "-" are not lost. */
+/** Form for a numeric item's config. Number fields are type=number inputs, so the browser keeps partial input such as "1." and "-". */
 export function NumericEditor({ config, onChange, issues }: EditorProps<NumericConfig>): JSX.Element {
   const c: NumericConfig = config && typeof config === 'object' ? config : { answer: 0, tolerance: {} }
   const mode = modeOf(c.tolerance)

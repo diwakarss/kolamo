@@ -10,6 +10,7 @@ import { getInstrument, listInstruments } from '../instruments'
 import { isPermutation, sequenceScore } from '../../../shared/sequence'
 import { AI_CHEATSHEET, AI_ITEMS, AI_LESSONS, AI_MANIFEST } from './aiPack'
 import { GEN_MANIFEST } from './genPack'
+import { INSTRUMENT_MOCK_PACKS } from './instrumentPacks'
 import { SQL_CHEATSHEET, SQL_ITEMS, SQL_LESSONS, SQL_MANIFEST } from './sqlPack'
 
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '')
@@ -48,7 +49,8 @@ function seed(): void {
     lessons: [{ id: 'three-signals', moduleId: 'signals', order: 1, title: 'Logs, metrics and traces', minutes: 6, difficulty: 'basic', bodyMd: 'Logs are events, metrics are numbers over time, traces follow one request across services.', keyPoints: ['Pick the signal that answers the question'], sources: [{ title: 'Observability primer', url: 'https://opentelemetry.io/docs/concepts/observability-primer/', reachable: true, checkedAt: iso(now()) }], verified: false }],
     items: [], cheatsheet: [], customInstruments: []
   }
-  for (const p of [sql, ai, gen]) packs.set(p.manifest.id, clone(p))
+  for (const p of [sql, ai, gen, ...INSTRUMENT_MOCK_PACKS]) packs.set(p.manifest.id, clone(p))
+  for (const p of INSTRUMENT_MOCK_PACKS) progress.set(p.manifest.id, { packId: p.manifest.id, lessonsRead: [], items: {}, lastStudiedAt: null })
 
   // AI pack progress: 5 lessons read, 17 items attempted, a few due.
   const p: PackProgress = { packId: ai.manifest.id, lessonsRead: AI_LESSONS.slice(0, 5).map((l) => l.id), items: {}, lastStudiedAt: iso(now() - 3 * 3600_000) }
