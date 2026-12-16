@@ -105,7 +105,8 @@ export interface RendererInstrument {
   defaultConfig(): unknown
   checkConfig?(config): ValidationIssue[]          // live editor checks (reuse your shared validator)
   quick?: boolean                                   // may appear in "10 quick questions" (computed and fast only)
-  mockGrade?(item, submission, selfScore?): MockGrade     // browser-preview grading
+  mockGrade?(item, submission, selfScore?): MockGrade     // browser-preview grading; set `pass` when your pass rule is not score >= 0.7 (as GradeCore.pass does in the app)
+  authoringCheck?(config): Promise<string[]>       // the item's own self-test, run when the author saves: problems (empty = sound). The editor asks "Save anyway?" when there are any
   sampleSubmission?(item): unknown                  // an answer that passes, for screenshots and tests
 }
 ```
@@ -130,6 +131,8 @@ export interface RendererInstrument {
 - grades instrument items with your `RendererInstrument.mockGrade` (use the same shared pure code as the real grader), or by completion when you have none; judged instruments are graded by a keyword heuristic and can be rated by hand;
 - implements every new `StudyApi` method (`savePracticePhoto`, `getPracticePhoto`, `listPracticeLog`, `saveCustomInstrument`, `deleteCustomInstrument`, `generateInstrument`, `instrumentCatalog`, `saveItemScratch`, `getItemScratch`) with the real validation rules and refusals;
 - lists in `instrumentCatalog` every instrument registered in the renderer registry.
+
+`test/registries.test.ts` checks that every native instrument is registered on both sides with a prompt guide (containing an example item), a default config the main validator accepts, an editor form, `checkConfig`, `mockGrade`, a fake-engine item in `FAKE_INSTRUMENT_ITEMS` and at least one item in a mock pack: add yours to those and the test passes.
 
 So the mock needs only: `mockGrade` (and `sampleSubmission`) on your `RendererInstrument`, and a showcase pack in `src/renderer/src/mock/instruments/<id>.ts` added to `mock/instrumentPacks.ts` (a `Pack` with `manifest.instruments: [{ id, purpose }]`, one lesson, a few items). `numeric`'s items are in `mock/aiPack.ts` as an example of items inside an existing pack.
 

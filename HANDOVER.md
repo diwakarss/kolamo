@@ -1,6 +1,8 @@
 # HANDOVER: Payirchi on a Windows laptop
 
-State at handover (branch `packs`): `npm run typecheck` clean, `npx vitest run` green, `npx electron-vite build` and `npm run build:web` succeed. The real Electron app has been **launched and driven headlessly on Linux** (see section 9 for exactly what that covered). It has **not** been run on Windows, no T-SQL has run on a real SQL Server, and the AI engines have not been exercised against the real Claude Code CLI, Anthropic API or Ollama (a scripted fake engine stood in).
+State at handover (branch `packs`): `npm run typecheck` clean, `npx vitest run` green (about 1,070 tests; the one live SQL Server file is skipped), `npx electron-vite build` and `npm run build:web` succeed, and the real Electron app was driven end to end on Linux (section 9). It has **not** been run on Windows, no T-SQL has run on a real SQL Server, and no real AI engine (Claude Code CLI, Anthropic API, Ollama) has been used: a scripted fake engine stood in. Section 9 says exactly what that does and does not prove.
+
+What the product is now: packs (lessons, reference, graded practice) **and tools** that packs can carry: a drawing board, a code editor that runs Python and JavaScript offline, recipes with timers, a photo practice log, number answers, and small AI-written tools that run sealed off from the app. Five packs are built in. `README.md` describes it; `docs/SECURITY.md` says what a pack or tool can and cannot do.
 
 ## 1. Update your existing clone and run it (Windows, PowerShell)
 
@@ -31,16 +33,21 @@ npm run build:win               # -> dist-installers\Payirchi-0.1.0-win-x64.exe
 ```
 Windows SmartScreen will say "Windows protected your PC": More info, then Run anyway. If you still have the old "SQL Server Guide" installed, uninstall it first or you will have two apps pointing at the same data folder.
 
-## 2. First-run checklist (tick as you go; write down anything that fails)
+## 2. First 15 minutes (tick as you go; write down anything that fails)
 
-- The window opens with the title and sidebar "Payirchi"; first launch shows a three-step welcome. Skip it or step through it.
-- **Library** lists two packs: *SQL Server for support engineers* (50 lessons, 76 items) and *Supporting AI and developer tools* (36 lessons, 206 items). Your old SQL progress shows on the first pack (section 3).
-- **Learn**: open a lesson, tick "I've checked this" / mark as read; a diagram renders in lessons that have one.
-- **Practise**: answer one item of each kind: flash card (Show answer, then grade yourself), multiple choice, ordering (drag or Alt + arrow keys), and in the SQL pack a SQL item (write a query, Check answer).
-- **Review**: "Start review" works and shows the next due card.
-- **SQL pack, Sandbox tab**: run `SELECT COUNT(*) FROM Customers` (the result is 25; the banner says the practice engine is PostgreSQL).
-- **Settings**: theme switch, daily goal, AI engines card, "Open data folder".
-- **Pack Studio** (rail, "Pack Studio"): brief, "Draft outline", edit, "Write the pack" once an AI engine is connected (section 4).
+**Without an AI engine (5 minutes)**
+- The window opens; the first launch shows a three-step welcome that mentions tools and lists three small packs. Skip it or step through it.
+- **Library** shows five built-in packs: *SQL Server for support engineers* (50 lessons, 76 items), *Supporting AI and developer tools* (36 lessons, 206 items), *Kolam: first patterns* (8 / 30), *Python: first steps* (9 / 27) and *Bread basics* (9 / 31). Your old SQL progress shows on the first (section 3).
+- **Kolam**: open it, Learn, "Straight lines": press Play on the drawing and watch the strokes. Practise, "Trace the square frame": draw the square with the mouse from dot to dot and press "Check drawing". Then "Trace a ring round five dots" with the mouse freehand (the pen is free, so a wobble is allowed). Try leaving half out: the result shows what is missing in red and the two percentages explain the score.
+- **Python**: Practise, "Average of two numbers": the first Run takes a few seconds (Python loads from inside the app; no internet needed). Type a solution, Run, Submit. Break it on purpose (`while True: pass`): it is stopped after 5 seconds.
+- **Bread**: Practise, "Bake a basic lean loaf": scale it 2x, press "Start cooking", step through (the 6-minute timer is real; you can leave and come back). Open a "Practise the crumb" item, add a photo from your computer and assess yourself; then Notes, "Practice log" shows the timeline.
+- **AI pack**: a multiple-choice item, a flash card, then an explain item: without an engine it asks you to mark yourself against the rubric.
+
+**With the Claude subscription engine (10 minutes; section 4 first)**
+- **AI pack, mock interview**: Interview, Start, answer two questions, finish, read the report.
+- **Create a pack** (Pack Studio): choose a small topic you care about, depth "quick", pick one or two tools in the outline's Tools section if it suggests them, edit the plan, "Write the pack". It takes roughly 7 to 15 minutes for a quick pack; keep using the app. Open it, read a lesson and tick "I've checked this" once you have read its sources.
+- **Add a tool** to it: Pack Studio (rail), pick your pack, "Add a tool", describe something small ("a drill that shows a clock and asks the time"), "Write the tool", try it, "Add to pack". Open the tool's **AI-built tool** badge: see its source and whether the live check passed; try "Report a problem" and "Revert".
+- **Export** the pack (pack menu, Export) and **import** it again: because it has a tool, the app warns first (this is deliberate; section 9 of `docs/SECURITY.md` explains why).
 - Close and reopen: progress, notes and the theme persist.
 
 ## 3. Your existing SQL progress and where data lives
@@ -52,6 +59,8 @@ Everything is stored in `%APPDATA%\sql-server-guide`: `settings.json`, `progress
 **The folder name is pinned.** Electron derives the data folder from the app name. The package name is `sql-server-guide` and `productName` in `electron-builder.yml` is `Payirchi`; in a packaged build the runtime app name is still `sql-server-guide` (verified on a Linux package), so dev, packaged and old builds all use the same folder. To make that independent of any future change, `src/main/index.ts` sets `userData` explicitly to `<appData>\sql-server-guide` (`src/main/userData.ts`). I did not rename `name`, add `productName` to `package.json`, or change `appId`.
 
 **If you ever rename the product's identifiers** (`package.json` name, `appId`, the pinned folder), you must migrate first, otherwise the learner appears to lose everything: (1) quit the app; (2) rename or copy `%APPDATA%\sql-server-guide` to the new folder, including `pgdata\`; (3) change `USER_DATA_FOLDER` in `src/main/userData.ts` to the new name; (4) update `test/study-userdata.test.ts`; (5) note that a changed `appId` makes Windows treat the installer as a different app (uninstall the old one). A rename of only the display name (`APP_NAME`, `productName`) moves nothing.
+
+**Backing up.** Close the app, then copy the whole `%APPDATA%\sql-server-guide` folder (Settings, "Open data folder" shows it). That one folder holds everything: packs you made or imported, progress, notes and stories, interviews, practice photos and the practice log (`private\`), settings and the SQL practice database. To restore, close the app and copy it back. Exporting a pack from the app saves only the pack, never your progress, notes or photos.
 
 If your real data is not where you expect (for example an old packaged build wrote somewhere else), look in `%APPDATA%` for a folder containing `progress.json` and either copy its contents into `sql-server-guide` or set `SSG_USERDATA` to it.
 
@@ -141,31 +150,38 @@ Config: `electron-builder.yml` (appId `com.diwakar.sql-server-guide`, NSIS one-c
 
 ## 9. What was verified here and what was not
 
-**Verified on Linux, in this repository:**
-- `npm run typecheck`, `npx vitest run`, `npx electron-vite build`, `npm run build:web`.
-- The real main-process services end to end (`test/study-e2e.test.ts`): both built-in packs and their counts, every item type answered (including an SQL item graded against PGlite with its own solution), AI-grading failure not recorded, interviews, Pack Studio (outline, generate, extend, more items, regenerate, verify sources), manual editing, duplicate, export and import round trip with private notes excluded, read-only enforcement, deletion cleaning up progress, interviews and notes. The LLM, `fetch` and Electron dialogs were faked.
-- Mock and real `StudyApi` expose the same methods and return the same result shapes (`test/contract-parity.test.ts`).
-- The **real Electron 33 app** launched under Xvfb from the sources, and again from an `electron-builder --linux dir` package, driven with Playwright and a scripted fake AI engine (`STUDY_FAKE_LLM=1`, `scripts/smoke-electron.cjs`): welcome screen, library with both packs and correct counts, open a pack, read a lesson and mark it read, answer a multiple-choice, a flash-card and an AI-graded explain item, start a review, SQL sandbox query on PGlite, an SQL item graded through the real `answer()`, Pack Studio brief to outline to a generated tiny pack that validates, Settings, command palette, and closing the window during a live interview (the app asks, stays open on "Keep working", exits on "Close anyway"). No renderer errors were logged.
-- The legacy progress import and the pinned data folder (`test/study-userdata.test.ts`; the packaged app's resolved `userData` was checked).
-- The web preview in light and dark at 1440x900 and 1100x700: every screen and main state was screenshotted and reviewed.
+**Verified on Linux, in this repository (phase 4c, after integration):**
+- `npm run typecheck`, `npx vitest run` (39 files, 1,070+ tests), `npx electron-vite build`, `npm run build:web`.
+- The real main-process services end to end (`test/study-e2e.test.ts`, only the LLM, `fetch` and the Electron dialogs faked): all five built-in packs load and validate with zero errors (counts are asserted); one item of every tool answered through the real `answer()` (drawing: the reference passes, empty and half fail; code: a correct and an incorrect run; number; recipe with and without self-check; practice log by self-assessment, with no vision engine, and with a fake vision engine; a computed and a judged custom tool); Pack Studio from an outline with two built-in tools and one custom tool to a valid pack, and the double-failure fallback; export and import of a pack with tools, including the import warning and its Cancel, and that no photo, log text, note, scratch state or practice data is in an export; the 50 MB import limit; `openExternal` accepts only http(s).
+- Older exports still import: a pack from before tools and one from the first tools build (`test/pack-compat.test.ts`).
+- **The real Electron 33 app** under Xvfb, driven by `scripts/smoke-electron.cjs` (43 steps, all passing; screenshots of every step): onboarding, the library with five packs, every overview, a lesson, answering several item types, Kolam (stroke playback, a pointer-drawn trace to a pass, half a pattern failing with the missing part shown, a jittery freehand ring), Python run offline and submitted, a runaway loop stopped, Bread (number, scaling, a 3-second timer, a procedure, a photo from a generated image, the practice-log timeline), custom tools (a result graded, a hostile document contained, a tool that spins forever not freezing the window), tools written and live-checked by the real window, repaired, amended and reverted, Pack Studio brief to outline to a generated pack with a tool that passed its live check and an item answered in the sealed frame, Extend "Add a tool", the trust panel, the editor (draw-to-author a drawing and save; the "save anyway" guard), export and import with the warning, a mock interview to its report, a review, the SQL sandbox, settings, and the window close prompt. Every http(s), ws(s) and ftp request was blocked and recorded: none were attempted. The same run against an `electron-builder --linux dir` package passed the subset that applies.
+- `scripts/verify-sealed-frame.cjs` (all pass), `scripts/verify-code.cjs` (all pass), `scripts/smoke-code-electron.cjs` (all pass). The app's Content-Security-Policy and `BrowserWindow` settings are unchanged from before phase 4.
+- Mock and real `StudyApi` agree on methods and result shapes (`test/contract-parity.test.ts`); the browser preview shows the same three showcase packs as the app.
+- Performance (Electron, Xvfb, software rendering; your Windows machine will differ): window open 0.8 s; library usable 60 ms after dismissing the welcome; the largest pack (206 items) opens in 0.6 s; its Practise board 0.5 s with smooth scrolling (20 frames in 0.30 s); first Python run about 2 s including loading Pyodide, later runs 0.3 s; drawing a 361-point stroke gave 363 frames at 17 ms each with no long task. Built output: main bundle 1.2 MB, largest lazy chunks mermaid diagrams (3 MB, 1.2 MB, only when a lesson has a diagram), `out/` is about 37 MB of which Pyodide is 13 MB; an unpacked Linux package is 413 MB, mostly Electron and `node_modules` (asar is off on purpose, section 8).
+- The legacy SQL progress import and the pinned data folder are unchanged and still pass `test/study-userdata.test.ts`.
 
-**NOT verified (needs you, on Windows):**
-- Anything on Windows: the NSIS installer, SmartScreen, DPAPI key storage, `.cmd` shims for the Claude CLI, file dialogs for import and export, printing the reference sheet to PDF, high-DPI scaling.
-- The three real AI engines. Prompt quality and JSON compliance with a real model, real call times, and whether 600 s is enough on your machine.
-- Pack Studio fetching real web pages (tests use a fake `fetch`); site-specific quirks, paywalls, JavaScript-only pages.
-- Real SQL Server: all `solution.mssql` and `tsql` content (section 7), Windows authentication.
-- Visual polish on a real display (screenshots were taken at 1440x900 and 1100x700 in headless Chromium and under Xvfb).
-- Long-running behaviour: generating a deep pack, cancelling mid-way, closing the app during a job (jobs are in memory and are lost on quit; a half-written pack stays in the library with whatever was written, and you can delete it or extend it).
+**NOT verified (needs you, on Windows, ideally with a real AI engine):**
+- Anything Windows: the installer, SmartScreen, DPAPI key storage, `.cmd` shims for the Claude CLI, the file dialogs for import and export (tests fake them), notifications and the timer chime, high-DPI scaling, printing the reference sheet to PDF.
+- **Every real AI path**: Pack Studio output quality and JSON compliance from a real model, how long a pack and a tool take, whether a real model writes a custom tool that passes the live check (the fake engine returns three hand-written tools), real grading, the interview, the tutor, and **image judging of practice photos** (the Claude Code CLI image route was checked once by hand; nothing in the app has used it for real since).
+- That the sealed frame behaves the same in the Chromium inside Electron on Windows as in Linux (it is Chromium's own sandbox, but it was only exercised on Linux).
+- A real custom tool that is slow or heavy (the infinite-loop test shows the window stays responsive; it does not measure memory).
+- Pack Studio fetching real web pages; real SQL Server (section 7); visual polish on a real display.
+- Long runs: a deep pack generation, cancelling mid-way, quitting during a job.
 
-## 10. Known limitations
+## 10. Known limitations and rough edges
 
-- Unfinished mock interviews survive a reload and an app restart (they are stored on disk and resumed with `getInterview`); the self-scoring step for interviews run without an AI engine keeps its draft only for the browser session.
-- Jobs are held in memory: quitting the app cancels a running Pack Studio job; what was already written is kept.
-- One Pack Studio job runs at a time; others queue.
-- `sql` items in an imported pack are not graded automatically (only the built-in SQL pack has a grader behind it); they fall back to self-checking.
+- The Kolam and Python and Bread packs are small starters written without a practitioner; their lessons say unverified. Pattern checking is geometric: it cannot tell a beautiful kolam from a correct one.
+- Drawing with a mouse is fiddly on a trackpad; touch and pen are untested. A free pen is scored forgivingly (75% pass, lines within about a quarter of a dot spacing), dot-snapped drawing strictly (90%).
+- A custom tool that loops forever slows nothing in the app window (tested) but keeps a process busy until you leave its item.
+- The practice log asks the AI to look at photos only when the connected engine supports images; otherwise you assess yourself (this is deliberate, and nothing is recorded as AI-graded when it was not).
+- The code exercises support Python (standard library only; no `pip`) and JavaScript. No other languages.
+- Unfinished mock interviews survive a reload and an app restart; the self-scoring step for interviews run without an AI engine keeps its draft only for the browser session.
+- Jobs are held in memory: quitting the app cancels a running Pack Studio job; what was already written is kept. One job runs at a time.
+- `sql` items in an imported pack are not graded automatically (only the built-in SQL pack has a grader); they fall back to self-checking.
 - Built-in packs are read-only; duplicate to edit. `verified` ticks on built-in lessons are stored separately in your data folder.
-- The lint script is a stub; no end-to-end test runs in CI (the Electron smoke test is a manual script).
-- `npm audit` reports findings from the electron-builder dev tree; review before distributing anything beyond yourself.
+- The Practise board draws every item (about 2,000 elements for 206 items); it scrolls smoothly, so it was not virtualised. A pack with thousands of items would need that.
+- The lint script is a stub; the Electron smoke test is a manual script, not CI.
+- `npm audit` reports findings from the electron-builder dev tree; review before distributing anything beyond yourself. The installer is unsigned.
 - The Windows-auth SQL route (`msnodesqlv8`) is untested.
 
 ## 11. Known risks in the SQL content (from the original build)

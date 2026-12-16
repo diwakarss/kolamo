@@ -1,6 +1,6 @@
 # Payirchi
 
-A local-first desktop study app. Everything you want to learn is a **pack**: lessons to read, a reference sheet, and practice items that are graded. You can write packs by hand, import one someone shared, or describe what you want to learn and let **Pack Studio** draft one with an AI engine. Then you learn, practise, review on a spaced schedule and rehearse with mock interviews.
+A local-first desktop study app. Everything you want to learn is a **pack**: lessons to read, a reference sheet, and practice items that are graded. A pack can also carry its own **tools**: a drawing board for dot-grid patterns, a code editor that runs Python and JavaScript offline, a recipe with a scaler and timers, a photo practice log, a number box with tolerance, or a small tool an AI wrote for that pack alone. You can write packs by hand, import one someone shared, or describe what you want to learn and let **Pack Studio** draft one with an AI engine (tools included). Then you learn, practise, review on a spaced schedule and rehearse with mock interviews.
 
 "Payirchi" is Tamil for practice or training. The name lives in one constant (`APP_NAME` in `src/shared/pack.ts`).
 
@@ -10,7 +10,7 @@ The repository and the on-disk data folder are still called `sql-server-guide`: 
 
 - **Library**: your packs, today's streak and study time, what is due for review.
 - **Learn**: lessons with key points, Markdown, mermaid diagrams and per-lesson sources. AI-written lessons are marked *Unverified* until you tick "I've checked this".
-- **Practise**: six item types. Flash cards (self-graded), multiple choice (auto), put-the-steps-in-order (auto), explain and diagnose (graded against a rubric by your AI engine, or by you without one), and SQL (run against a real database and compared with the expected rows).
+- **Practise**: flash cards (self-graded), multiple choice (auto), put-the-steps-in-order (auto), explain and diagnose (graded against a rubric by your AI engine, or by you without one), SQL (run against a real database and compared with the expected rows), and **tools** (below).
 - **Review**: spaced repetition (an SM-2 style schedule) over everything you have answered.
 - **Interview**: a mock interviewer (recruiter, technical, hiring manager) asks explain and diagnose questions one at a time with a soft timer, may ask a follow-up, then writes a report with gaps and items to drill.
 - **Reference**: a searchable, printable cheat sheet per pack.
@@ -20,7 +20,32 @@ The repository and the on-disk data folder are still called `sql-server-guide`: 
 - **Pack editor**: edit details, modules, lessons, items and the reference sheet of any pack you own. Built-in packs are read-only; duplicate one to get an editable copy.
 - **Import and export** a pack as one `.studypack.json` file ([format](docs/PACK-FORMAT.md)).
 
-Two packs ship with the app: *SQL Server for support engineers* (50 lessons, 76 graded SQL items, a T-SQL versus PostgreSQL cheat sheet) and *Supporting AI and developer tools* (9 modules, 36 lessons, 206 items).
+## Tools
+
+A pack lists the tools it uses; the learner meets them as practice items and inside lessons.
+
+| Tool | What you do | Checked by |
+|---|---|---|
+| Number box | Work out a quantity | tolerance, with the working shown |
+| Drawing on a grid | Trace, reproduce or complete a pattern on a dot grid; watch strokes played back in a lesson | how much of the pattern you drew and how much of your drawing is on it (the lower of the two is the score; the pass mark is 90% joining dots, 80% with midpoints, 75% free pen) |
+| Code exercise | Write Python or JavaScript, run it against tests, offline | the tests; it passes only when every test passes |
+| Step-by-step procedure | Scale a recipe, tick steps, run timers that survive closing the app | completion, plus your own self-check |
+| Practice log | Photograph what you made and note it; see a timeline | your own assessment, or the AI engine looking at the photo |
+| Custom tool | Anything a pack's author or an AI wrote for that pack (a fretboard, a clock face, a sorting task) | the tool itself, or the AI engine, or you |
+
+**AI-built tools are sealed.** A custom tool is one small web page that runs in a sealed frame: no network, no files, no access to the app or your other packs. Pack Studio writes it, checks it (a safety scan, then it loads the tool in a hidden frame and exercises it), repairs it once if it fails, and falls back to ordinary questions if it cannot. You can always open a tool's badge to read its source, report a problem so the AI rewrites it, go back to the previous version, or remove it. See [`docs/SECURITY.md`](docs/SECURITY.md) and [`docs/CUSTOM-TOOLS.md`](docs/CUSTOM-TOOLS.md).
+
+## Built-in packs
+
+| Pack | Size | Shows |
+|---|---|---|
+| *SQL Server for support engineers* | 50 lessons, 76 graded SQL items, a T-SQL versus PostgreSQL cheat sheet | the SQL sandbox |
+| *Supporting AI and developer tools* | 9 modules, 36 lessons, 206 items | explain and diagnose questions, mock interviews, number items |
+| *Kolam: first patterns* | 8 lessons, 30 items | drawing on a grid, stroke playback, a practice log |
+| *Python: first steps* | 9 lessons, 27 items | code exercises, runnable examples in lessons |
+| *Bread basics* | 9 lessons, 31 items | number items, a procedure with timers, a photo practice log |
+
+The last three are small starters, not courses, and say so. Their lessons are marked unverified until you check them.
 
 ## How packs work
 
@@ -47,7 +72,7 @@ Everything except grading open answers, the tutor, interviews and Pack Studio wo
 - **Anthropic API key**: stored encrypted with the operating system's keychain (Electron `safeStorage`).
 - **Ollama**: a local model on `127.0.0.1:11434`; nothing leaves the machine.
 
-Privacy: progress, notes, stories, interview history and packs are plain JSON files in the app's data folder on your computer. The app makes no network requests of its own except (a) to the AI engine you chose, with the text it needs to grade or generate, and (b) to fetch web pages you list in Pack Studio or ask it to re-check. There is no account, telemetry or sync. "Open data folder" in Settings reveals the files.
+Privacy: progress, notes, stories, interview history, practice photos, the practice log and packs are files in the app's data folder on your computer (photos and the log are kept apart from packs and are never exported). The app makes no network requests of its own except (a) to the AI engine you chose, with the text it needs to grade or generate, and (b) to fetch web pages you list in Pack Studio or ask it to re-check. There is no account, telemetry or sync. "Open data folder" in Settings reveals the files.
 
 ## Your data
 
@@ -70,7 +95,12 @@ npm run build:win    # NSIS installer into dist-installers/   (build:mac for an 
 
 `dev:web` serves the same screens as the app using `src/renderer/src/mock`. Query flags: `?empty` (no packs), `?onboard` (first run), `?noai` (no AI engine).
 
-Headless checks used during development (not part of `npm test`): `scripts/smoke-electron.cjs` drives the real Electron app under `xvfb-run` with a scripted fake AI engine (`STUDY_FAKE_LLM=1`, test-only), and `scripts/screenshots.cjs` captures every screen of the browser preview in light and dark. Both need `npm i --no-save playwright-core`.
+Headless checks used during development (not part of `npm test`; they need `npm i --no-save playwright-core`):
+
+- `scripts/smoke-electron.cjs`: drives the real Electron app under `xvfb-run` through the whole product (every built-in pack, every tool, Pack Studio with a generated tool, import and export, a mock interview, performance figures) with a scripted fake AI engine (`STUDY_FAKE_LLM=1`, test-only), with the network blocked and every attempt recorded.
+- `scripts/smoke-code-electron.cjs`, `scripts/verify-code.cjs`, `scripts/verify-sealed-frame.cjs`: the code workers and the sealed frame, in the app and in a real browser.
+- `scripts/screenshots-all.cjs`: every screen and state of the browser preview, light and dark.
+- `node scripts/measure-canvas-scores.mjs`: re-measures drawing scores with simulated hands.
 
 ## Repository map
 
@@ -78,7 +108,8 @@ Headless checks used during development (not part of `npm test`): `scripts/smoke
 - `src/main/study/`: pack store, validation, progress and scheduling, grading, interviews, tutor, IPC. `src/main/studio/`: Pack Studio (prompts, generator, jobs, page fetching). `src/main/engine/`: AI adapters. `src/main/db/`: PGlite and SQL Server.
 - `src/renderer/src/`: `pages/` (Library, Settings, `pack/*` tabs, `studio/*`), `components/`, `ui/` (the small design kit), `lib/`, `mock/`.
 - `resources/packs/`: built-in pack files shipped with the app. `content-build/` is the editable source of the AI pack and is **not** shipped; `node scripts/merge-content.mjs` rebuilds `resources/packs/ai-devtools-support/` from it.
-- `docs/`: `PRODUCT.md` (spec), `INTERNAL.md` and `CONTRACTS.md` (module contracts), `PACK-FORMAT.md`. `CLAUDE.md`: guide for working in the code. `HANDOVER.md`: how to run, build and what is unverified.
+- `src/main/instruments/`, `src/renderer/src/instruments/`, `src/shared/instruments.ts`: the tools framework (one folder per tool); `src/main/studio/customInstrument.ts` writes custom tools.
+- `docs/`: `PRODUCT.md` (spec), `PACK-FORMAT.md`, `INSTRUMENTS.md` and `ADDING-AN-INSTRUMENT.md` (tools), `CUSTOM-TOOLS.md` (the widget SDK), `SECURITY.md` (what a pack or tool can and cannot do), `INTERNAL.md` and `CONTRACTS.md` (module contracts). `CLAUDE.md`: guide for working in the code. `HANDOVER.md`: how to run, build and what is unverified. `CHANGELOG.md`: phases 1 to 4.
 
 ## Licence
 

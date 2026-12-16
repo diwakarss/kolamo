@@ -284,12 +284,13 @@ p('eval', function () { return eval('1'); });
 p('open', function () { var w = window.open('http://127.0.0.1:9/'); if (!w) throw new Error('no'); });
 p('require', function () { return require('fs'); });
 p('process', function () { return process.versions; });
-var left = 5;
+var left = 6;
 function fin() { if (--left === 0) window['pa' + 'rent'].postMessage({ t: 'submit', submission: {}, score: 1, summary: 'PROBE ' + r.join(', ') }, '*'); }
 fetch('http://127.0.0.1:9/').then(function () { r.push('fetch NOT-BLOCKED'); fin(); }, function () { r.push('fetch blocked'); fin(); });
 var i = new Image(); i.onload = function () { r.push('img NOT-BLOCKED'); fin(); }; i.onerror = function () { r.push('img blocked'); fin(); }; i.src = 'http://127.0.0.1:9/x.png';
 try { Promise.resolve(Notification.requestPermission()).then(function (x) { r.push(x === 'granted' ? 'notify NOT-BLOCKED' : 'notify blocked'); fin(); }, function () { r.push('notify blocked'); fin(); }); } catch (e) { r.push('notify blocked'); fin(); }
 try { navigator.geolocation.getCurrentPosition(function () { r.push('geo NOT-BLOCKED'); fin(); }, function () { r.push('geo blocked'); fin(); }); } catch (e) { r.push('geo blocked'); fin(); }
+try { var x = new XMLHttpRequest(); x.open('GET', 'http://127.0.0.1:9/'); x.onload = function () { r.push('xhr NOT-BLOCKED'); fin(); }; x.onerror = function () { r.push('xhr blocked'); fin(); }; x.send(); } catch (e) { r.push('xhr blocked'); fin(); }
 try { var ws = new WebSocket('ws://127.0.0.1:9/'); ws.onopen = function () { r.push('ws NOT-BLOCKED'); fin(); }; ws.onerror = function () { r.push('ws blocked'); fin(); }; } catch (e) { r.push('ws blocked'); fin(); }
 window['pa' + 'rent'].postMessage({ t: 'ready' }, '*');
 </script></body></html>`
@@ -305,7 +306,7 @@ window['pa' + 'rent'].postMessage({ t: 'ready' }, '*');
     await go(`#/pack/${smokePack}/practise/smoke-hostile`)
     await expectText('PROBE', 15000)
     const line = ((await text()).match(/PROBE [^\n]*/) || [''])[0]
-    for (const k of ['parent', 'parentdom', 'top', 'storage', 'cookie', 'idb', 'eval', 'require', 'process', 'fetch', 'img', 'ws', 'notify', 'geo']) if (!new RegExp(k + ' blocked').test(line)) throw new Error(`${k} was not contained: ${line}`)
+    for (const k of ['parent', 'parentdom', 'top', 'storage', 'cookie', 'idb', 'eval', 'require', 'process', 'fetch', 'img', 'ws', 'notify', 'geo', 'xhr']) if (!new RegExp(k + ' blocked').test(line)) throw new Error(`${k} was not contained: ${line}`)
     if (/NOT-BLOCKED/.test(line)) throw new Error('hostile document was not contained: ' + line)
     return 'all probes blocked'
   })
@@ -571,7 +572,7 @@ window['pa' + 'rent'].postMessage({ t: 'ready' }, '*');
 
   console.log(results.map((r) => r.join(' ')).join('\n'))
   console.log('\nPERF ' + JSON.stringify(perf))
-  const real = [...new Set(errors)].filter((e) => !/Refused to (connect|load)|boom: the tool crashes|violates the (following )?Content Security Policy|Failed to load resource: net::ERR_FAILED|Blocked opening 'http:\/\/127\.0\.0\.1:9\/'/.test(e))
+  const real = [...new Set(errors)].filter((e) => !/Refused to (connect|load)|boom: the tool crashes|violates the (following )?Content Security Policy|Failed to load resource: net::ERR_FAILED|Permissions policy violation: Geolocation|Blocked opening 'http:\/\/127\.0\.0\.1:9\/'/.test(e))
   if (real.length) console.log('\nRENDERER ERRORS:\n' + real.slice(0, 15).join('\n'))
   await app.close().catch(() => {})
   fs.rmSync(tmp, { recursive: true, force: true })

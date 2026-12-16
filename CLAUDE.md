@@ -17,7 +17,7 @@ Electron 33, electron-vite 2, React 18 + TypeScript (strict), CodeMirror 6, `mss
 - `src/shared/instruments.ts`, `src/shared/numeric.ts`: instrument config/submission types, `INSTRUMENT_INFO`, the custom-instrument static scan and sealed-frame message validation, numeric's pure code. `src/main/instruments/` (registry, judge, custom grading, one file per native instrument) and `src/renderer/src/instruments/` (registry, one folder per instrument, `custom/SealedFrame.tsx`): **the instrument framework**; to add an instrument follow `docs/ADDING-AN-INSTRUMENT.md` (spec: `docs/INSTRUMENTS.md`). `src/main/study/practice.ts`: practice photos, practice log, per-item scratch state. `src/main/study/rubric.ts`: rubric grading shared by open answers and instruments. `src/renderer/public/sandbox-frame.html`: the sealed frame's bootstrap.
 - `src/renderer/src/`: `App.tsx` (shell, shortcuts), `pages/` (`Library`, `Settings`, `pack/*` tabs, `pack/edit/*`, `pack/learn/*`, `pack/practise/*`, `studio/*`), `components/` (items runners, tutor panel, palette, jobs tray), `ui/` (the design kit, see `ui/README.md`), `lib/` (router, study data hooks, tutor context, commands), `mock/` (in-memory `StudyApi` for `npm run dev:web`).
 - `resources/packs/`: built-in packs shipped via `extraResources`. `content-build/`: editable sources of `ai-devtools-support`, NOT shipped (`electron-builder.yml` `files` does not include it); `node scripts/merge-content.mjs` rebuilds the shipped pack from it and `test/study-core-merged-pack.test.ts` validates the result.
-- `test/`: vitest (node). `scripts/`: `merge-content.mjs`, `smoke-electron.cjs`, `screenshots.cjs`, `screenshots-instruments.cjs`, `verify-sealed-frame.cjs`.
+- `test/`: vitest (node). `scripts/`: `merge-content.mjs`, `smoke-electron.cjs` (the consolidated real-app tour), `screenshots-all.cjs` (every screen of the web preview; runs the per-area `screenshots-*.cjs`), `verify-sealed-frame.cjs`, `verify-code.cjs`, `smoke-code-electron.cjs`, `measure-canvas-scores.mjs`, `build-kolam-pack.mjs`. Security: `docs/SECURITY.md`; `src/main/permissions.ts` and `src/main/study/importRisk.ts`.
 
 ## Commands
 ```
@@ -51,6 +51,7 @@ Headless real-app checks (not in `npm test`; need `npm i --no-save playwright-co
 ## Testing map
 - `test/study-core-*.test.ts`: pack store, validation, progress, legacy adapter, merged AI pack. `test/study-ai-*.test.ts`: grading, interviews, tutor, generator, jobs, JSON extraction (these mock the store with in-memory fakes).
 - `test/study-e2e.test.ts`: drives the REAL services through the same handlers `ipc.ts` registers; only the LLM, `fetch` and Electron dialogs are faked.
+- `test/registries.test.ts` (every instrument wired on both sides, with a guide, mock and fake-engine support), `test/pack-compat.test.ts` (older exports import), `test/import-risk.test.ts`, `test/permissions.test.ts`, `test/instrument-*.test.ts`, `test/custom-tools.test.ts`.
 - `test/contract-parity.test.ts`, `test/study-ipc.test.ts`, `test/study-userdata.test.ts`, `test/icons.test.ts`, `test/pack-format-doc.test.ts`.
 - Legacy SQL: `test/content.test.ts`, `grader.test.ts`, `schema.test.ts`, `store.test.ts`, `pglite-persist.test.ts`; `mssql.live.test.ts` skips without `SSG_MSSQL_*`.
 

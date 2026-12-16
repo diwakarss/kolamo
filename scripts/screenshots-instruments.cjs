@@ -28,7 +28,7 @@ const states = [
   ['numeric-result-right', `${AI}/practise/n-downtime`, async (p) => { await typeNumber(p, '43.3') }],
   ['numeric-result-wrong', `${AI}/practise/n-kv-token`, async (p) => { await typeNumber(p, '1,280') }],
   ['numeric-result-slip', `${AI}/practise/n-quant-size`, async (p) => { await typeNumber(p, '65') }],
-  ['lesson-embed', `${AI}/learn/inference-serving`, async (p) => { await p.locator('.in-embed').first().scrollIntoViewIfNeeded(); await p.getByLabel('Your number').fill('13'); await click(p, /^Check$/); await settle(p, 400) }],
+  ['lesson-embed', `${AI}/learn/inference-serving`, async (p) => { await p.locator('.in-embed').first().scrollIntoViewIfNeeded(); await p.locator('.in-embed input').first().fill('14'); await p.locator('.in-embed button').first().evaluate((b) => b.click()); await settle(p, 400) }],
   ['lesson-embed-errors', '#/', async (p) => {
     const s = await copy(p)
     await p.evaluate(async (id) => {
@@ -48,7 +48,7 @@ const states = [
   ['editor-item-numeric-preview', '#/', async (p) => { const s = await copy(p); await p.evaluate((id) => { location.hash = `#/pack/${id}/edit/items/n-downtime` }, s.manifest.id); await settle(p, 900); await p.getByRole('radio', { name: /Preview as learner/ }).click(); await settle(p, 500) }],
   ['editor-details-tools', '#/', async (p) => { const s = await copy(p); await p.evaluate((id) => { location.hash = `#/pack/${id}/edit/details` }, s.manifest.id); await settle(p, 900); await p.getByText('Tools', { exact: true }).first().scrollIntoViewIfNeeded(); await settle(p, 300) }],
   ['editor-add-tool-catalog', '#/', async (p) => { const s = await copy(p); await p.evaluate((id) => { location.hash = `#/pack/${id}/edit/details` }, s.manifest.id); await settle(p, 900); await click(p, /Add a tool/); await settle(p, 500) }],
-  ['editor-custom-tool-modal', '#/', async (p) => { const s = await copy(p); await p.evaluate((id) => { location.hash = `#/pack/${id}/edit/details` }, s.manifest.id); await settle(p, 900); await click(p, /Custom tool/); await settle(p, 500) }],
+  ['editor-custom-tool-modal', '#/', async (p) => { const s = await copy(p); await p.evaluate((id) => { location.hash = `#/pack/${id}/edit/details` }, s.manifest.id); await settle(p, 900); await p.getByRole('button', { name: /New tool/ }).first().click({ timeout: 4000 }); await settle(p, 500) }],
   ['editor-new-item-picker', '#/', async (p) => { const s = await copy(p); await p.evaluate((id) => { location.hash = `#/pack/${id}/edit/items` }, s.manifest.id); await settle(p, 900); await click(p, /^New$/); await settle(p, 500) }],
   ['studio-outline-tools', '#/studio', async (p) => {
     await p.getByPlaceholder(/Supporting AI/).fill('Kolam patterns and baking calculations')

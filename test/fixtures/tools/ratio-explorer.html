@@ -5,7 +5,7 @@
 <title>Ratio explorer</title>
 <style>
   .bars { display: grid; gap: 8px; margin: 8px 0 12px; }
-  .bar { height: 30px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); display: flex; align-items: center; padding: 0 10px; font-weight: 600; min-width: 36px; transition: width .15s; }
+  .bar { height: 30px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); display: flex; align-items: center; padding: 0 10px; font-weight: 600; min-width: max-content; white-space: nowrap; transition: width .15s; }
   .bar.b { background: var(--good); color: var(--bg); }
   input[type=range] { width: 100%; accent-color: var(--accent); }
   #ratio { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
