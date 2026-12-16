@@ -1,10 +1,12 @@
 // In-memory implementation of the FULL StudyApi, faithful to src/shared/pack.ts. Used by `npm run dev:web`
 // and by UI builders. Not shipped in the Electron build. Flags: ?empty (no packs) ?onboard (first run) ?noai (see ssg.ts).
 import type {
-  AnswerPayload, AppSettings, CheatEntry, DailyStats, GradeOutcome, InterviewConfig, InterviewReport, InterviewSession, InterviewTurn, ItemState,
-  ItemType, Pack, PackBrief, PackItem, PackOutline, PackProgress, PackProgressSummary, PackSummary, PointVerdict, PrivateNotes,
+  AnswerPayload, AppSettings, CheatEntry, DailyStats, GradeOutcome, InstrumentInfo, InstrumentUse, InterviewConfig, InterviewReport, InterviewSession, InterviewTurn,
+  ItemState, ItemType, Pack, PackBrief, PackItem, PackOutline, PackProgress, PackProgressSummary, PackSummary, PointVerdict, PracticeEntry, PrivateNotes,
   RubricPoint, StudioJob, StudioStep, StudyApi, StudyStats, ValidationIssue
 } from '../../../shared/pack'
+import { INSTRUMENT_INFO, SCRATCH_MAX_BYTES, isCustomInstrumentId, isInstrumentId, jsonSize, packInstruments, validateCustomInstrumentHtml } from '../../../shared/instruments'
+import { getInstrument, listInstruments } from '../instruments'
 import { isPermutation, sequenceScore } from '../../../shared/sequence'
 import { AI_CHEATSHEET, AI_ITEMS, AI_LESSONS, AI_MANIFEST } from './aiPack'
 import { GEN_MANIFEST } from './genPack'
@@ -39,12 +41,12 @@ function itemState(itemId: string, best: number, last: number, attempts: number,
 
 function seed(): void {
   if (params.has('empty')) return
-  const ai: Pack = { manifest: AI_MANIFEST, lessons: AI_LESSONS, items: AI_ITEMS, cheatsheet: AI_CHEATSHEET }
-  const sql: Pack = { manifest: SQL_MANIFEST, lessons: SQL_LESSONS, items: SQL_ITEMS, cheatsheet: SQL_CHEATSHEET }
+  const ai: Pack = { manifest: AI_MANIFEST, lessons: AI_LESSONS, items: AI_ITEMS, cheatsheet: AI_CHEATSHEET, customInstruments: [] }
+  const sql: Pack = { manifest: SQL_MANIFEST, lessons: SQL_LESSONS, items: SQL_ITEMS, cheatsheet: SQL_CHEATSHEET, customInstruments: [] }
   const gen: Pack = {
     manifest: GEN_MANIFEST,
     lessons: [{ id: 'three-signals', moduleId: 'signals', order: 1, title: 'Logs, metrics and traces', minutes: 6, difficulty: 'basic', bodyMd: 'Logs are events, metrics are numbers over time, traces follow one request across services.', keyPoints: ['Pick the signal that answers the question'], sources: [{ title: 'Observability primer', url: 'https://opentelemetry.io/docs/concepts/observability-primer/', reachable: true, checkedAt: iso(now()) }], verified: false }],
-    items: [], cheatsheet: []
+    items: [], cheatsheet: [], customInstruments: []
   }
   for (const p of [sql, ai, gen]) packs.set(p.manifest.id, clone(p))
 
@@ -145,7 +147,7 @@ const editable = (id: string): Pack => {
   return p
 }
 function summaryOf(p: Pack): PackSummary {
-  const byType: Record<ItemType, number> = { recall: 0, mcq: 0, explain: 0, diagnose: 0, sequence: 0, sql: 0 }
+  const byType: Record<ItemType, number> = { recall: 0, mcq: 0, explain: 0, diagnose: 0, sequence: 0, sql: 0, instrument: 0 }
   p.items.forEach((i) => byType[i.type]++)
   return { manifest: p.manifest, counts: { lessons: p.lessons.length, items: p.items.length, byType }, progress: summarize(p, prog(p.manifest.id)) }
 }
@@ -193,6 +195,41 @@ function sm2(prev: ItemState | undefined, itemId: string, score: number, pass: b
   }
   return s
 }
+/** Browser-preview grading of an instrument item: the instrument's mockGrade, or a plausible stand-in for the other modes. */
+function gradeInstrument(item: Extract<PackItem, { type: 'instrument' }>, payload: Extract<AnswerPayload, { type: 'instrument' }>): Omit<GradeOutcome, 'state' | 'itemId'> {
+  if (payload.instrument !== item.instrument) throw new Error('Answer is for a different instrument than the item')
+  const out = (score: number, gradedBy: GradeOutcome['gradedBy'], feedbackMd: string, extra: Partial<GradeOutcome> = {}): Omit<GradeOutcome, 'state' | 'itemId'> => {
+    const s = Math.max(0, Math.min(1, score))
+    return { score: s, pass: s >= 0.7, gradedBy, feedbackMd, ...extra }
+  }
+  if (isCustomInstrumentId(item.instrument)) {
+    const p = (payload.submission ?? {}) as { score?: unknown; summary?: unknown }
+    const inst = need(currentPackId).customInstruments.find((c) => c.id === item.instrument)
+    if (!inst) return { score: 0, pass: false, gradedBy: 'self', feedbackMd: 'This tool is not in the pack.', error: 'Missing custom instrument' }
+    if (inst.grading === 'computed') {
+      if (typeof p.score !== 'number') throw new Error('The tool must report a score between 0 and 1')
+      return out(p.score, 'auto', `The tool scored this **${Math.round(Math.max(0, Math.min(1, p.score)) * 100)}%**.\n\n${String(p.summary ?? '')}`)
+    }
+    if (typeof payload.selfScore === 'number') return out(payload.selfScore, 'self', item.modelAnswerMd ? `**Model answer**\n\n${item.modelAnswerMd}` : 'Self-assessed.')
+    if (inst.grading === 'self' || !item.rubric?.length) return { score: 0, pass: false, gradedBy: 'self', feedbackMd: 'Rate your own result.', error: 'Rate your own result' }
+    const j = judge(String(p.summary ?? ''), item.rubric)
+    return out(j.score, 'ai', `${j.score >= 0.7 ? '**Good result.**' : '**Needs work.**'} (Preview mode grades by keywords.)`, { points: j.points })
+  }
+  const ri = getInstrument(item.instrument)
+  if (!ri) return { score: 0, pass: false, gradedBy: 'self', feedbackMd: 'This instrument is not available in this version.', error: `The "${item.instrument}" instrument is not available` }
+  if (ri.mockGrade) {
+    const g = ri.mockGrade(item, payload.submission, payload.selfScore)
+    return out(g.score, g.gradedBy, g.feedbackMd, { ...(g.points ? { points: g.points } : {}), ...(g.detail !== undefined ? { detail: g.detail } : {}) })
+  }
+  if (typeof payload.selfScore === 'number') return out(payload.selfScore, 'self', item.modelAnswerMd ? `**Model answer**\n\n${item.modelAnswerMd}` : 'Self-assessed.')
+  if (item.rubric?.length) {
+    const j = judge(JSON.stringify(payload.submission ?? ''), item.rubric)
+    return out(j.score, 'ai', '(Preview mode grades by keywords.)', { points: j.points })
+  }
+  return out(1, 'auto', 'Completed. (Preview mode has no grader for this instrument.)')
+}
+let currentPackId = ''
+
 function gradeItem(item: PackItem, payload: AnswerPayload): Omit<GradeOutcome, 'state' | 'itemId'> {
   switch (item.type) {
     case 'recall': {
@@ -220,6 +257,10 @@ function gradeItem(item: PackItem, payload: AnswerPayload): Omit<GradeOutcome, '
       const norm = (s: string): string => s.toLowerCase().replace(/\s+/g, ' ').replace(/;$/, '').trim()
       const ok = norm(payload.sql) === norm(item.solution.pglite)
       return { score: ok ? 1 : 0, pass: ok, gradedBy: 'auto', feedbackMd: ok ? `**Result matches.** ${item.explainMd}` : '**Result differs from the expected rows.** (Preview mode compares query text, the real app compares results.)' }
+    }
+    case 'instrument': {
+      if (payload.type !== 'instrument') throw new Error('Wrong payload for instrument item')
+      return gradeInstrument(item, payload)
     }
     case 'explain':
     case 'diagnose': {
@@ -294,11 +335,23 @@ function sampleOutline(b: PackBrief): PackOutline {
   const mod = (id: string, title: string, summary: string, lessons: string[], plan: PackOutline['modules'][number]['itemPlan']): PackOutline['modules'][number] => ({
     id, title, summary, lessons: lessons.map((l) => ({ title: l, summary: `${l}: what it is, how it fails, how to explain it.`, minutes: 6 })), itemPlan: plan
   })
+  const numeric = /bread|bak|cook|cost|budget|capacity|calcul|number|math|sizing/i.test(t)
+  const drawing = /kolam|rangoli|pattern|draw|sketch|calligraph/i.test(t)
+  const instruments: InstrumentUse[] = []
+  if (numeric) instruments.push({ id: 'numeric', purpose: 'Work out quantities and check the number, with the working shown.' })
+  const customSpecs: PackOutline['customSpecs'] = drawing ? [{ id: 'custom:pattern-symmetry', title: 'Pattern symmetry checker', spec: 'A grid where the learner places dots and the tool shows the mirror and rotation lines of the pattern as they draw, then reports how symmetric it is.', grading: 'computed' }] : []
+  for (const c of customSpecs) instruments.push({ id: c.id as InstrumentUse['id'], purpose: c.title })
+  const plan = (m: PackOutline['modules'][number]): PackOutline['modules'][number] => {
+    if (m.id === 'in-practice' && numeric) m.itemPlan['instrument:numeric'] = 4
+    if (m.id === 'in-practice' && drawing) m.itemPlan['instrument:custom:pattern-symmetry'] = 3
+    return m
+  }
   return {
+    instruments, customSpecs,
     title: t.length > 48 ? t.slice(0, 46) + '…' : t, subtitle: b.goal === 'interview' ? 'Interview preparation pack' : 'Skill-building pack', description: `A ${b.depth} pack on ${t}, drafted from your brief.`, icon: 'BookOpen', accent: '#7c3aed',
     modules: [
       mod('foundations', 'Foundations', `The vocabulary and mental model of ${t}.`, ['Core concepts', 'How the pieces fit', 'Vocabulary you will be asked about'], { recall: 6, mcq: 4, explain: 3 }),
-      mod('in-practice', 'In practice', 'How it is used day to day.', ['A typical workflow', 'Configuration and defaults', 'Reading the logs'], { recall: 4, mcq: 4, sequence: 2, diagnose: 3 }),
+      plan(mod('in-practice', 'In practice', 'How it is used day to day.', ['A typical workflow', 'Configuration and defaults', 'Reading the logs'], { recall: 4, mcq: 4, sequence: 2, diagnose: 3 })),
       mod('troubleshooting', 'Troubleshooting', 'Common failures and how to reason about them.', ['The five usual failures', 'A diagnostic method', 'Escalating well'], { mcq: 3, diagnose: 4, explain: 3 }),
       mod('interview', 'Interview readiness', 'Turning knowledge into spoken answers.', ['Explaining it simply', 'Telling your stories'], { explain: 5, recall: 3 })
     ]
@@ -318,6 +371,20 @@ function turnFor(index: number, item: PackItem): InterviewTurn {
   const q = item.type === 'explain' ? item.promptMd : item.type === 'diagnose' ? `${item.questionMd}\n\n\`\`\`\n${item.artifact.text}\n\`\`\`` : item.title
   return { index, itemId: item.id, questionMd: q, isFollowUp: false, answer: null, outcome: null, secondsTaken: null }
 }
+
+function listUsedInstruments(p: Pack): void {
+  const listed = new Set<string>(p.manifest.instruments.map((u) => u.id))
+  for (const it of p.items) {
+    if (it.type === 'instrument' && !listed.has(it.instrument)) {
+      p.manifest.instruments.push({ id: it.instrument, purpose: 'Used by practice items (added automatically)' })
+      listed.add(it.instrument)
+    }
+  }
+}
+const photos = new Map<string, Map<string, string>>()
+const practiceLog = new Map<string, PracticeEntry[]>()
+const scratch = new Map<string, unknown>()
+const NOT_YET = 'Custom instrument generation arrives with the custom-instrument builder'
 
 // ───────── the API ─────────
 export const studyMock: StudyApi = {
@@ -341,9 +408,9 @@ export const studyMock: StudyApi = {
   importPack: async () => {
     const id = packs.has('git-essentials') ? 'git-essentials-2' : 'git-essentials'
     const p: Pack = {
-      manifest: { schema: 1, id, title: 'Git essentials', subtitle: 'Imported from git-essentials.studypack.json', description: 'Branches, merges and recovering from mistakes.', goal: 'skill', origin: 'imported', capabilities: [], accent: '#e11d48', icon: 'GitBranch', createdAt: iso(now()), updatedAt: iso(now()), version: 1, modules: [{ id: 'basics', title: 'Basics', summary: 'Commits and branches', order: 1 }] },
+      manifest: { schema: 1, id, title: 'Git essentials', subtitle: 'Imported from git-essentials.studypack.json', description: 'Branches, merges and recovering from mistakes.', goal: 'skill', origin: 'imported', capabilities: [], instruments: [], accent: '#e11d48', icon: 'GitBranch', createdAt: iso(now()), updatedAt: iso(now()), version: 1, modules: [{ id: 'basics', title: 'Basics', summary: 'Commits and branches', order: 1 }] },
       lessons: [{ id: 'commits', moduleId: 'basics', order: 1, title: 'Commits and branches', minutes: 5, difficulty: 'basic', bodyMd: 'A commit is a snapshot; a branch is a movable pointer to one.', keyPoints: ['Branches are cheap pointers'], sources: [{ title: 'Pro Git: Branches in a nutshell', url: 'https://git-scm.com/book/en/v2/Git-Branching-Branches-in-a-Nutshell', reachable: null }], verified: false }],
-      items: [{ id: 'gr1', type: 'recall', moduleId: 'basics', lessonId: 'commits', difficulty: 'basic', tags: [], title: 'What is a branch', promptMd: 'What is a Git branch?', answerMd: 'A movable pointer to a commit.' }], cheatsheet: []
+      items: [{ id: 'gr1', type: 'recall', moduleId: 'basics', lessonId: 'commits', difficulty: 'basic', tags: [], title: 'What is a branch', promptMd: 'What is a Git branch?', answerMd: 'A movable pointer to a commit.' }], cheatsheet: [], customInstruments: []
     }
     packs.set(id, p); progress.set(id, { packId: id, lessonsRead: [], items: {}, lastStudiedAt: null })
     return wait(summaryOf(p), 400)
@@ -357,19 +424,102 @@ export const studyMock: StudyApi = {
     return wait(issues)
   },
 
-  saveManifest: async (id, patch) => { const p = editable(id); Object.assign(p.manifest, patch); touch(p); return wait(p) },
+  saveManifest: async (id, patch) => {
+    const p = editable(id)
+    if (patch.instruments) {
+      const next = new Set(patch.instruments.map((u) => u.id))
+      for (const old of p.manifest.instruments) {
+        const users = p.items.filter((it) => it.type === 'instrument' && it.instrument === old.id)
+        if (!next.has(old.id) && users.length) throw new Error(`The ${old.id} instrument is still used by ${users.length} item${users.length === 1 ? '' : 's'} ("${users[0].title}"). Delete or change those items first.`)
+      }
+    }
+    Object.assign(p.manifest, patch)
+    touch(p)
+    return wait(p)
+  },
   saveLesson: async (id, lesson) => { const p = editable(id); const i = p.lessons.findIndex((l) => l.id === lesson.id); if (i >= 0) p.lessons[i] = lesson; else p.lessons.push(lesson); touch(p); return wait(p) },
   deleteLesson: async (id, lid) => { const p = editable(id); p.lessons = p.lessons.filter((l) => l.id !== lid); touch(p); return wait(p) },
-  saveItem: async (id, item) => { const p = editable(id); const i = p.items.findIndex((x) => x.id === item.id); if (i >= 0) p.items[i] = item; else p.items.push(item); touch(p); return wait(p) },
+  saveItem: async (id, item) => {
+    const p = editable(id)
+    if (item.type === 'instrument') {
+      if (!isInstrumentId(item.instrument)) throw new Error(`unknown instrument "${item.instrument}"`)
+      if (isCustomInstrumentId(item.instrument) && !p.customInstruments.some((c) => c.id === item.instrument)) throw new Error(`custom instrument "${item.instrument}" does not exist in this pack`)
+      if (!isCustomInstrumentId(item.instrument) && !getInstrument(item.instrument)) throw new Error(`the "${item.instrument}" instrument is not available in this version of the app`)
+    }
+    const i = p.items.findIndex((x) => x.id === item.id)
+    if (i >= 0) p.items[i] = item
+    else p.items.push(item)
+    listUsedInstruments(p)
+    touch(p)
+    return wait(p)
+  },
   deleteItem: async (id, iid) => { const p = editable(id); p.items = p.items.filter((x) => x.id !== iid); touch(p); return wait(p) },
   saveCheatsheet: async (id, entries: CheatEntry[]) => { const p = editable(id); p.cheatsheet = entries; touch(p); return wait(p) },
   createEmptyPack: async (title, goal) => {
     let id = slug(title)
     while (packs.has(id)) id += '-2'
-    const p: Pack = { manifest: { schema: 1, id, title, subtitle: '', description: '', goal, origin: 'manual', capabilities: [], accent: '#2563eb', icon: 'BookOpen', createdAt: iso(now()), updatedAt: iso(now()), version: 1, modules: [{ id: 'module-1', title: 'Module 1', summary: '', order: 1 }] }, lessons: [], items: [], cheatsheet: [] }
+    const p: Pack = { manifest: { schema: 1, id, title, subtitle: '', description: '', goal, origin: 'manual', capabilities: [], instruments: [], accent: '#2563eb', icon: 'BookOpen', createdAt: iso(now()), updatedAt: iso(now()), version: 1, modules: [{ id: 'module-1', title: 'Module 1', summary: '', order: 1 }] }, lessons: [], items: [], cheatsheet: [], customInstruments: [] }
     packs.set(id, p); progress.set(id, { packId: id, lessonsRead: [], items: {}, lastStudiedAt: null })
     return wait(summaryOf(p))
   },
+
+  savePracticePhoto: async (id, dataUrl) => {
+    need(id)
+    const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl)
+    if (!m) throw new Error('Photos must be PNG, JPEG or WebP images.')
+    if (m[2].length > Math.ceil((8 * 1024 * 1024 * 4) / 3) + 8) throw new Error('That photo is larger than 8 MB.')
+    const photoId = Array.from({ length: 24 }, () => Math.floor(Math.random() * 16).toString(16)).join('')
+    const bucket = photos.get(id) ?? new Map<string, string>()
+    bucket.set(photoId, dataUrl)
+    photos.set(id, bucket)
+    return wait({ id: photoId })
+  },
+  getPracticePhoto: async (id, photoId) => wait(photos.get(id)?.get(photoId) ?? null),
+  listPracticeLog: async (id) => wait([...(practiceLog.get(id) ?? [])].sort((a, b) => (a.at < b.at ? 1 : -1))),
+  saveCustomInstrument: async (id, inst) => {
+    const p = editable(id)
+    if (!isCustomInstrumentId(inst.id)) throw new Error('id must look like custom:my-tool')
+    const issues = validateCustomInstrumentHtml(inst.html).filter((i) => i.severity === 'error')
+    if (issues.length) throw new Error(issues.map((i) => i.message).join('; '))
+    const k = p.customInstruments.findIndex((c) => c.id === inst.id)
+    if (k >= 0) p.customInstruments[k] = clone(inst)
+    else p.customInstruments.push(clone(inst))
+    if (!p.manifest.instruments.some((u) => u.id === inst.id)) p.manifest.instruments.push({ id: inst.id, purpose: inst.title })
+    touch(p)
+    return wait(p)
+  },
+  deleteCustomInstrument: async (id, instId) => {
+    const p = editable(id)
+    const users = p.items.filter((it) => it.type === 'instrument' && it.instrument === instId)
+    if (users.length) throw new Error(`Cannot delete this tool: ${users.length} item${users.length === 1 ? '' : 's'} use it ("${users[0].title}"). Delete or change those items first.`)
+    p.customInstruments = p.customInstruments.filter((c) => c.id !== instId)
+    p.manifest.instruments = p.manifest.instruments.filter((u) => u.id !== instId)
+    touch(p)
+    return wait(p)
+  },
+  generateInstrument: async (id) => {
+    const p = editable(id)
+    const job = makeJob('instrument', 'Write a custom tool', p.manifest.id, ['Write the tool'])
+    window.setTimeout(() => {
+      job.state = 'failed'; job.error = NOT_YET; job.endedAt = iso(now()); job.steps[0] = { ...job.steps[0], state: 'failed', detail: NOT_YET }
+      emit(job)
+    }, 500)
+    emit(job)
+    return wait(job)
+  },
+  instrumentCatalog: async (): Promise<InstrumentInfo[]> => wait([INSTRUMENT_INFO.sql, ...listInstruments().map((i) => INSTRUMENT_INFO[i.id])]),
+  saveItemScratch: async (id, itemId, state) => {
+    need(id)
+    if (state === null || state === undefined) scratch.delete(`${id}/${itemId}`)
+    else {
+      const size = jsonSize(state)
+      if (size === null) throw new Error('Working state must be plain JSON.')
+      if (size > SCRATCH_MAX_BYTES) throw new Error(`Working state is ${Math.round(size / 1024)} KB; the limit is ${SCRATCH_MAX_BYTES / 1024} KB.`)
+      scratch.set(`${id}/${itemId}`, clone(state))
+    }
+    await wait(null, 10)
+  },
+  getItemScratch: async (id, itemId) => wait(scratch.has(`${id}/${itemId}`) ? clone(scratch.get(`${id}/${itemId}`)) : null, 20),
 
   getProgress: async (id) => wait(prog(id)),
   markLessonRead: async (id, lid, read) => {
@@ -391,7 +541,9 @@ export const studyMock: StudyApi = {
     const p = need(id)
     const item = p.items.find((i) => i.id === itemId)
     if (!item) throw new Error('Item not found')
+    currentPackId = id
     const g = gradeItem(item, payload)
+    if (g.error) return wait({ itemId, ...g, state: prog(id).items[itemId] ?? sm2(undefined, itemId, 0, false) } as GradeOutcome, 300) // not recorded
     const pr = prog(id)
     const state = sm2(pr.items[itemId], itemId, g.score, g.pass)
     pr.items[itemId] = state
@@ -482,7 +634,7 @@ export const studyMock: StudyApi = {
     let id = slug(outline.title)
     while (packs.has(id)) id += '-2'
     const mods = outline.modules.map((m, i) => ({ id: m.id, title: m.title, summary: m.summary, order: i + 1 }))
-    const pack: Pack = { manifest: { schema: 1, id, title: outline.title, subtitle: outline.subtitle, description: outline.description, goal: brief.goal, origin: 'generated', capabilities: [], accent: outline.accent, icon: outline.icon, createdAt: iso(now()), updatedAt: iso(now()), version: 1, brief, modules: mods }, lessons: [], items: [], cheatsheet: [] }
+    const pack: Pack = { manifest: { schema: 1, id, title: outline.title, subtitle: outline.subtitle, description: outline.description, goal: brief.goal, origin: 'generated', capabilities: [], instruments: clone(outline.instruments), accent: outline.accent, icon: outline.icon, createdAt: iso(now()), updatedAt: iso(now()), version: 1, brief, modules: mods }, lessons: [], items: [], cheatsheet: [], customInstruments: [] }
     packs.set(id, pack); progress.set(id, { packId: id, lessonsRead: [], items: {}, lastStudiedAt: null })
     const labels = ['Fetch sources', ...outline.modules.flatMap((m) => [`${m.title} · lessons`, `${m.title} · items`]), 'Validate pack']
     const job = makeJob('generate', `Generating: ${outline.title}`, id, labels)
@@ -490,7 +642,7 @@ export const studyMock: StudyApi = {
       const m = outline.modules[Math.floor((i - 1) / 2)]
       if (!m || i === 0) return
       if ((i - 1) % 2 === 0) m.lessons.forEach((l, k) => pack.lessons.push({ id: `${m.id}-${k + 1}`, moduleId: m.id, order: k + 1, title: l.title, minutes: l.minutes, difficulty: 'basic', bodyMd: `## ${l.title}\n\n${l.summary}\n\n(Preview mode: placeholder body.)`, keyPoints: ['Key point one', 'Key point two', 'Key point three'], sources: [], verified: false }))
-      else Object.entries(m.itemPlan).forEach(([t, n]) => { for (let k = 0; k < Math.min(n ?? 0, 2); k++) pack.items.push({ id: `${m.id}-${t}-${k}`, type: 'recall', moduleId: m.id, difficulty: 'basic', tags: [t], title: `${m.title}: card ${pack.items.length + 1}`, promptMd: `Question about ${m.title}?`, answerMd: 'Answer.' }) })
+      else Object.entries(m.itemPlan).forEach(([t, n]) => { if (t.startsWith('instrument:')) return; for (let k = 0; k < Math.min(n ?? 0, 2); k++) pack.items.push({ id: `${m.id}-${t}-${k}`, type: 'recall', moduleId: m.id, difficulty: 'basic', tags: [t], title: `${m.title}: card ${pack.items.length + 1}`, promptMd: `Question about ${m.title}?`, answerMd: 'Answer.' }) })
       touch(pack)
     })
     return wait(job)
@@ -507,6 +659,7 @@ export const studyMock: StudyApi = {
     return wait(job)
   },
   moreItems: async (id, moduleId, type, count, focus) => {
+    if (type.startsWith('instrument:') && !packInstruments(need(id)).includes(type.slice(11) as never)) throw new Error('This pack does not use that instrument')
     const p = need(id)
     const job = makeJob('more-items', `More ${type} items`, id, ['Write items', 'Validate'])
     runJob(job, 1200, undefined, () => {

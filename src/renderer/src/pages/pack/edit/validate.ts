@@ -1,4 +1,7 @@
-import type { Difficulty, PackItem, PackLesson, PackModule } from '../../../../../shared/pack'
+import type { CustomInstrument, Difficulty, PackItem, PackLesson, PackModule } from '../../../../../shared/pack'
+import { INSTRUMENT_INFO, isCustomInstrumentId, isNativeInstrumentId } from '../../../../../shared/instruments'
+import '../../../instruments/index'
+import { getInstrument } from '../../../instruments/registry'
 import { isHttpUrl } from '../../studio/common'
 
 /** Field key -> message. Keys: 'title', 'promptMd', 'choice.2', 'rubric.0.weight', ... */
@@ -24,7 +27,7 @@ export function checkLesson(l: PackLesson, modules: PackModule[]): Checked {
   return { errors, warnings }
 }
 
-export function checkItem(it: PackItem, modules: PackModule[], lessonIds: string[]): Checked {
+export function checkItem(it: PackItem, modules: PackModule[], lessonIds: string[], customs: CustomInstrument[] = []): Checked {
   const errors: Errors = {}
   const warnings: string[] = []
   if (!it.title.trim()) errors.title = 'Give the item a short title (it labels it in lists).'
@@ -70,6 +73,21 @@ export function checkItem(it: PackItem, modules: PackModule[], lessonIds: string
       break
     case 'sql':
       break
+    case 'instrument': {
+      need('promptMd', it.promptMd, 'Write what the learner must do.')
+      if (!it.instrument) errors.instrument = 'Choose a tool.'
+      if (!it.config || typeof it.config !== 'object' || Array.isArray(it.config)) errors.config = 'The configuration must be a JSON object.'
+      else {
+        const first = getInstrument(it.instrument)?.checkConfig?.(it.config)
+        const bad = first?.find((i) => i.severity === 'error')
+        if (bad) errors.config = bad.message
+        first?.filter((i) => i.severity === 'warning').forEach((i) => warnings.push(i.message))
+      }
+      const grading = isCustomInstrumentId(it.instrument) ? customs.find((c) => c.id === it.instrument)?.grading : isNativeInstrumentId(it.instrument) ? INSTRUMENT_INFO[it.instrument].grading : undefined
+      if (grading === 'judged' || (it.rubric && it.rubric.length > 0)) rubric(it.rubric ?? [], 'rubric', errors)
+      if (grading === 'self' && !(it.rubric && it.rubric.length)) warnings.push('Without a rubric the learner rates themselves with a single choice.')
+      break
+    }
   }
   return { errors, warnings }
 }

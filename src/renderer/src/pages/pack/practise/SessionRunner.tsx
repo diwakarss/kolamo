@@ -2,7 +2,7 @@ import { ArrowRight, CheckCircle2, Clock, Flag, RotateCcw, Target, X } from 'luc
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { GradeOutcome, Pack } from '../../../../../shared/pack'
 import { ItemRunner } from '../../../components/items/ItemRunner'
-import { TYPE_SHORT, fmtDuration, pct, scoreTone } from '../../../components/items/itemMeta'
+import { fmtDuration, itemTypeShort, pct, scoreTone } from '../../../components/items/itemMeta'
 import { onActivatable, useKeys } from '../../../components/items/shared'
 import { link, paths } from '../../../lib/router'
 import { Bar, Button, Card, Kbd, Ring } from '../../../ui'
@@ -117,7 +117,7 @@ function Summary(props: Parameters<typeof SessionRunner>[0] & SessionSummaryInfo
   const titleOf = (id: string): string => pack.items.find((i) => i.id === id)?.title ?? id
   const typeOf = (id: string): string => {
     const it = pack.items.find((i) => i.id === id)
-    return it ? TYPE_SHORT[it.type] : ''
+    return it ? itemTypeShort(it, pack) : ''
   }
   return (
     <div className="pr-summary" role="region" aria-label="Session summary">

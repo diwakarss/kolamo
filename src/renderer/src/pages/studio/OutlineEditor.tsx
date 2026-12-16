@@ -1,7 +1,12 @@
+import { Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import type { OutlineModule, PackOutline } from '../../../../shared/pack'
+import type { InstrumentInfo, InstrumentUse, OutlineCustomSpec, OutlineModule, PackOutline } from '../../../../shared/pack'
+import { INSTRUMENT_INFO, isCustomInstrumentId, isNativeInstrumentId } from '../../../../shared/instruments'
+import { CatalogModal } from '../../instruments/CatalogModal'
+import { instrumentIconName, instrumentTitle } from '../../instruments/meta'
+import '../../instruments/index'
 import { PackIcon } from '../../lib/icons'
-import { Card, Field, Input, Textarea, Tree, cx, type TreeNode } from '../../ui'
+import { Badge, Button, Card, Field, IconButton, Input, Select, Textarea, Tree, cx, type TreeNode } from '../../ui'
 import { ACCENTS, ICON_CHOICES, ITEM_TYPES, MIN_PER_ITEM, estimateCalls, estimateTime, NumberStepper, PackCardPreview, fmtHours, uid, type GenItemType } from './common'
 
 type Plan = OutlineModule['itemPlan']
@@ -34,24 +39,27 @@ function toModules(nodes: N[]): OutlineModule[] {
   })
 }
 
-export interface OutlineTotals { modules: number; lessons: number; items: number; byType: Record<GenItemType, number>; hours: number }
+export interface OutlineTotals { modules: number; lessons: number; items: number; byType: Record<GenItemType, number>; byInstrument: Record<string, number>; hours: number }
 export function outlineTotals(modules: OutlineModule[]): OutlineTotals {
   const byType: Record<GenItemType, number> = { recall: 0, mcq: 0, explain: 0, diagnose: 0, sequence: 0 }
+  const byInstrument: Record<string, number> = {}
   let lessons = 0
   let minutes = 0
   for (const m of modules) {
     lessons += m.lessons.length
     minutes += m.lessons.reduce((a, l) => a + l.minutes, 0)
     for (const t of ITEM_TYPES) byType[t.type] += m.itemPlan[t.type] ?? 0
+    for (const [k, v] of Object.entries(m.itemPlan)) if (k.startsWith('instrument:') && v) byInstrument[k.slice('instrument:'.length)] = (byInstrument[k.slice('instrument:'.length)] ?? 0) + v
   }
-  const items = Object.values(byType).reduce((a, b) => a + b, 0)
-  return { modules: modules.length, lessons, items, byType, hours: (minutes + items * MIN_PER_ITEM) / 60 }
+  const items = Object.values(byType).reduce((a, b) => a + b, 0) + Object.values(byInstrument).reduce((a, b) => a + b, 0)
+  return { modules: modules.length, lessons, items, byType, byInstrument, hours: (minutes + items * MIN_PER_ITEM) / 60 }
 }
 
 export function outlineProblems(o: PackOutline): string[] {
   const out: string[] = []
   if (!o.title.trim()) out.push('The pack needs a title.')
   if (o.modules.length === 0) out.push('Add at least one module.')
+  for (const c of o.customSpecs ?? []) if (!c.title.trim() || !c.spec.trim()) out.push('Every custom tool needs a name and a description of what it does.')
   for (const m of o.modules) {
     if (m.lessons.length === 0) out.push(`Module "${m.title}" has no lessons.`)
     if (m.lessons.some((l) => !l.title.trim())) out.push(`A lesson in "${m.title}" has no title.`)
@@ -89,6 +97,40 @@ export function OutlineEditor(props: { outline: PackOutline; onChange: (o: PackO
   const modCount = tree.length
   const setMeta = (p: Partial<PackOutline>): void => onChange({ ...outline, ...p, modules: toModules(tree) })
 
+  // tools: instruments (native, and custom specs) chosen for the pack
+  const instruments = outline.instruments ?? []
+  const specs = outline.customSpecs ?? []
+  const [catalogOpen, setCatalogOpen] = useState(false)
+  const titleOf = (id: string): string => (isCustomInstrumentId(id) ? specs.find((c) => c.id === id)?.title || id.replace(/^custom:/, '') : instrumentTitle(id))
+  const setTools = (nextInst: InstrumentUse[], nextSpecs: OutlineCustomSpec[], dropKeys: string[] = []): void => {
+    const nextTree = dropKeys.length
+      ? tree.map((n) => {
+          const d = n.data as Extract<NData, { kind: 'module' }>
+          const plan = { ...d.plan }
+          for (const k of dropKeys) delete (plan as Record<string, number>)[k]
+          return { ...n, data: { ...d, plan } as NData }
+        })
+      : tree
+    if (nextTree !== tree) setTree(nextTree)
+    onChange({ ...outline, modules: toModules(nextTree), instruments: nextInst, customSpecs: nextSpecs })
+  }
+  const addNative = (info: InstrumentInfo): void => {
+    if (instruments.some((u) => u.id === info.id)) return
+    setTools([...instruments, { id: info.id, purpose: info.description }], specs)
+    setCatalogOpen(false)
+  }
+  const addCustom = (): void => {
+    let n = 1
+    while (specs.some((c) => c.id === `custom:tool-${n}`)) n++
+    const id = `custom:tool-${n}` as const
+    setTools([...instruments, { id, purpose: 'New custom tool' }], [...specs, { id, title: 'New tool', spec: '', grading: 'self' }])
+  }
+  const removeTool = (id: string): void => setTools(instruments.filter((u) => u.id !== id), specs.filter((c) => c.id !== id), [`instrument:${id}`])
+  const patchSpec = (id: string, p: Partial<OutlineCustomSpec>): void => {
+    const nextSpecs = specs.map((c) => (c.id === id ? { ...c, ...p } : c))
+    setTools(p.title !== undefined ? instruments.map((u) => (u.id === id ? { ...u, purpose: p.title || u.purpose } : u)) : instruments, nextSpecs)
+  }
+
   return (
     <div className="st-outline">
       <div className="st-totals" aria-live="polite">
@@ -99,6 +141,7 @@ export function OutlineEditor(props: { outline: PackOutline; onChange: (o: PackO
         <div className="st-total" title={`${est.calls} AI calls of roughly 40 to 90 seconds each through the Claude Code CLI`}><b>{est.label}</b><span>to write ({est.calls} AI calls)</span></div>
         <div className="st-total-types">
           {ITEM_TYPES.filter((t) => totals.byType[t.type] > 0).map((t) => <span key={t.type} className="st-typepill"><b>{totals.byType[t.type]}</b> {t.plural.toLowerCase()}</span>)}
+          {Object.entries(totals.byInstrument).filter(([, n]) => n > 0).map(([id, n]) => <span key={id} className="st-typepill"><b>{n}</b> {titleOf(id).toLowerCase()}</span>)}
         </div>
       </div>
 
@@ -131,13 +174,64 @@ export function OutlineEditor(props: { outline: PackOutline; onChange: (o: PackO
             {!found ? (
               <p className="t-muted t-small">Select a module or lesson in the outline to edit it here.</p>
             ) : found.node.data?.kind === 'module' ? (
-              <ModulePanel node={found.node} onPatch={(p) => patchData(found.node.id, p)} />
+              <ModulePanel node={found.node} instruments={instruments.map((u) => ({ id: u.id, label: titleOf(u.id) }))} onPatch={(p) => patchData(found.node.id, p)} />
             ) : (
               <LessonPanel node={found.node} module={found.parent} onPatch={(p) => patchData(found.node.id, p)} />
             )}
           </Card>
         </div>
       </div>
+
+      <section className="st-section" style={{ marginTop: 'var(--s-6)' }} aria-label="Tools">
+        <header className="st-section-head">
+          <div className="u-row" style={{ justifyContent: 'space-between', alignItems: 'flex-end', gap: 'var(--s-4)', flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 360px', maxWidth: 640 }}>
+              <h2 className="t-h2">Tools</h2>
+              <p className="t-muted">What the learner works with besides reading and quizzes. Keep it empty when the subject is all knowledge. Each tool you keep can get practice items in the modules above.</p>
+            </div>
+            <div className="u-row">
+              <Button size="sm" icon={<Plus size={14} />} onClick={() => setCatalogOpen(true)}>Add a tool</Button>
+              <Button size="sm" icon={<Sparkles size={14} />} onClick={addCustom}>Describe a custom tool</Button>
+            </div>
+          </div>
+        </header>
+        {instruments.length === 0 ? (
+          <p className="t-muted t-small st-tools-empty">No tools chosen. Practice will be flash cards, questions and diagnoses.</p>
+        ) : (
+          <div className="st-tools">
+            {instruments.map((u) => {
+              const spec = specs.find((c) => c.id === u.id)
+              const native = isNativeInstrumentId(u.id) ? INSTRUMENT_INFO[u.id] : null
+              return (
+                <Card key={u.id} padding="md" className="st-tool">
+                  <div className="st-tool-head">
+                    <span className="st-tool-icon"><PackIcon name={instrumentIconName(u.id)} size={17} /></span>
+                    <div className="u-grow">
+                      <div className="st-tool-title">{spec ? spec.title || 'Custom tool' : titleOf(u.id)} {spec ? <Badge tone="info" icon={<Sparkles size={11} />}>Written for this pack</Badge> : native && <Badge>{native.grading === 'computed' ? 'Checked by the app' : native.grading === 'compared' ? 'Compared with a reference' : native.grading === 'judged' ? 'Judged' : 'Self-rated'}</Badge>}</div>
+                      {native && <div className="t-xs t-muted">{native.description}</div>}
+                    </div>
+                    <IconButton icon={<Trash2 size={14} />} label={`Remove ${titleOf(u.id)}`} size="sm" onClick={() => removeTool(u.id)} />
+                  </div>
+                  {spec ? (
+                    <div className="u-stack">
+                      <Field label="Name">{(id) => <Input id={id} value={spec.title} onChange={(e) => patchSpec(spec.id, { title: e.target.value })} maxLength={60} />}</Field>
+                      <Field label="What it does" hint="What the tool shows, what the learner does with it, and how the result is checked.">{(id) => <Textarea id={id} rows={3} value={spec.spec} onChange={(e) => patchSpec(spec.id, { spec: e.target.value })} />}</Field>
+                      <Field label="Checked how?">
+                        {(id) => (
+                          <Select id={id} value={spec.grading} onChange={(e) => patchSpec(spec.id, { grading: e.target.value as OutlineCustomSpec['grading'] })} options={[{ value: 'computed', label: 'The tool scores it' }, { value: 'judged', label: 'Judged against a rubric' }, { value: 'self', label: 'The learner rates it' }]} />
+                        )}
+                      </Field>
+                    </div>
+                  ) : (
+                    <Field label="Why this pack uses it">{(id) => <Input id={id} value={u.purpose} onChange={(e) => setTools(instruments.map((x) => (x.id === u.id ? { ...x, purpose: e.target.value } : x)), specs)} />}</Field>
+                  )}
+                </Card>
+              )
+            })}
+          </div>
+        )}
+        <CatalogModal open={catalogOpen} onClose={() => setCatalogOpen(false)} have={instruments.map((u) => u.id)} onAdd={addNative} />
+      </section>
 
       <section className="st-section" style={{ marginTop: 'var(--s-6)' }}>
         <header className="st-section-head">
@@ -177,8 +271,9 @@ export function OutlineEditor(props: { outline: PackOutline; onChange: (o: PackO
   )
 }
 
-function ModulePanel({ node, onPatch }: { node: N; onPatch: (p: Partial<Extract<NData, { kind: 'module' }>>) => void }): JSX.Element {
+function ModulePanel({ node, instruments, onPatch }: { node: N; instruments: { id: string; label: string }[]; onPatch: (p: Partial<Extract<NData, { kind: 'module' }>>) => void }): JSX.Element {
   const d = node.data as Extract<NData, { kind: 'module' }>
+  const plan = d.plan as Record<string, number | undefined>
   return (
     <div className="u-stack">
       <div>
@@ -195,6 +290,12 @@ function ModulePanel({ node, onPatch }: { node: N; onPatch: (p: Partial<Extract<
             <li key={t.type}>
               <div className="st-plan-name"><span>{t.label}</span><small>{t.hint}</small></div>
               <NumberStepper label={`${t.label} count`} value={d.plan[t.type] ?? 0} min={0} max={40} onChange={(n) => onPatch({ plan: { ...d.plan, [t.type]: n } })} />
+            </li>
+          ))}
+          {instruments.map((u) => (
+            <li key={u.id}>
+              <div className="st-plan-name"><span>{u.label}</span><small>Tool items</small></div>
+              <NumberStepper label={`${u.label} count`} value={plan[`instrument:${u.id}`] ?? 0} min={0} max={40} onChange={(n) => onPatch({ plan: { ...d.plan, [`instrument:${u.id}`]: n } })} />
             </li>
           ))}
         </ul>

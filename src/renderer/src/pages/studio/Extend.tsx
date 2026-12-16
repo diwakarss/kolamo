@@ -1,6 +1,9 @@
 import { AlertTriangle, ArrowRight, Copy, FilePlus2, Layers, Link2, PenLine, RotateCw, Square, Dumbbell } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
-import type { Pack, StudioJob } from '../../../../shared/pack'
+import type { InstrumentPlanKey, Pack, StudioJob } from '../../../../shared/pack'
+import { packInstruments } from '../../../../shared/instruments'
+import '../../instruments/index'
+import { instrumentTitle } from '../../instruments/meta'
 import { errMsg } from '../../lib/format'
 import { PackIcon } from '../../lib/icons'
 import { link, navigate, paths } from '../../lib/router'
@@ -178,7 +181,8 @@ function AddModule({ pack, disabled, cancel }: FormProps): JSX.Element {
 function MorePractice({ pack, disabled, cancel }: FormProps): JSX.Element {
   const mods = pack.manifest.modules
   const [moduleId, setModuleId] = useState(mods[0]?.id ?? '')
-  const [type, setType] = useState<GenItemType>('mcq')
+  const [type, setType] = useState<GenItemType | InstrumentPlanKey>('mcq')
+  const tools = packInstruments(pack).filter((i) => i !== 'sql')
   const [count, setCount] = useState(10)
   const [focus, setFocus] = useState('')
   const [jobId, setJobId] = useState<string | null>(null)
@@ -188,7 +192,7 @@ function MorePractice({ pack, disabled, cancel }: FormProps): JSX.Element {
     <ActionCard icon={<Dumbbell size={18} />} title="More practice" blurb="Write extra practice items for a module. Existing items are not changed.">
       <div className="st-grid2">
         <Field label="Module">{(id) => <Select id={id} value={moduleId} onChange={(e) => setModuleId(e.target.value)} options={mods.map((x) => ({ value: x.id, label: x.title }))} />}</Field>
-        <Field label="Type of item">{(id) => <Select id={id} value={type} onChange={(e) => setType(e.target.value as GenItemType)} options={ITEM_TYPES.map((t) => ({ value: t.type, label: t.label }))} />}</Field>
+        <Field label="Type of item">{(id) => <Select id={id} value={type} onChange={(e) => setType(e.target.value as GenItemType | InstrumentPlanKey)} options={[...ITEM_TYPES.map((t) => ({ value: t.type as string, label: t.label })), ...tools.map((i) => ({ value: `instrument:${i}`, label: `${instrumentTitle(i, pack)} (tool)` }))]} />}</Field>
       </div>
       <div className="u-row"><span className="st-label" style={{ margin: 0 }}>How many</span><NumberStepper label="Count" value={count} min={5} max={30} onChange={setCount} /><span className="t-xs t-muted">5 to 30</span></div>
       <Field label="Focus" optional hint="Narrow it to a theme, e.g. “error messages” or “things asked in screening calls”.">{(id) => <Input id={id} value={focus} onChange={(e) => setFocus(e.target.value)} />}</Field>

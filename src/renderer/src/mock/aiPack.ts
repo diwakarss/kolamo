@@ -13,6 +13,7 @@ export const AI_MANIFEST: PackManifest = {
   goal: 'interview',
   origin: 'builtin',
   capabilities: [],
+  instruments: [{ id: 'numeric', purpose: 'Estimate memory, latency and downtime: the sums a support engineer does on a call.' }],
   accent: '#0d9488',
   icon: 'Cpu',
   createdAt: NOW,
@@ -130,7 +131,13 @@ Diagnose by looking at what was retrieved **before** blaming the model.`,
 | Fine alone, slow under load | Batching, queueing, KV cache pressure |
 | Slow first token on long prompts | Prompt length; caching of shared prefixes |
 
-Serving stacks wrap this in an HTTP API with limits on request size, rate and timeouts. Read the server's logs before touching the model.`,
+Serving stacks wrap this in an HTTP API with limits on request size, rate and timeouts. Read the server's logs before touching the model.
+
+A quick sum worth being able to do in your head: weights in 16-bit take 2 bytes per parameter, in 4-bit about half a byte. Try one.
+
+\`\`\`instrument
+{ "instrument": "numeric", "caption": "Weights only. KV cache and activations come on top.", "config": { "prompt": "How many GB do the weights of a **7 billion** parameter model need in 16-bit (2 bytes per parameter)? Use 1 GB = 10^9 bytes.", "answer": 14, "tolerance": { "abs": 0.1 }, "unit": "GB", "workedSolutionMd": "7 x 10^9 parameters x 2 bytes = 14 x 10^9 bytes = 14 GB." } }
+\`\`\``,
     ['Latency = time to first token + generation speed', 'Memory is dominated by weights plus KV cache', 'Quantisation trades accuracy for footprint'],
     [src('Hugging Face: LLM inference optimisation', 'https://huggingface.co/docs/transformers/llm_optims', null), src('Intel oneAPI overview', 'https://www.intel.com/content/www/us/en/developer/tools/oneapi/overview.html')], false),
   L('compile-link-load', 'builds', 6, 'Compile, link, load', 7, 'intermediate',
@@ -257,6 +264,25 @@ export const AI_ITEMS: PackItem[] = [
   { id: 'd-rag-miss', type: 'diagnose', title: 'Assistant gives an outdated answer', ...b('ai-workflows', 'rag-basics', 'intermediate', ['rag']), artifact: { kind: 'ticket', text: 'Subject: Support bot recommends removed flag --legacy-cache\n\nThe docs bot told a user to run `tool build --legacy-cache`. That flag was removed in 4.0. The 4.x migration guide is in the knowledge base.\n\nRetrieval log for the query:\n  1. release-notes-3.2.md (score 0.83)\n  2. faq-caching-old.md (score 0.81)\n  3. install-guide-3.x.md (score 0.77)' }, questionMd: 'Where is the fault: retrieval or the model? What would you change?', expectedFindings: [{ point: 'Retrieval returned only 3.x material, so the problem is retrieval, not generation', weight: 3 }, { point: 'The 4.x migration guide was not retrieved', weight: 2 }, { point: 'Add version metadata or filter, re-index, boost recent docs', weight: 2 }], askFor: ['Index build date', 'Whether documents carry version metadata'], modelAnswerMd: 'The model faithfully used what it was given. Retrieval surfaced only 3.x documents. Fix retrieval: filter or boost by version, re-index the 4.x guide, and re-test.' },
   { id: 'd-oom', type: 'diagnose', title: 'Model server out of memory', ...b('ai-workflows', 'inference-serving', 'advanced', ['inference']), artifact: { kind: 'log', text: '[server] loading model weights (13.2 GB) ... ok\n[server] max_context=32768 max_batch=16\n[server] allocating KV cache: 21.5 GB\nRuntimeError: CUDA out of memory. Tried to allocate 21.50 GiB (GPU 0; 24.00 GiB total capacity; 13.80 GiB already allocated)' }, questionMd: 'The server dies at startup on a 24 GB GPU. Why, and what can the customer change?', expectedFindings: [{ point: 'Weights fit but the KV cache for the configured context and batch does not', weight: 3 }, { point: 'Lower max_context or max_batch', weight: 2 }, { point: 'Quantise the model or use a larger GPU', weight: 2 }], askFor: ['GPU model and free memory', 'Whether another process holds GPU memory'], modelAnswerMd: 'Weights take 13.2 GB, leaving about 10 GB, but the KV cache for 32k context and batch 16 wants 21.5 GB. Reduce context or batch, or quantise or move to a larger GPU.' }
 ]
+
+// numeric instrument items (4)
+const numericItem = (id: string, title: string, moduleId: string, lessonId: string, difficulty: Difficulty, promptMd: string, config: Record<string, unknown>, tags: string[] = ['numbers']): PackItem => ({
+  id, type: 'instrument', instrument: 'numeric', title, moduleId, lessonId, difficulty, tags, promptMd, config
+})
+AI_ITEMS.push(
+  numericItem('n-kv-token', 'KV cache per token', 'ai-workflows', 'inference-serving', 'advanced',
+    'A model has **32 layers**, **8 key-value heads** and a head size of **128**, stored in 16-bit (2 bytes). For each token the cache keeps one key and one value vector per layer and head. How many **KiB** of KV cache does one token need?',
+    { answer: 128, tolerance: { abs: 0 }, unit: 'KiB', workedSolutionMd: 'Per token: 2 (key and value) x 32 layers x 8 heads x 128 values x 2 bytes = 131,072 bytes.\n\n131,072 / 1,024 = **128 KiB** per token.' }),
+  numericItem('n-quant-size', 'Size of a 4-bit model', 'ai-workflows', 'inference-serving', 'intermediate',
+    'A **13 billion** parameter model is quantised to **4 bits** per weight. Ignoring overhead, how many **GB** (10^9 bytes) do the weights take?',
+    { answer: 6.5, tolerance: { rel: 0.02 }, unit: 'GB', workedSolutionMd: '4 bits = 0.5 bytes. 13 x 10^9 x 0.5 bytes = 6.5 x 10^9 bytes = **6.5 GB**.' }),
+  numericItem('n-downtime', 'Downtime at 99.9%', 'lifecycle', 'case-lifecycle', 'basic',
+    'A service promises **99.9%** availability. How many **minutes** of downtime per 30-day month does that allow?',
+    { answer: 43.2, tolerance: { abs: 0.5 }, unit: 'min', workedSolutionMd: 'A 30-day month has 30 x 24 x 60 = 43,200 minutes. Allowed downtime is 0.1% of that: 43,200 x 0.001 = **43.2 minutes**.' }, ['sla']),
+  numericItem('n-latency', 'Time to a full answer', 'ai-workflows', 'inference-serving', 'intermediate',
+    'A server takes **0.8 s** to the first token, then generates **40 tokens per second**. How many **seconds** until a **200-token** answer is complete?',
+    { answer: 5.8, tolerance: { abs: 0.05 }, unit: 's', workedSolutionMd: 'Generation: 200 tokens / 40 tokens per second = 5 s. Add the wait for the first token: 5 + 0.8 = **5.8 s**.' }, ['latency'])
+)
 
 export const AI_CHEATSHEET: CheatEntry[] = [
   { section: 'Triage', term: 'Severity', meaningMd: 'Blast radius (how many are blocked) combined with workaround availability.' },

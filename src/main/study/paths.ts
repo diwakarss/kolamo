@@ -99,4 +99,10 @@ export const progressFile = (id: string): string => join(dataDir(), 'progress', 
 export const interviewsFile = (id: string): string => join(dataDir(), 'interviews', `${assertSafeId(id)}.json`)
 export const privateFile = (id: string): string => join(dataDir(), 'private', `${assertSafeId(id)}.json`)
 export const verifiedFile = (id: string): string => join(dataDir(), 'verified', `${assertSafeId(id)}.json`)
+/** Practice photos: one file per id. Private, never exported. */
+export const mediaDir = (id: string): string => join(dataDir(), 'private', assertSafeId(id), 'media')
+/** Practice log entries. A dot (not allowed in pack ids) keeps these from colliding with another pack's files. */
+export const practiceLogFile = (id: string): string => join(dataDir(), 'private', `${assertSafeId(id)}.log.json`)
+/** Instrument working state per item. */
+export const scratchFile = (id: string): string => join(dataDir(), 'progress', `${assertSafeId(id)}.scratch.json`)
 export const statsFile = (): string => join(dataDir(), 'stats.json')

@@ -7,7 +7,8 @@ import { invalidateProgress, useProgress } from '../../lib/study'
 import { useTutorContext } from '../../lib/tutorContext'
 import { Badge, Button, EmptyState, Skeleton, Tag } from '../../ui'
 import { openTutor } from '../../lib/tutorContext'
-import { DIFF_LABEL, TYPE_LABEL, itemPrompt, pct } from './itemMeta'
+import { DIFF_LABEL, itemPrompt, itemTypeLabel, pct } from './itemMeta'
+import { InstrumentRunner } from './InstrumentRunner'
 import { McqRunner } from './McqRunner'
 import { OpenRunner } from './OpenRunner'
 import { RecallRunner } from './RecallRunner'
@@ -49,7 +50,7 @@ function Runner({ pack, item, onDone, onSkip }: ItemRunnerProps): JSX.Element {
   useTutorContext({
     itemId: item.id,
     label: `Item: ${item.title}`,
-    context: extra?.context ?? `Item "${item.title}" (${TYPE_LABEL[item.type]}). Question:\n${itemPrompt(item)}`,
+    context: extra?.context ?? `Item "${item.title}" (${itemTypeLabel(item, pack)}). Question:\n${itemPrompt(item)}`,
     suggestions: extra?.suggestions ?? ['Give me a hint without the answer', 'Why does this matter in practice?', 'What should I read before retrying this?']
   })
 
@@ -87,6 +88,7 @@ function Runner({ pack, item, onDone, onSkip }: ItemRunnerProps): JSX.Element {
         ? <Suspense fallback={<Skeleton height={180} radius={10} />}><SqlRunner item={item} submit={submit} /></Suspense>
         : <EmptyState compact tone="error" title="This item needs the SQL sandbox" description="The pack does not declare the sql capability, so this item cannot be run." />
       break
+ case 'instrument': body = <InstrumentRunner pack={pack} item={item} previous={prior ?? undefined} submit={submit} />; break
     default:
       body = <EmptyState compact tone="error" title="Unknown item type" description="This item cannot be shown by this version of the app." />
   }
@@ -99,7 +101,7 @@ function Runner({ pack, item, onDone, onSkip }: ItemRunnerProps): JSX.Element {
         <div className="ir-badges">
           {module && <Badge tone="accent">{module.title}</Badge>}
           <Badge>{DIFF_LABEL[item.difficulty]}</Badge>
-          <Badge tone="info">{TYPE_LABEL[item.type]}</Badge>
+          <Badge tone="info">{itemTypeLabel(item, pack)}</Badge>
           <span className="u-spacer" />
           {prev === undefined ? null : prev && prev.bestScore != null ? (
             <span className="ir-best" title={`${prev.attempts} attempt${prev.attempts === 1 ? '' : 's'}`}>Previous best <strong>{pct(prev.bestScore)}</strong> · {prev.attempts} {prev.attempts === 1 ? 'attempt' : 'attempts'}</span>

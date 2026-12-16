@@ -1,20 +1,31 @@
 import { AlertTriangle, Copy, Eye, ListChecks, Pencil, Plus, Save, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import type { ItemType, Pack, PackItem } from '../../../../../shared/pack'
+import type { InstrumentId, InstrumentInfo, InstrumentItem, ItemType, Pack, PackItem } from '../../../../../shared/pack'
+import { INSTRUMENT_INFO, isCustomInstrumentId, isInstrumentId, packInstruments } from '../../../../../shared/instruments'
+import { CatalogModal } from '../../../instruments/CatalogModal'
+import { instrumentIconName, instrumentTitle } from '../../../instruments/meta'
+import { PackIcon } from '../../../lib/icons'
 import { ErrorBoundary } from '../../../components/ErrorBoundary'
 import { ItemRunner } from '../../../components/items/ItemRunner'
 import { errMsg } from '../../../lib/format'
 import { paths } from '../../../lib/router'
 import { invalidatePack } from '../../../lib/study'
 import { Badge, Button, Card, CodeBlock, EmptyState, Field, Input, MarkdownView, Modal, SegmentedControl, Select, cx, useToast } from '../../../ui'
-import { ITEM_TYPES, typeLabel, uniqueId, type GenItemType } from '../../studio/common'
+import { ITEM_TYPES, uniqueId, type GenItemType } from '../../studio/common'
+import { itemTypeLabel } from '../../../components/items/itemMeta'
+import { defaultConfigFor, gradingOf } from './InstrumentFields'
 import { ConfirmModal, useDirtyGuard, type SectionProps } from './common'
 import { ItemFields } from './ItemFields'
 import { DIFFICULTIES, checkItem } from './validate'
 
-export function blankItem(type: GenItemType, moduleId: string): PackItem {
+export function blankItem(type: GenItemType | 'instrument', moduleId: string, instrument?: InstrumentId, pack?: Pack): PackItem {
   const base = { id: '', moduleId, difficulty: 'basic' as const, tags: [] as string[], title: '' }
   switch (type) {
+    case 'instrument': {
+      const id = instrument ?? 'numeric'
+      const judged = pack ? gradingOf(pack, id) === 'judged' : INSTRUMENT_INFO[id as keyof typeof INSTRUMENT_INFO]?.grading === 'judged'
+      return { ...base, type, instrument: id, promptMd: '', config: defaultConfigFor(id), ...(judged ? { rubric: [{ point: '', weight: 1 }, { point: '', weight: 1 }] } : {}), modelAnswerMd: '' } as InstrumentItem
+    }
     case 'recall': return { ...base, type, promptMd: '', answerMd: '' }
     case 'mcq': return { ...base, type, promptMd: '', choices: ['', '', ''], correct: [], explainMd: '' }
     case 'explain': return { ...base, type, promptMd: '', rubric: [{ point: '', weight: 1 }, { point: '', weight: 1 }, { point: '', weight: 1 }], modelAnswerMd: '', followUps: [], personal: false }
@@ -23,7 +34,9 @@ export function blankItem(type: GenItemType, moduleId: string): PackItem {
   }
 }
 
-const TYPE_TONE: Record<ItemType, 'neutral' | 'accent' | 'info' | 'ok' | 'warn'> = { recall: 'neutral', mcq: 'info', explain: 'accent', diagnose: 'warn', sequence: 'ok', sql: 'neutral' }
+const TYPE_TONE: Record<ItemType, 'neutral' | 'accent' | 'info' | 'ok' | 'warn'> = { recall: 'neutral', mcq: 'info', explain: 'accent', diagnose: 'warn', sequence: 'ok', sql: 'neutral', instrument: 'accent' }
+const NEW_INSTRUMENT = 'new-instrument:'
+const kindKey = (i: PackItem): string => (i.type === 'instrument' ? `instrument:${i.instrument}` : i.type)
 
 export function Items(props: SectionProps & { pack: Pack; subId?: string }): JSX.Element {
   const { pack, subId, packId, go } = props
@@ -31,13 +44,34 @@ export function Items(props: SectionProps & { pack: Pack; subId?: string }): JSX
   const [fType, setFType] = useState('all')
   const [fMod, setFMod] = useState('all')
   const [pick, setPick] = useState(false)
+  const [catalogOpen, setCatalogOpen] = useState(false)
+  const [adding, setAdding] = useState<string | null>(null)
+  const toast = useToast()
   const mods = [...pack.manifest.modules].sort((a, b) => a.order - b.order)
   const modName = (id: string): string => pack.manifest.modules.find((m) => m.id === id)?.title ?? 'No module'
   const list = useMemo(() => {
     const n = q.trim().toLowerCase()
-    return pack.items.filter((i) => (fType === 'all' || i.type === fType) && (fMod === 'all' || i.moduleId === fMod) && (!n || i.title.toLowerCase().includes(n)))
+    return pack.items.filter((i) => (fType === 'all' || kindKey(i) === fType) && (fMod === 'all' || i.moduleId === fMod) && (!n || i.title.toLowerCase().includes(n)))
   }, [pack.items, q, fType, fMod])
-  const newType = subId?.startsWith('new-') ? (subId.slice(4) as GenItemType) : null
+  const newInstrument = subId?.startsWith(NEW_INSTRUMENT) ? (subId.slice(NEW_INSTRUMENT.length) as InstrumentId) : null
+  const newType = subId?.startsWith('new-') && !newInstrument ? (subId.slice(4) as GenItemType) : null
+  const toolIds = packInstruments(pack).filter((i) => i !== 'sql')
+  const instrumentKinds = [...new Set(pack.items.filter((i) => i.type === 'instrument').map(kindKey))]
+  const addFromCatalog = async (info: InstrumentInfo): Promise<void> => {
+    setAdding(info.id)
+    try {
+      await window.study.saveManifest(packId, { instruments: [...pack.manifest.instruments, { id: info.id, purpose: info.description }] })
+      invalidatePack(packId)
+      setCatalogOpen(false)
+      setPick(false)
+      toast.success(`${info.title} added`, 'It is listed in Details; edit why the pack uses it there.')
+      go(paths.pack(packId, 'edit', 'items', `${NEW_INSTRUMENT}${info.id}`))
+    } catch (e) {
+      toast.error('Could not add the tool', errMsg(e))
+    } finally {
+      setAdding(null)
+    }
+  }
   const selected = subId && !newType ? pack.items.find((i) => i.id === subId) : undefined
   const typesUsed = ITEM_TYPES.filter((t) => pack.items.some((i) => i.type === t.type))
   const hasSql = pack.items.some((i) => i.type === 'sql')
@@ -54,6 +88,7 @@ export function Items(props: SectionProps & { pack: Pack; subId?: string }): JSX
             <option value="all">All types</option>
             {typesUsed.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
             {hasSql && <option value="sql">SQL</option>}
+            {instrumentKinds.map((k) => <option key={k} value={k}>{instrumentTitle(k.slice('instrument:'.length), pack)}</option>)}
           </Select>
           <Select size="sm" aria-label="Filter by module" value={fMod} onChange={(e) => setFMod(e.target.value)}>
             <option value="all">All modules</option>
@@ -66,14 +101,16 @@ export function Items(props: SectionProps & { pack: Pack; subId?: string }): JSX
           {list.map((i) => (
             <button key={i.id} type="button" className={cx('ed-li', subId === i.id && 'is-on')} onClick={() => go(paths.pack(packId, 'edit', 'items', i.id))}>
               <span className="ed-li-title">{i.title || '(untitled)'}</span>
-              <span className="ed-li-meta"><Badge tone={TYPE_TONE[i.type]}>{typeLabel(i.type)}</Badge> {modName(i.moduleId)}</span>
+              <span className="ed-li-meta"><Badge tone={TYPE_TONE[i.type]} icon={i.type === 'instrument' ? <PackIcon name={instrumentIconName(i.instrument)} size={11} /> : undefined}>{itemTypeLabel(i, pack)}</Badge> {modName(i.moduleId)}</span>
             </button>
           ))}
           {pack.items.length > 0 && list.length === 0 && <p className="t-muted t-small" style={{ padding: 'var(--s-3)' }}>No item matches those filters.</p>}
         </div>
       </aside>
       <div className="ed-editcol">
-        {newType && ITEM_TYPES.some((t) => t.type === newType) ? (
+        {newInstrument && isInstrumentId(newInstrument) && newInstrument !== 'sql' ? (
+          <ItemForm key={subId} item={undefined} newInstrument={newInstrument} {...props} />
+        ) : newType && ITEM_TYPES.some((t) => t.type === newType) ? (
           <ItemForm key={subId} item={undefined} newType={newType} {...props} />
         ) : selected ? (
           selected.type === 'sql' ? <SqlView item={selected} /> : <ItemForm key={subId} item={selected} {...props} />
@@ -93,7 +130,21 @@ export function Items(props: SectionProps & { pack: Pack; subId?: string }): JSX
             </button>
           ))}
         </div>
+        <div className="ed-sec-title" style={{ marginTop: 'var(--s-5)' }}><div><h3>Tools</h3><p>Do, make or calculate something, checked by the tool.</p></div></div>
+        <div className="ed-typepick">
+          {toolIds.map((id) => (
+            <button key={id} type="button" onClick={() => { setPick(false); go(paths.pack(packId, 'edit', 'items', `${NEW_INSTRUMENT}${id}`)) }}>
+              <b><PackIcon name={instrumentIconName(id)} size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />{instrumentTitle(id, pack)}</b>
+              <span>{isCustomInstrumentId(id) ? pack.customInstruments.find((c) => c.id === id)?.description : INSTRUMENT_INFO[id as keyof typeof INSTRUMENT_INFO]?.description}</span>
+            </button>
+          ))}
+          <button type="button" onClick={() => { setPick(false); setCatalogOpen(true) }}>
+            <b><Plus size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />Add a tool to this pack</b>
+            <span>Choose from the tools this app offers.</span>
+          </button>
+        </div>
       </Modal>
+      <CatalogModal open={catalogOpen} onClose={() => setCatalogOpen(false)} have={toolIds} busyId={adding} onAdd={addFromCatalog} />
     </div>
   )
 }
@@ -107,12 +158,12 @@ function SqlView({ item }: { item: Extract<PackItem, { type: 'sql' }> }): JSX.El
   )
 }
 
-function ItemForm(props: SectionProps & { pack: Pack; item?: PackItem; newType?: GenItemType }): JSX.Element {
+function ItemForm(props: SectionProps & { pack: Pack; item?: PackItem; newType?: GenItemType; newInstrument?: InstrumentId }): JSX.Element {
   const { pack, packId, go, onDirty } = props
   const toast = useToast()
   const mods = [...pack.manifest.modules].sort((a, b) => a.order - b.order)
   const isNew = !props.item
-  const propBase = props.item ?? blankItem(props.newType ?? 'recall', mods[0]?.id ?? '')
+  const propBase = props.item ?? (props.newInstrument ? blankItem('instrument', mods[0]?.id ?? '', props.newInstrument, pack) : blankItem(props.newType ?? 'recall', mods[0]?.id ?? ''))
   const [base, setBase] = useState<PackItem>(propBase)
   const [f, setF] = useState<PackItem>(propBase)
   const [view, setView] = useState<'edit' | 'preview'>('edit')
@@ -135,14 +186,16 @@ function ItemForm(props: SectionProps & { pack: Pack; item?: PackItem; newType?:
 
   const set = (p: Partial<PackItem>): void => setF((x) => ({ ...x, ...p }) as PackItem)
   const lessons = pack.lessons.filter((l) => l.moduleId === f.moduleId)
-  const checked = useMemo(() => checkItem(f, mods, pack.lessons.map((l) => l.id)), [f, pack]) // eslint-disable-line react-hooks/exhaustive-deps
+  const checked = useMemo(() => checkItem(f, mods, pack.lessons.map((l) => l.id), pack.customInstruments), [f, pack]) // eslint-disable-line react-hooks/exhaustive-deps
   const errors = tried ? checked.errors : {}
 
   const clean = (): PackItem => {
     const tags = tagText.split(',').map((t) => t.trim()).filter(Boolean)
     const it = { ...f, title: f.title.trim(), tags, id: f.id || uniqueId(f.title, pack.items.map((i) => i.id)) } as PackItem
-    if (it.type === 'mcq') {
-      // drop nothing: choices are validated non-empty
+    if (it.type === 'instrument') {
+      if (!it.rubric?.length) delete it.rubric
+      if (!it.modelAnswerMd?.trim()) delete it.modelAnswerMd
+      if (!it.explainMd?.trim()) delete it.explainMd
     }
     return it
   }
@@ -203,7 +256,7 @@ function ItemForm(props: SectionProps & { pack: Pack; item?: PackItem; newType?:
     <div className="ed-form">
       <div className="ed-form-head">
         <div>
-          <div className="t-eyebrow">{isNew ? 'New item' : 'Item'} · {typeLabel(f.type)}</div>
+          <div className="t-eyebrow">{isNew ? 'New item' : 'Item'} · {itemTypeLabel(f, pack)}</div>
           <h2 className="ed-form-title">{f.title || 'Untitled item'}</h2>
         </div>
         <div className="u-row">
@@ -242,7 +295,7 @@ function ItemForm(props: SectionProps & { pack: Pack; item?: PackItem; newType?:
               <Field label="Tags" optional hint="Comma separated.">{(id) => <Input id={id} value={tagText} onChange={(e) => setTagText(e.target.value)} onBlur={() => set({ tags: tagText.split(',').map((t) => t.trim()).filter(Boolean) })} />}</Field>
             </div>
           </Card>
-          <Card padding="lg"><div className="u-stack-lg"><ItemFields item={f} set={set} errors={errors} /></div></Card>
+          <Card padding="lg"><div className="u-stack-lg"><ItemFields item={f} set={set} errors={errors} pack={pack} /></div></Card>
           {tried && checked.warnings.length > 0 && Object.keys(checked.errors).length === 0 && <div className="t-xs" style={{ color: 'var(--warn)' }}>{checked.warnings.join(' ')}</div>}
         </>
       )}

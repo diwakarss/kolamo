@@ -4,7 +4,7 @@ import type { CheatEntry, PackItem, PackLesson, PackManifest } from '../../../sh
 const NOW = '2026-11-20T09:00:00.000Z'
 export const SQL_MANIFEST: PackManifest = {
   schema: 1, id: 'sql-server', title: 'SQL Server for support engineers', subtitle: 'T-SQL from joins to window functions, with a practice database',
-  description: 'Intermediate-to-expert T-SQL against an ERP-style dataset, with support scenarios.', goal: 'skill', origin: 'builtin', capabilities: ['sql'],
+  description: 'Intermediate-to-expert T-SQL against an ERP-style dataset, with support scenarios.', goal: 'skill', origin: 'builtin', capabilities: ['sql'], instruments: [],
   accent: '#4f6ef7', icon: 'Database', createdAt: NOW, updatedAt: NOW, version: 1,
   modules: [
     { id: 'basics', title: '1. Querying basics', summary: 'SELECT, filtering, sorting and NULL.', order: 1 },

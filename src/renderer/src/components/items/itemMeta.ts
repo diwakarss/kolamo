@@ -1,4 +1,7 @@
-import type { Difficulty, ItemState, ItemType, PackItem } from '../../../../shared/pack'
+import type { Difficulty, ItemState, ItemType, Pack, PackItem } from '../../../../shared/pack'
+import '../../instruments/index'
+import { instrumentTitle } from '../../instruments/meta'
+import { getInstrument } from '../../instruments/registry'
 
 export const TYPE_LABEL: Record<ItemType, string> = {
   recall: 'Flash card',
@@ -6,9 +9,21 @@ export const TYPE_LABEL: Record<ItemType, string> = {
   sequence: 'Sequence',
   explain: 'Explain',
   diagnose: 'Diagnose',
-  sql: 'SQL'
+  sql: 'SQL',
+  instrument: 'Instrument'
 }
-export const TYPE_SHORT: Record<ItemType, string> = { recall: 'Card', mcq: 'Choice', sequence: 'Order', explain: 'Explain', diagnose: 'Diagnose', sql: 'SQL' }
+export const TYPE_SHORT: Record<ItemType, string> = { recall: 'Card', mcq: 'Choice', sequence: 'Order', explain: 'Explain', diagnose: 'Diagnose', sql: 'SQL', instrument: 'Tool' }
+
+/** Label of an item's kind: the instrument's own name for instrument items ("Numeric answer"), else the type label. */
+export function itemTypeLabel(item: PackItem, pack?: Pick<Pack, 'customInstruments'>): string {
+  return item.type === 'instrument' ? instrumentTitle(item.instrument, pack) : TYPE_LABEL[item.type]
+}
+/** Short label for dense lists. */
+export function itemTypeShort(item: PackItem, pack?: Pick<Pack, 'customInstruments'>): string {
+  return item.type === 'instrument' ? instrumentTitle(item.instrument, pack).split(' ')[0] : TYPE_SHORT[item.type]
+}
+/** Item kinds that "10 quick questions" may draw from: offline types, plus instruments that declare quick: true. */
+export const isQuickItem = (item: PackItem): boolean => (item.type === 'instrument' ? getInstrument(item.instrument)?.quick === true : OFFLINE_TYPES.includes(item.type))
 export const DIFF_LABEL: Record<Difficulty, string> = { basic: 'Basic', intermediate: 'Intermediate', advanced: 'Advanced', expert: 'Expert' }
 export const DIFF_ORDER: Record<Difficulty, number> = { basic: 0, intermediate: 1, advanced: 2, expert: 3 }
 export const OPEN_TYPES: ItemType[] = ['explain', 'diagnose']

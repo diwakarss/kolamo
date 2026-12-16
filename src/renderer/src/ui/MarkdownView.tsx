@@ -1,11 +1,12 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { EmbedBlock } from '../instruments/EmbedBlock'
 import { CodeBlock } from './CodeBlock'
 import { cx } from './cx'
 
 export interface MarkdownViewProps {
-  /** GitHub-flavoured markdown. Fenced ```mermaid blocks render as diagrams (lazy-loaded). */
+  /** GitHub-flavoured markdown. Fenced ```mermaid blocks render as diagrams (lazy-loaded); fenced ```instrument blocks render the named instrument's Embed. */
   source: string
   /** Serif reading style (17px / 1.65) used for lesson bodies. Default false = UI size. */
   prose?: boolean
@@ -86,6 +87,7 @@ export function MarkdownView({ source, prose, className }: MarkdownViewProps): J
             const isBlock = !!lang || text.includes('\n')
             if (!isBlock) return <code className="ui-md-inline">{children as ReactNode}</code>
             if (lang === 'mermaid') return <Mermaid code={text.replace(/\n$/, '')} />
+            if (lang === 'instrument') return <EmbedBlock source={text} />
             return <CodeBlock code={text} language={lang} />
           }
         }}

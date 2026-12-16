@@ -188,6 +188,7 @@ function build(): Pack {
       goal: 'skill',
       origin: 'builtin',
       capabilities: ['sql'],
+      instruments: [],
       accent: '#3b82f6',
       icon: 'Database',
       createdAt: '2026-12-01T00:00:00.000Z',
@@ -197,6 +198,7 @@ function build(): Pack {
     },
     lessons,
     items,
-    cheatsheet
+    cheatsheet,
+    customInstruments: []
   }
 }

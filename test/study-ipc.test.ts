@@ -11,7 +11,8 @@ const EXPECTED = [
   'fetchSources', 'draftOutline', 'generatePack', 'extendPack', 'moreItems', 'regenerateLesson', 'verifySources',
   'listJobs', 'cancelJob',
   'getNotes', 'saveNotes',
-  'getSettings', 'saveSettings', 'openExternal', 'revealDataFolder'
+  'getSettings', 'saveSettings', 'openExternal', 'revealDataFolder',
+  'savePracticePhoto', 'getPracticePhoto', 'listPracticeLog', 'saveCustomInstrument', 'deleteCustomInstrument', 'generateInstrument', 'instrumentCatalog', 'saveItemScratch', 'getItemScratch'
 ]
 
 describe('study ipc', () => {

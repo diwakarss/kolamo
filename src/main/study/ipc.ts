@@ -6,6 +6,9 @@ import * as settings from './settings'
 import * as grading from './grading'
 import * as interview from './interview'
 import * as tutor from './tutor'
+import * as practice from './practice'
+import { catalog } from '../instruments'
+import * as customInstrument from '../studio/customInstrument'
 import * as jobs from '../studio/jobs'
 import * as generator from '../studio/generator'
 import { fetchSources } from '../studio/fetchSources'
@@ -40,6 +43,16 @@ export const handlers: Handlers = {
   deleteItem: (id, itemId) => packStore.deleteItem(id, itemId),
   saveCheatsheet: (id, entries) => packStore.saveCheatsheet(id, entries),
   createEmptyPack: (title, goal) => packStore.createEmptyPack(title, goal),
+
+  savePracticePhoto: (id, dataUrl) => practice.savePracticePhoto(id, dataUrl),
+  getPracticePhoto: (id, photoId) => practice.getPracticePhoto(id, photoId),
+  listPracticeLog: (id) => practice.listPracticeLog(id),
+  saveCustomInstrument: (id, inst) => packStore.saveCustomInstrument(id, inst),
+  deleteCustomInstrument: (id, instId) => packStore.deleteCustomInstrument(id, instId),
+  generateInstrument: (id, spec, amendOf) => customInstrument.generateInstrument(id, spec, amendOf),
+  instrumentCatalog: async () => catalog(),
+  saveItemScratch: (id, itemId, state) => practice.saveItemScratch(id, itemId, state),
+  getItemScratch: (id, itemId) => practice.getItemScratch(id, itemId),
 
   getProgress: (id) => progress.getProgress(id),
   markLessonRead: (id, lessonId, read) => progress.markLessonRead(id, lessonId, read),

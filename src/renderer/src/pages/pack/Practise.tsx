@@ -2,7 +2,9 @@ import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, Chevro
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { GradeOutcome, ItemState, ItemType, Pack, PackItem } from '../../../../shared/pack'
 import { ItemRunner } from '../../components/items/ItemRunner'
-import { DIFF_LABEL, DIFF_ORDER, OFFLINE_TYPES, OPEN_TYPES, TYPE_LABEL, TYPE_SHORT, isDue, itemStatus, pct, scoreTone, type ItemStatus } from '../../components/items/itemMeta'
+import { DIFF_LABEL, DIFF_ORDER, OPEN_TYPES, TYPE_LABEL, isDue, isQuickItem, itemStatus, itemTypeLabel, itemTypeShort, pct, scoreTone, type ItemStatus } from '../../components/items/itemMeta'
+import { instrumentIconName } from '../../instruments/meta'
+import { PackIcon } from '../../lib/icons'
 import { onActivatable, useKeys } from '../../components/items/shared'
 import { navigate, paths } from '../../lib/router'
 import { useProgress } from '../../lib/study'
@@ -55,6 +57,9 @@ function shuffle<T>(a: T[]): T[] {
   }
   return r
 }
+
+/** Filter key of an item: its type, or `instrument:<id>` for instrument items so each tool can be filtered on its own. */
+const typeKey = (it: PackItem): string => (it.type === 'instrument' ? `instrument:${it.instrument}` : it.type)
 
 export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; itemId?: string; query?: Record<string, string> }): JSX.Element {
   const packId = pack.manifest.id
@@ -110,7 +115,7 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
       const st = frozen?.[it.id]
       if (drill && !drill.includes(it.id)) return false
       if (skip !== 'module' && f.module && it.moduleId !== f.module) return false
-      if (skip !== 'type' && f.type && it.type !== f.type) return false
+      if (skip !== 'type' && f.type && typeKey(it) !== f.type) return false
       if (skip !== 'difficulty' && f.difficulty && it.difficulty !== f.difficulty) return false
       if (skip !== 'lesson' && f.lesson && it.lessonId !== f.lesson) return false
       if (skip !== 'status' && f.status !== 'all') {
@@ -165,7 +170,7 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
         if (isDue(st, now)) c.status.due++
       }
       if (matches(it, filters, 'module')) c.module.set(it.moduleId, (c.module.get(it.moduleId) ?? 0) + 1)
-      if (matches(it, filters, 'type')) c.type.set(it.type, (c.type.get(it.type) ?? 0) + 1)
+      if (matches(it, filters, 'type')) c.type.set(typeKey(it), (c.type.get(typeKey(it)) ?? 0) + 1)
       if (matches(it, filters, 'difficulty')) c.difficulty.set(it.difficulty, (c.difficulty.get(it.difficulty) ?? 0) + 1)
       if (it.lessonId && matches(it, filters, 'lesson')) c.lesson.set(it.lessonId, (c.lesson.get(it.lessonId) ?? 0) + 1)
     }
@@ -204,10 +209,10 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
 
   // ───── quick sets ─────
   const pools = useMemo(() => {
-    const ok = (it: PackItem, types: ItemType[]): boolean => types.includes(it.type)
+    const ok = (it: PackItem, accept: (i: PackItem) => boolean): boolean => accept(it)
     const weakFirst = (a: PackItem, b: PackItem): number => (states?.[a.id]?.bestScore ?? -1) - (states?.[b.id]?.bestScore ?? -1)
-    const prioritise = (types: ItemType[], n: number): string[] => {
-      const pool = pack.items.filter((it) => ok(it, types))
+    const prioritise = (accept: (i: PackItem) => boolean, n: number): string[] => {
+      const pool = pack.items.filter((it) => ok(it, accept))
       const unseen = shuffle(pool.filter((it) => itemStatus(states?.[it.id]) === 'unseen'))
       const weak = pool.filter((it) => itemStatus(states?.[it.id]) !== 'unseen' && itemStatus(states?.[it.id]) !== 'mastered').sort(weakFirst)
       const rest = shuffle(pool.filter((it) => itemStatus(states?.[it.id]) === 'mastered'))
@@ -215,16 +220,16 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
       return [...weak, ...unseen, ...rest].slice(0, n).map((i) => i.id)
     }
     return {
-      quick: () => prioritise(OFFLINE_TYPES, 10),
+      quick: () => prioritise(isQuickItem, 10),
       weak: () => {
         const attempted = pack.items.filter((it) => (states?.[it.id]?.attempts ?? 0) > 0 && (states?.[it.id]?.bestScore ?? 1) < 0.9).sort(weakFirst)
         return attempted.slice(0, 10).map((i) => i.id)
       },
-      open: () => prioritise(OPEN_TYPES, 5)
+      open: () => prioritise((i) => OPEN_TYPES.includes(i.type), 5)
     }
   }, [pack.items, states])
   const available = {
-    quick: pack.items.filter((i) => OFFLINE_TYPES.includes(i.type)).length,
+    quick: pack.items.filter(isQuickItem).length,
     weak: pack.items.filter((it) => (states?.[it.id]?.attempts ?? 0) > 0 && (states?.[it.id]?.bestScore ?? 1) < 0.9).length,
     open: pack.items.filter((i) => OPEN_TYPES.includes(i.type)).length
   }
@@ -304,7 +309,12 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
   const loading = progress.loading && !progress.data
   const inPane = !!session || !!itemId
   const moduleOptions = [{ value: '', label: 'All modules' }, ...pack.manifest.modules.map((m) => ({ value: m.id, label: `${m.title} (${counts.module.get(m.id) ?? 0})` }))]
-  const typeOptions = [{ value: '', label: 'All types' }, ...(Object.keys(TYPE_LABEL) as ItemType[]).filter((t) => pack.items.some((i) => i.type === t)).map((t) => ({ value: t, label: `${TYPE_LABEL[t]} (${counts.type.get(t) ?? 0})` }))]
+  const instrumentKinds = [...new Set(pack.items.filter((i) => i.type === 'instrument').map((i) => typeKey(i)))]
+  const typeOptions = [
+    { value: '', label: 'All types' },
+    ...(Object.keys(TYPE_LABEL) as ItemType[]).filter((t) => t !== 'instrument' && pack.items.some((i) => i.type === t)).map((t) => ({ value: t, label: `${TYPE_LABEL[t]} (${counts.type.get(t) ?? 0})` })),
+    ...instrumentKinds.map((k) => ({ value: k, label: `${itemTypeLabel(pack.items.find((i) => typeKey(i) === k) as PackItem, pack)} (${counts.type.get(k) ?? 0})` }))
+  ]
   const diffOptions = [{ value: '', label: 'Any difficulty' }, ...(Object.keys(DIFF_LABEL) as (keyof typeof DIFF_LABEL)[]).filter((d) => pack.items.some((i) => i.difficulty === d)).map((d) => ({ value: d, label: `${DIFF_LABEL[d]} (${counts.difficulty.get(d) ?? 0})` }))]
   const lessonsWithItems = pack.lessons.filter((l) => pack.items.some((i) => i.lessonId === l.id))
   const lessonOptions = [{ value: '', label: 'All lessons' }, ...lessonsWithItems.map((l) => ({ value: l.id, label: `${l.title} (${counts.lesson.get(l.id) ?? 0})` }))]
@@ -374,7 +384,7 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
                       <StatusMark status={status} due={due} />
                       <span className="pr-row-title" title={it.title}>{it.title}</span>
                       {due && <span className="pr-due" title="Due for review"><Clock size={12} /></span>}
-                      <span className="pr-row-type">{TYPE_SHORT[it.type]}</span>
+                      <span className="pr-row-type">{it.type === 'instrument' && <PackIcon name={instrumentIconName(it.instrument)} size={11} style={{ marginRight: 3, verticalAlign: '-1px' }} />}{itemTypeShort(it, pack)}</span>
                       <span className={`pr-row-score${st?.bestScore != null ? ` is-${scoreTone(st.bestScore)}` : ''}`}>{st?.bestScore != null ? pct(st.bestScore) : '–'}</span>
                     </button>
                   </li>

@@ -1,10 +1,17 @@
 // OWNER: AI. Single seam for every AI feature so tests can inject a fake engine.
-import { aiStatus, complete } from '../engine/registry'
+import { aiStatus, complete, completeWithImages as engineImages, supportsImages as engineSupportsImages } from '../engine/registry'
+import type { EngineImage } from '../engine/types'
+
+export type { EngineImage }
 
 export interface Llm {
   available(): Promise<boolean>
   /** timeoutMs defaults to GRADE_TIMEOUT_MS. */
   complete(system: string, user: string, timeoutMs?: number): Promise<string>
+  /** Optional. True when the active engine can look at images (completeWithImages will not throw for that reason). */
+  supportsImages?(): Promise<boolean>
+  /** Optional. Like complete, with images on the user turn. */
+  completeWithImages?(system: string, user: string, images: EngineImage[], timeoutMs?: number): Promise<string>
 }
 
 /** Grading, interview and tutor calls. */
@@ -21,7 +28,9 @@ const real: Llm = {
       return false
     }
   },
-  complete: (system, user, timeoutMs = GRADE_TIMEOUT_MS) => complete(system, user, timeoutMs)
+  complete: (system, user, timeoutMs = GRADE_TIMEOUT_MS) => complete(system, user, timeoutMs),
+  supportsImages: () => engineSupportsImages(),
+  completeWithImages: (system, user, images, timeoutMs = GRADE_TIMEOUT_MS) => engineImages(system, user, images, timeoutMs)
 }
 
 let override: Llm | null = null

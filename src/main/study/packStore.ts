@@ -5,15 +5,16 @@ import { existsSync, readdirSync, rmSync, readFileSync, statSync, writeFileSync 
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import type {
-  CheatEntry, Pack, PackGoal, PackItem, PackLesson, PackManifest, PackModule, PackSummary, ItemType, ValidationIssue
+  CheatEntry, CustomInstrument, InstrumentId, InstrumentUse, Pack, PackGoal, PackItem, PackLesson, PackManifest, PackModule, PackSummary, ItemType, ValidationIssue
 } from '../../shared/pack'
+import { isCustomInstrumentId, isInstrumentId } from '../../shared/instruments'
 import { PACK_SCHEMA_VERSION } from '../../shared/pack'
 import {
-  assertSafeId, builtinPacksDir, dataDir, ensureDir, interviewsFile, packsDir, privateFile, progressFile, readJsonSafe,
-  verifiedFile, writeJsonAtomic
+  assertSafeId, builtinPacksDir, dataDir, ensureDir, interviewsFile, mediaDir, packsDir, practiceLogFile, privateFile, progressFile, readJsonSafe,
+  scratchFile, verifiedFile, writeJsonAtomic
 } from './paths'
 import { buildLegacySqlPack, LEGACY_PACK_ID } from './legacySqlPack'
-import { slugify, validateCheatsheet, validateItems, validateLessons, validatePackData } from './validate'
+import { instrumentUsage, slugify, validateCheatsheet, validateCustomInstrument, validateItems, validateLessons, validatePackData } from './validate'
 import { loadProgress, summarize } from './progress'
 
 export const READONLY_MESSAGE = 'Built-in packs are read-only. Duplicate the pack to edit it.'
@@ -29,7 +30,15 @@ function readPackDir(dir: string): Pack | null {
   }
   if (!Array.isArray(manifest.modules)) manifest.modules = []
   if (!Array.isArray(manifest.capabilities)) manifest.capabilities = []
-  return { manifest, lessons: arr<PackLesson>('lessons.json'), items: arr<PackItem>('items.json'), cheatsheet: arr<CheatEntry>('cheatsheet.json') }
+  // Packs written before instruments existed have neither field: load them with defaults.
+  if (!Array.isArray(manifest.instruments)) manifest.instruments = []
+  return {
+    manifest,
+    lessons: arr<PackLesson>('lessons.json'),
+    items: arr<PackItem>('items.json'),
+    cheatsheet: arr<CheatEntry>('cheatsheet.json'),
+    customInstruments: arr<CustomInstrument>('widgets.json')
+  }
 }
 
 function builtinFolderIds(): string[] {
@@ -103,11 +112,36 @@ export function uniquePackId(title: string): string {
 
 // ───────────────────────── writing ─────────────────────────
 
+/**
+ * Makes sure every instrument the pack's items (and custom instruments) use is listed in manifest.instruments.
+ * Returns the ids it added. The sql instrument is implied by the capability and never listed.
+ */
+export function ensureInstrumentsListed(pack: Pack): InstrumentId[] {
+  if (!Array.isArray(pack.manifest.instruments)) pack.manifest.instruments = []
+  const listed = new Set<string>(pack.manifest.instruments.map((u) => u.id))
+  const added: InstrumentId[] = []
+  for (const [id, n] of instrumentUsage(pack)) {
+    if (listed.has(id) || id === 'sql' || !isInstrumentId(id)) continue
+    pack.manifest.instruments.push({ id, purpose: `Used by ${n} practice item${n === 1 ? '' : 's'} (added automatically)` })
+    listed.add(id)
+    added.push(id)
+  }
+  for (const c of pack.customInstruments ?? []) {
+    if (listed.has(c.id)) continue
+    pack.manifest.instruments.push({ id: c.id, purpose: c.title })
+    listed.add(c.id)
+    added.push(c.id)
+  }
+  return added
+}
+
 /** Create or replace a non-builtin pack on disk atomically. Bumps manifest.updatedAt and version. */
 export function writePack(pack: Pack): Pack {
   const id = assertSafeId(pack.manifest.id)
   if (isBuiltin(id)) throw new Error(READONLY_MESSAGE)
   const next: Pack = structuredClone(pack)
+  if (!Array.isArray(next.customInstruments)) next.customInstruments = []
+  ensureInstrumentsListed(next)
   next.manifest.schema = PACK_SCHEMA_VERSION
   next.manifest.updatedAt = new Date().toISOString()
   next.manifest.version = (Number.isFinite(next.manifest.version) ? next.manifest.version : 0) + 1
@@ -117,6 +151,7 @@ export function writePack(pack: Pack): Pack {
   writeJsonAtomic(join(dir, 'lessons.json'), next.lessons)
   writeJsonAtomic(join(dir, 'items.json'), next.items)
   writeJsonAtomic(join(dir, 'cheatsheet.json'), next.cheatsheet)
+  if (next.customInstruments.length > 0 || existsSync(join(dir, 'widgets.json'))) writeJsonAtomic(join(dir, 'widgets.json'), next.customInstruments)
   writeJsonAtomic(join(dir, 'pack.json'), next.manifest)
   return next
 }
@@ -135,7 +170,7 @@ export function updatePack(packId: string, fn: (pack: Pack) => void): Pack {
 // ───────────────────────── summaries ─────────────────────────
 
 export function summarizePack(pack: Pack): PackSummary {
-  const byType: Record<ItemType, number> = { recall: 0, mcq: 0, explain: 0, diagnose: 0, sequence: 0, sql: 0 }
+  const byType: Record<ItemType, number> = { recall: 0, mcq: 0, explain: 0, diagnose: 0, sequence: 0, sql: 0, instrument: 0 }
   for (const it of pack.items) if (it.type in byType) byType[it.type]++
   let progress
   try {
@@ -175,7 +210,8 @@ export async function deletePack(packId: string): Promise<PackSummary[]> {
   if (isBuiltin(packId)) throw new Error('Built-in packs cannot be deleted.')
   if (!packExists(packId)) throw new Error(`Pack not found: ${packId}`)
   rmSync(join(packsDir(), packId), { recursive: true, force: true })
-  for (const f of [progressFile(packId), interviewsFile(packId), privateFile(packId), verifiedFile(packId)]) rmSync(f, { force: true })
+  for (const f of [progressFile(packId), interviewsFile(packId), privateFile(packId), verifiedFile(packId), practiceLogFile(packId), scratchFile(packId)]) rmSync(f, { force: true })
+  rmSync(join(mediaDir(packId), '..'), { recursive: true, force: true }) // private/<packId>/ (photos)
   return listPacks()
 }
 
@@ -196,7 +232,9 @@ export async function validatePack(packId: string): Promise<ValidationIssue[]> {
 
 /** One `.studypack.json` file. Contains only the Pack: never progress, notes or stories. */
 export function serializePack(pack: Pack): string {
-  return JSON.stringify({ manifest: pack.manifest, lessons: pack.lessons, items: pack.items, cheatsheet: pack.cheatsheet }, null, 2)
+  const out: Record<string, unknown> = { manifest: pack.manifest, lessons: pack.lessons, items: pack.items, cheatsheet: pack.cheatsheet }
+  if (pack.customInstruments?.length) out.customInstruments = pack.customInstruments
+  return JSON.stringify(out, null, 2)
 }
 
 /**
@@ -236,9 +274,32 @@ export function parseImportedPack(text: string): { pack: Pack; issues: Validatio
   const capabilities = (Array.isArray(m.capabilities) ? m.capabilities : []).filter((c) => c === 'sql') as PackManifest['capabilities']
   const moduleIds = modules.map((x) => x.id)
 
+  // custom instruments first: items that use one are dropped when it is invalid
+  const customInstruments: CustomInstrument[] = []
+  const seenCustom = new Set<string>()
+  const rawCustom = (r as { customInstruments?: unknown }).customInstruments
+  if (Array.isArray(rawCustom)) {
+    rawCustom.forEach((raw, i) => {
+      const v = validateCustomInstrument(raw, `customInstruments[${i}]`)
+      issues.push(...v.issues)
+      if (v.ok && !seenCustom.has(v.ok.id)) {
+        seenCustom.add(v.ok.id)
+        customInstruments.push(v.ok)
+      }
+    })
+  }
+  const instruments: InstrumentUse[] = []
+  if (Array.isArray(m.instruments)) {
+    for (const u of m.instruments as unknown[]) {
+      const id = (u as { id?: unknown } | null)?.id
+      if (!isInstrumentId(id) || instruments.some((x) => x.id === id) || (isCustomInstrumentId(id) && !seenCustom.has(id))) continue
+      instruments.push({ id, purpose: typeof (u as { purpose?: unknown }).purpose === 'string' ? (u as { purpose: string }).purpose : '' })
+    }
+  }
+
   const l = validateLessons(r.lessons ?? [], moduleIds, 'lessons')
   const lessonIds = l.ok.map((x) => x.id)
-  const it = validateItems(r.items ?? [], moduleIds, lessonIds, 'items', { allowSql: capabilities.includes('sql') })
+  const it = validateItems(r.items ?? [], moduleIds, lessonIds, 'items', { allowSql: capabilities.includes('sql'), customIds: seenCustom })
   const c = validateCheatsheet(r.cheatsheet ?? [], 'cheatsheet')
   issues.push(...l.issues, ...it.issues, ...c.issues)
 
@@ -253,6 +314,7 @@ export function parseImportedPack(text: string): { pack: Pack; issues: Validatio
       goal: ['interview', 'skill', 'exam', 'general'].includes(m.goal as string) ? (m.goal as PackGoal) : 'general',
       origin: 'imported',
       capabilities,
+      instruments,
       accent: typeof m.accent === 'string' && m.accent ? m.accent : '#6366f1',
       icon: typeof m.icon === 'string' && m.icon ? m.icon : 'BookOpen',
       createdAt: typeof m.createdAt === 'string' ? m.createdAt : now,
@@ -263,8 +325,10 @@ export function parseImportedPack(text: string): { pack: Pack; issues: Validatio
     },
     lessons: l.ok,
     items: it.ok,
-    cheatsheet: c.ok
+    cheatsheet: c.ok,
+    customInstruments
   }
+  for (const id of ensureInstrumentsListed(pack)) issues.push({ severity: 'warning', where: 'manifest.instruments', message: `The pack uses the "${id}" instrument without listing it; it was added.` })
   issues.push(...validatePackData(pack).filter((i) => i.severity === 'warning'))
   return { pack, issues }
 }
@@ -326,7 +390,7 @@ export async function importPack(): Promise<PackSummary | { cancelled: true }> {
 
 // ───────────────────────── StudyApi: manual editing ─────────────────────────
 
-export type ManifestPatch = Partial<Pick<PackManifest, 'title' | 'subtitle' | 'description' | 'accent' | 'icon' | 'goal' | 'modules'>>
+export type ManifestPatch = Partial<Pick<PackManifest, 'title' | 'subtitle' | 'description' | 'accent' | 'icon' | 'goal' | 'modules' | 'instruments'>>
 
 function editable(packId: string, fn: (pack: Pack) => void): Pack {
   if (isBuiltin(packId)) throw new Error(READONLY_MESSAGE)
@@ -352,6 +416,28 @@ export async function saveManifest(packId: string, patch: ManifestPatch): Promis
     if (patch.goal !== undefined) {
       if (!['interview', 'skill', 'exam', 'general'].includes(patch.goal)) throw new Error(`Unknown goal: ${patch.goal}`)
       m.goal = patch.goal
+    }
+    if (patch.instruments !== undefined) {
+      if (!Array.isArray(patch.instruments)) throw new Error('instruments must be a list')
+      const seenIds = new Set<string>()
+      const next: InstrumentUse[] = []
+      for (const u of patch.instruments) {
+        if (!u || !isInstrumentId(u.id)) throw new Error(`Unknown instrument: ${String((u as { id?: unknown } | null)?.id)}`)
+        if (seenIds.has(u.id)) continue
+        if (isCustomInstrumentId(u.id) && !pack.customInstruments.some((c) => c.id === u.id)) throw new Error(`The pack has no custom instrument ${u.id}.`)
+        seenIds.add(u.id)
+        next.push({ id: u.id, purpose: typeof u.purpose === 'string' ? u.purpose.trim() : '' })
+      }
+      const usage = instrumentUsage(pack)
+      for (const old of m.instruments) {
+        if (seenIds.has(old.id)) continue
+        const n = usage.get(old.id) ?? 0
+        if (n > 0) {
+          const names = pack.items.filter((it) => it.type === 'instrument' && it.instrument === old.id).slice(0, 3).map((it) => `"${it.title}"`).join(', ')
+          throw new Error(`The ${old.id} instrument is still used by ${n} item${n === 1 ? '' : 's'} (${names}${n > 3 ? ', ...' : ''}). Delete or change those items first.`)
+        }
+      }
+      m.instruments = next
     }
     if (patch.modules !== undefined) {
       const seen = new Set<string>()
@@ -408,7 +494,7 @@ export async function saveItem(packId: string, item: PackItem): Promise<Pack> {
     const existing = pack.items.findIndex((x) => x.id === item.id)
     const taken = pack.items.filter((_, i) => i !== existing).map((x) => x.id)
     const hasSql = pack.manifest.capabilities.includes('sql')
-    const { ok, issues } = validateItems([item], moduleIdsOf(pack), pack.lessons.map((l) => l.id), 'item', { takenIds: taken, allowSql: hasSql })
+    const { ok, issues } = validateItems([item], moduleIdsOf(pack), pack.lessons.map((l) => l.id), 'item', { takenIds: taken, allowSql: hasSql, customIds: pack.customInstruments.map((c) => c.id) })
     failOn(issues)
     const clean = ok[0]
     if (!clean) throw new Error('The item is not valid.')
@@ -448,6 +534,7 @@ export async function createEmptyPack(title: string, goal: PackGoal): Promise<Pa
       goal: GOAL_ACCENT[goal] ? goal : 'general',
       origin: 'manual',
       capabilities: [],
+      instruments: [],
       accent: GOAL_ACCENT[goal] ?? GOAL_ACCENT.general,
       icon: 'BookOpen',
       createdAt: now,
@@ -457,9 +544,36 @@ export async function createEmptyPack(title: string, goal: PackGoal): Promise<Pa
     },
     lessons: [],
     items: [],
-    cheatsheet: []
+    cheatsheet: [],
+    customInstruments: []
   }
   return summarizePack(writePack(pack))
+}
+
+// ───────────────────────── custom instruments ─────────────────────────
+
+export async function saveCustomInstrument(packId: string, inst: CustomInstrument): Promise<Pack> {
+  return editable(packId, (pack) => {
+    const v = validateCustomInstrument(inst, 'customInstrument')
+    failOn(v.issues)
+    if (!v.ok) throw new Error('The custom instrument is not valid.')
+    const i = pack.customInstruments.findIndex((c) => c.id === v.ok!.id)
+    if (i >= 0) pack.customInstruments[i] = v.ok
+    else pack.customInstruments.push(v.ok)
+  })
+}
+
+export async function deleteCustomInstrument(packId: string, id: string): Promise<Pack> {
+  return editable(packId, (pack) => {
+    if (!pack.customInstruments.some((c) => c.id === id)) throw new Error(`Custom instrument not found: ${id}`)
+    const users = pack.items.filter((it) => it.type === 'instrument' && it.instrument === id)
+    if (users.length) {
+      const names = users.slice(0, 5).map((it) => `"${it.title}"`).join(', ')
+      throw new Error(`Cannot delete this tool: ${users.length} item${users.length === 1 ? '' : 's'} use it (${names}${users.length > 5 ? ', ...' : ''}). Delete or change those items first.`)
+    }
+    pack.customInstruments = pack.customInstruments.filter((c) => c.id !== id)
+    pack.manifest.instruments = pack.manifest.instruments.filter((u) => u.id !== id)
+  })
 }
 
 /** Verified flag. For builtin packs it is stored as an overlay in userData and applied on load. */

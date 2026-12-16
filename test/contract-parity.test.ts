@@ -21,10 +21,10 @@ const KEYS = {
   counts: ['lessons', 'items', 'byType'],
   progress: ['lessonsRead', 'lessonsTotal', 'itemsSeen', 'itemsTotal', 'dueNow', 'mastery', 'readiness', 'modules', 'lastStudiedAt'],
   moduleReadiness: ['moduleId', 'lessonsRead', 'lessonsTotal', 'itemsSeen', 'itemsTotal', 'mastery'],
-  manifest: ['schema', 'id', 'title', 'subtitle', 'description', 'goal', 'origin', 'capabilities', 'accent', 'icon', 'createdAt', 'updatedAt', 'version', 'modules'],
+  manifest: ['schema', 'id', 'title', 'subtitle', 'description', 'goal', 'origin', 'capabilities', 'instruments', 'accent', 'icon', 'createdAt', 'updatedAt', 'version', 'modules'],
   manifestOptional: ['brief'],
   outcome: ['itemId', 'score', 'pass', 'gradedBy', 'feedbackMd', 'state'],
-  outcomeOptional: ['points', 'followUp', 'error'],
+  outcomeOptional: ['points', 'followUp', 'error', 'detail'],
   itemState: ['itemId', 'attempts', 'lastScore', 'bestScore', 'lastAttemptAt', 'ease', 'intervalDays', 'dueAt', 'lapses'],
   session: ['id', 'config', 'startedAt', 'endedAt', 'turns', 'current', 'report'],
   turn: ['index', 'itemId', 'questionMd', 'isFollowUp', 'answer', 'outcome', 'secondsTaken'],
@@ -52,7 +52,7 @@ function expectSummary(label: string, s: unknown): void {
   expectKeys(`${label}`, x, KEYS.summary)
   expectKeys(`${label}.manifest`, x.manifest, KEYS.manifest, KEYS.manifestOptional)
   expectKeys(`${label}.counts`, x.counts, KEYS.counts)
-  expect(Object.keys(x.counts.byType).sort(), `${label}.byType`).toEqual(['diagnose', 'explain', 'mcq', 'recall', 'sequence', 'sql'])
+  expect(Object.keys(x.counts.byType).sort(), `${label}.byType`).toEqual(['diagnose', 'explain', 'instrument', 'mcq', 'recall', 'sequence', 'sql'])
   expectKeys(`${label}.progress`, x.progress, KEYS.progress)
   expect(x.progress.modules.length).toBeGreaterThan(0)
   expectKeys(`${label}.progress.modules[0]`, x.progress.modules[0], KEYS.moduleReadiness)
@@ -148,7 +148,7 @@ describe('shapes agree for the same calls', () => {
     const api = get()
     const id = (await api.listPacks())[0].manifest.id
     const pack = await api.getPack(id)
-    expectKeys('pack', pack, ['manifest', 'lessons', 'items', 'cheatsheet'])
+    expectKeys('pack', pack, ['manifest', 'lessons', 'items', 'cheatsheet', 'customInstruments'])
     expectKeys('lesson', pack.lessons[0], ['id', 'moduleId', 'order', 'title', 'minutes', 'difficulty', 'bodyMd', 'keyPoints', 'sources', 'verified'], ['sqlExamples', 'legacyDiagram'])
     expectKeys('progress', await api.getProgress(id), ['packId', 'lessonsRead', 'items', 'lastStudiedAt'])
     expectKeys('stats', await api.stats(), KEYS.stats)
@@ -167,6 +167,7 @@ describe('shapes agree for the same calls', () => {
       case 'explain': return { type: 'explain', text: 'An answer that is long enough to be graded.' }
       case 'diagnose': return { type: 'diagnose', text: 'An answer that is long enough to be graded.' }
       case 'sql': return { type: 'sql', sql: item.solution.pglite }
+      case 'instrument': return { type: 'instrument', instrument: item.instrument, submission: null }
     }
   }
   it.each(both)('GradeOutcome for recall, mcq, sequence, explain, diagnose and a self-scored explain: %s', async (_n, get) => {
@@ -232,7 +233,7 @@ describe('shapes agree for the same calls', () => {
     }
     expectJob('done', done)
     expect(done.state).toBe('done')
-    expectKeys('outline', done.outline, ['title', 'subtitle', 'description', 'icon', 'accent', 'modules'])
+    expectKeys('outline', done.outline, ['title', 'subtitle', 'description', 'icon', 'accent', 'modules', 'instruments', 'customSpecs'])
     expectKeys('outline.module', done.outline!.modules[0], ['id', 'title', 'summary', 'lessons', 'itemPlan'])
   })
 })

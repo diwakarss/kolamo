@@ -1,7 +1,8 @@
 import { Plus, Trash2 } from 'lucide-react'
-import type { DiagnoseItem, ExplainItem, McqItem, PackItem, RecallItem, SequenceItem } from '../../../../../shared/pack'
+import type { DiagnoseItem, ExplainItem, InstrumentItem, McqItem, Pack, PackItem, RecallItem, SequenceItem } from '../../../../../shared/pack'
 import { Button, Checkbox, Field, IconButton, Input, Select, Textarea } from '../../../ui'
 import { ListEditor, RubricEditor, SectionTitle } from './common'
+import { InstrumentFields } from './InstrumentFields'
 import type { Errors } from './validate'
 
 type Patch<T> = (p: Partial<T>) => void
@@ -9,7 +10,7 @@ interface P<T> { item: T; set: Patch<T>; errors: Errors }
 
 const md = (hint = 'Markdown is supported.'): string => hint
 
-function MdField(props: { label: string; value: string; onChange: (v: string) => void; error?: string; rows?: number; hint?: string; placeholder?: string; mono?: boolean }): JSX.Element {
+export function MdField(props: { label: string; value: string; onChange: (v: string) => void; error?: string; rows?: number; hint?: string; placeholder?: string; mono?: boolean }): JSX.Element {
   return (
     <Field label={props.label} error={props.error} hint={props.hint ?? md()}>
       {(id) => <Textarea id={id} rows={props.rows ?? 4} mono={props.mono} value={props.value} invalid={!!props.error} placeholder={props.placeholder} onChange={(e) => props.onChange(e.target.value)} />}
@@ -116,8 +117,9 @@ function Sequence({ item, set, errors }: P<SequenceItem>): JSX.Element {
 }
 
 /** The type-specific part of the item form. sql items never reach here. */
-export function ItemFields({ item, set, errors }: { item: PackItem; set: (p: Partial<PackItem>) => void; errors: Errors }): JSX.Element | null {
+export function ItemFields({ item, set, errors, pack }: { item: PackItem; set: (p: Partial<PackItem>) => void; errors: Errors; pack: Pack }): JSX.Element | null {
   switch (item.type) {
+    case 'instrument': return <InstrumentFields pack={pack} item={item} set={set as Patch<InstrumentItem>} errors={errors} />
     case 'recall': return <Recall item={item} set={set as Patch<RecallItem>} errors={errors} />
     case 'mcq': return <Mcq item={item} set={set as Patch<McqItem>} errors={errors} />
     case 'explain': return <Explain item={item} set={set as Patch<ExplainItem>} errors={errors} />

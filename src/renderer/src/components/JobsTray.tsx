@@ -11,7 +11,8 @@ const KIND: Record<StudioJob['kind'], string> = {
   extend: 'Extend pack',
   'more-items': 'More items',
   'regenerate-lesson': 'Rewrite lesson',
-  'verify-sources': 'Check sources'
+  'verify-sources': 'Check sources',
+  instrument: 'Write a tool'
 }
 
 function JobRow({ job, onCancel, onOpen }: { job: StudioJob; onCancel: () => void; onOpen: () => void }): JSX.Element {

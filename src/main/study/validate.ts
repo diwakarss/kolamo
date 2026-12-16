@@ -1,13 +1,16 @@
 // OWNER: CORE. Pack validation: strict whole-pack checks plus lenient fragment validators for model output.
 import { PACK_ICON_NAMES } from '../../shared/icons'
 import type {
-  CheatEntry, Difficulty, ItemType, OutlineModule, Pack, PackItem, PackLesson, PackOutline, RubricPoint, SourceRef, ValidationIssue
+  CheatEntry, CustomInstrument, Difficulty, InstrumentId, InstrumentUse, ItemType, OutlineCustomSpec, OutlineModule, Pack, PackItem,
+  PackLesson, PackOutline, RubricPoint, SourceRef, ValidationIssue
 } from '../../shared/pack'
+import { INSTRUMENT_INFO, isCustomInstrumentId, isInstrumentId, isNativeInstrumentId, jsonSize, packInstruments, validateCustomInstrumentHtml, SCRATCH_MAX_BYTES } from '../../shared/instruments'
+import { getInstrument } from '../instruments'
 
 const DIFFICULTIES: Difficulty[] = ['basic', 'intermediate', 'advanced', 'expert']
 const GOALS = ['interview', 'skill', 'exam', 'general']
 const ORIGINS = ['builtin', 'generated', 'imported', 'manual']
-const ITEM_TYPES: ItemType[] = ['recall', 'mcq', 'explain', 'diagnose', 'sequence', 'sql']
+const ITEM_TYPES: ItemType[] = ['recall', 'mcq', 'explain', 'diagnose', 'sequence', 'sql', 'instrument']
 const ARTIFACT_KINDS = ['log', 'error', 'ticket', 'code', 'config', 'output']
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const OUTLINE_TYPES = ['recall', 'mcq', 'explain', 'diagnose', 'sequence']
@@ -17,6 +20,8 @@ export interface FragmentOpts {
   takenIds?: Iterable<string>
   /** Allow `sql` items (imports of packs with the sql capability). Model fragments never allow them. */
   allowSql?: boolean
+  /** Ids of the pack's custom instruments. When given, `custom:*` items must refer to one of them. */
+  customIds?: Iterable<string>
 }
 
 // ───────────────────────── helpers ─────────────────────────
@@ -65,6 +70,84 @@ const strArray = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => str(
 const err = (where: string, message: string): ValidationIssue => ({ severity: 'error', where, message })
 const warn = (where: string, message: string): ValidationIssue => ({ severity: 'warning', where, message })
 
+// ───────────────────────── instruments ─────────────────────────
+
+const CUSTOM_GRADINGS = ['computed', 'judged', 'self']
+const CUSTOM_ORIGINS = ['generated', 'manual']
+
+/** Validate one custom instrument (a saved or generated document). `ok` is the cleaned value, or null when unusable. */
+export function validateCustomInstrument(raw: unknown, where: string): { ok: CustomInstrument | null; issues: ValidationIssue[] } {
+  const issues: ValidationIssue[] = []
+  if (!isRec(raw)) return { ok: null, issues: [err(where, 'custom instrument is not an object')] }
+  const id = str(raw.id)
+  if (!isCustomInstrumentId(id)) issues.push(err(where, 'id must look like custom:my-tool (lowercase letters, digits, hyphens)'))
+  if (!str(raw.title)) issues.push(err(where, 'title is empty'))
+  if (typeof raw.description !== 'string') issues.push(err(where, 'description is missing'))
+  if (!CUSTOM_GRADINGS.includes(raw.grading as string)) issues.push(err(where, `grading must be one of ${CUSTOM_GRADINGS.join(', ')}`))
+  if (!CUSTOM_ORIGINS.includes(raw.origin as string)) issues.push(err(where, `origin must be one of ${CUSTOM_ORIGINS.join(', ')}`))
+  if (raw.spec !== undefined && typeof raw.spec !== 'string') issues.push(err(where, 'spec must be text'))
+  for (const i of validateCustomInstrumentHtml(raw.html)) issues.push({ ...i, where: `${where}.${i.where}` })
+  if (issues.some((i) => i.severity === 'error')) return { ok: null, issues }
+  const ok: CustomInstrument = {
+    id: id as CustomInstrument['id'],
+    title: str(raw.title),
+    description: rawStr(raw.description).trim(),
+    html: raw.html as string,
+    grading: raw.grading as CustomInstrument['grading'],
+    origin: raw.origin as CustomInstrument['origin']
+  }
+  if (nonEmpty(raw.spec)) ok.spec = raw.spec.trim()
+  return { ok, issues }
+}
+
+/** instrument id -> how many items of the pack use it */
+export function instrumentUsage(pack: Pick<Pack, 'items'>): Map<string, number> {
+  const m = new Map<string, number>()
+  for (const it of pack.items ?? []) if (it?.type === 'instrument') m.set(it.instrument, (m.get(it.instrument) ?? 0) + 1)
+  return m
+}
+
+/**
+ * Item-level instrument checks shared by the whole-pack and fragment validators.
+ * Returns the cleaned config (or null) and the issues. Custom instruments: config is free JSON up to the scratch cap.
+ */
+function checkInstrumentItem(id: string, config: unknown, hasRubric: boolean, where: string, customIds: Set<string> | null): { config: unknown; ok: boolean; issues: ValidationIssue[] } {
+  const issues: ValidationIssue[] = []
+  if (!isInstrumentId(id)) return { config: null, ok: false, issues: [err(where, `unknown instrument "${id}"`)] }
+  if (isCustomInstrumentId(id)) {
+    if (customIds && !customIds.has(id)) return { config: null, ok: false, issues: [err(where, `custom instrument "${id}" does not exist in this pack`)] }
+    const size = jsonSize(config ?? {})
+    if (size === null) return { config: null, ok: false, issues: [err(where, 'config must be plain JSON')] }
+    if (size > SCRATCH_MAX_BYTES) return { config: null, ok: false, issues: [err(where, `config is ${Math.round(size / 1024)} KB; the limit is ${SCRATCH_MAX_BYTES / 1024} KB`)] }
+    return { config: config ?? {}, ok: true, issues }
+  }
+  if (id === 'sql') return { config: null, ok: false, issues: [err(where, 'SQL exercises are items of type "sql", not instrument items')] }
+  const inst = getInstrument(id)
+  if (!inst) return { config: null, ok: false, issues: [err(where, `the "${id}" instrument is not available in this version of the app`)] }
+  const r = inst.validateConfig(config, where)
+  issues.push(...r.issues)
+  if (r.ok === null || issues.some((i) => i.severity === 'error')) return { config: null, ok: false, issues }
+  if ((inst.info.grading === 'judged') && !hasRubric) issues.push(err(where, `${inst.info.title} items are judged against a rubric, so a rubric is required`))
+  return { config: r.ok, ok: !issues.some((i) => i.severity === 'error'), issues }
+}
+
+function checkManifestInstruments(m: Pack['manifest'], customIds: Set<string>, out: ValidationIssue[]): void {
+  const raw = (m as { instruments?: unknown }).instruments
+  if (raw === undefined) return // packs written before instruments existed
+  if (!Array.isArray(raw)) return void out.push(err('manifest', 'instruments must be a list'))
+  const seen = new Set<string>()
+  raw.forEach((u, i) => {
+    const w = `manifest.instruments[${i}]`
+    if (!isRec(u) || !isInstrumentId(u.id)) return void out.push(err(w, `unknown instrument "${isRec(u) ? str(u.id) : ''}"`))
+    if (seen.has(u.id)) out.push(err(w, `instrument "${u.id}" is listed twice`))
+    seen.add(u.id)
+    if (typeof u.purpose !== 'string') out.push(err(w, 'purpose must be text'))
+    else if (!u.purpose.trim()) out.push(warn(w, `instrument "${u.id}" has no purpose`))
+    if (isCustomInstrumentId(u.id) && !customIds.has(u.id)) out.push(err(w, `custom instrument "${u.id}" does not exist in this pack`))
+    if (isNativeInstrumentId(u.id) && u.id !== 'sql' && !getInstrument(u.id)) out.push(warn(w, `the "${u.id}" instrument is not available in this version of the app`))
+  })
+}
+
 // ───────────────────────── whole-pack validation (strict) ─────────────────────────
 
 function checkRubric(rubric: unknown, label: string, where: string, out: ValidationIssue[]): void {
@@ -107,6 +190,22 @@ export function validatePackData(pack: Pack): ValidationIssue[] {
   if (typeof m.version !== 'number') out.push(err('manifest', 'version must be a number'))
   if (!nonEmpty(m.createdAt) || !nonEmpty(m.updatedAt)) out.push(err('manifest', 'createdAt and updatedAt are required'))
   const hasSql = Array.isArray(m.capabilities) && m.capabilities.includes('sql')
+
+  // custom instruments and the manifest's instrument list
+  const customs = Array.isArray(pack.customInstruments) ? pack.customInstruments : []
+  if (pack.customInstruments !== undefined && !Array.isArray(pack.customInstruments)) out.push(err('customInstruments', 'customInstruments must be a list'))
+  const customIds = new Set<string>()
+  customs.forEach((c, i) => {
+    const w = `customInstrument:${isRec(c) && c.id ? String(c.id) : i}`
+    const v = validateCustomInstrument(c, w)
+    out.push(...v.issues)
+    if (isRec(c) && typeof c.id === 'string') {
+      if (customIds.has(c.id)) out.push(err(w, 'duplicate custom instrument id'))
+      customIds.add(c.id)
+    }
+  })
+  checkManifestInstruments(m, customIds, out)
+  const listed = new Set<string>(packInstruments({ manifest: m }))
 
   // modules
   const moduleIds = new Set<string>()
@@ -219,6 +318,16 @@ export function validatePackData(pack: Pack): ValidationIssue[] {
         if (!isRec(it.solution) || !nonEmpty(it.solution.pglite) || !nonEmpty(it.solution.mssql)) out.push(err(w, 'solution needs pglite and mssql queries'))
         promptText = it.promptMd
         break
+      case 'instrument': {
+        if (!nonEmpty(it.promptMd)) out.push(err(w, 'promptMd is empty'))
+        const hasRubric = Array.isArray(it.rubric) && it.rubric.length > 0
+        if (it.rubric !== undefined) checkRubric(it.rubric, 'rubric', w, out)
+        const c = checkInstrumentItem(String(it.instrument ?? ''), it.config, hasRubric, w, customIds)
+        out.push(...c.issues)
+        if (c.ok && isInstrumentId(it.instrument) && !listed.has(it.instrument)) out.push(warn(w, `uses the "${it.instrument}" instrument, which the pack does not list in manifest.instruments`))
+        promptText = it.promptMd
+        break
+      }
     }
     const key = String(promptText ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
     if (key) {
@@ -421,6 +530,23 @@ export function validateItems(
         body = { promptMd, steps, explainMd: rawStr(raw.explainMd).trim() }
         break
       }
+      case 'instrument': {
+        const instrument = str(raw.instrument)
+        if (!promptMd) return drop('promptMd is required')
+        const rubric = raw.rubric === undefined ? [] : coerceRubric(raw.rubric, w, 'rubric', issues)
+        const c = checkInstrumentItem(instrument, raw.config, rubric.length > 0, w, opts?.customIds ? new Set(opts.customIds) : null)
+        issues.push(...c.issues.map((i) => (i.severity === 'error' ? { ...i, message: `instrument item dropped: ${i.message}` } : i)))
+        if (!c.ok) return
+        body = {
+          instrument,
+          promptMd,
+          config: c.config,
+          ...(rubric.length ? { rubric } : {}),
+          ...(modelAnswerMd ? { modelAnswerMd } : {}),
+          ...(nonEmpty(raw.explainMd) ? { explainMd: raw.explainMd.trim() } : {})
+        }
+        break
+      }
       case 'sql': {
         const sol = isRec(raw.solution) ? raw.solution : {}
         if (!promptMd || !nonEmpty(sol.pglite) || !nonEmpty(sol.mssql)) return drop('promptMd and both solutions are required')
@@ -473,6 +599,48 @@ export function validateCheatsheet(entries: unknown, where: string): { ok: Cheat
   return { ok, issues }
 }
 
+/** Cleans the `instruments` and `customSpecs` of an outline. Native instruments must be registered and not sql. */
+function coerceOutlineInstruments(rawInst: unknown, rawSpecs: unknown, issues: ValidationIssue[]): { instruments: InstrumentUse[]; customSpecs: OutlineCustomSpec[] } {
+  const customSpecs: OutlineCustomSpec[] = []
+  const takenSpec = new Set<string>()
+  if (Array.isArray(rawSpecs)) {
+    rawSpecs.forEach((r, i) => {
+      const w = `outline.customSpecs[${i}]`
+      if (!isRec(r)) return void issues.push(warn(w, 'custom instrument spec dropped: not an object'))
+      const title = str(r.title)
+      const spec = rawStr(r.spec).trim()
+      if (!title || !spec) return void issues.push(warn(w, 'custom instrument spec dropped: title and spec are required'))
+      const base = slugify(str(r.id).replace(/^custom:/, '')) || slugify(title) || `tool-${i + 1}`
+      let n = base
+      for (let k = 2; takenSpec.has(n); k++) n = `${base}-${k}`
+      takenSpec.add(n)
+      const grading = CUSTOM_GRADINGS.includes(r.grading as string) ? (r.grading as OutlineCustomSpec['grading']) : 'self'
+      if (r.grading !== grading) issues.push(warn(w, `grading "${str(r.grading)}" replaced by "self"`))
+      customSpecs.push({ id: `custom:${n}`, title, spec, grading })
+    })
+  }
+  const instruments: InstrumentUse[] = []
+  const seen = new Set<string>()
+  if (Array.isArray(rawInst)) {
+    rawInst.forEach((r, i) => {
+      const w = `outline.instruments[${i}]`
+      const id = isRec(r) ? str(r.id) : typeof r === 'string' ? r.trim() : ''
+      if (!isNativeInstrumentId(id) || id === 'sql') return void issues.push(warn(w, `instrument "${id}" ignored (only native instruments other than sql can be chosen here)`))
+      if (!getInstrument(id)) return void issues.push(warn(w, `instrument "${id}" ignored: not available in this version of the app`))
+      if (seen.has(id)) return
+      seen.add(id)
+      let purpose = isRec(r) ? str(r.purpose) : ''
+      if (!purpose) {
+        issues.push(warn(w, `instrument "${id}" has no purpose; its description is used`))
+        purpose = INSTRUMENT_INFO[id].description
+      }
+      instruments.push({ id, purpose })
+    })
+  }
+  for (const c of customSpecs) if (!seen.has(c.id)) instruments.push({ id: c.id as InstrumentId, purpose: c.title })
+  return { instruments, customSpecs }
+}
+
 /** Validate the AI-drafted outline. `ok` is null when nothing usable remains. */
 export function validateOutline(outline: unknown): { ok: PackOutline | null; issues: ValidationIssue[] } {
   const issues: ValidationIssue[] = []
@@ -483,6 +651,8 @@ export function validateOutline(outline: unknown): { ok: PackOutline | null; iss
   if (issues.length) return { ok: null, issues }
   const taken = new Set<string>()
   const modules: OutlineModule[] = []
+  const { instruments, customSpecs } = coerceOutlineInstruments(outline.instruments, outline.customSpecs, issues)
+  const planKeys = new Set<string>(instruments.map((u) => `instrument:${u.id}`))
   ;(outline.modules as unknown[]).forEach((raw, i) => {
     const w = `outline.modules[${i}]`
     if (!isRec(raw)) return void issues.push(err(w, 'module is not an object'))
@@ -501,12 +671,13 @@ export function validateOutline(outline: unknown): { ok: PackOutline | null; iss
     const itemPlan: OutlineModule['itemPlan'] = {}
     if (isRec(raw.itemPlan)) {
       for (const [k, v] of Object.entries(raw.itemPlan)) {
-        if (!OUTLINE_TYPES.includes(k)) {
-          issues.push(warn(w, `itemPlan type "${k}" ignored`))
+        const isInstrumentKey = k.startsWith('instrument:')
+        if (isInstrumentKey ? !planKeys.has(k) : !OUTLINE_TYPES.includes(k)) {
+          issues.push(warn(w, isInstrumentKey ? `itemPlan "${k}" ignored: that instrument is not part of this outline` : `itemPlan type "${k}" ignored`))
           continue
         }
         const n = num(v)
-        if (n !== null && n >= 0) itemPlan[k as keyof OutlineModule['itemPlan']] = Math.round(n)
+        if (n !== null && n >= 0) (itemPlan as Record<string, number>)[k] = Math.round(n)
       }
     }
     modules.push({ id: dedupeId(slugify(str(raw.id)) || slugify(mt) || `module-${i + 1}`, taken), title: mt, summary: str(raw.summary), lessons, itemPlan })
@@ -519,7 +690,9 @@ export function validateOutline(outline: unknown): { ok: PackOutline | null; iss
       description: str(outline.description),
       icon: (PACK_ICON_NAMES as readonly string[]).includes(str(outline.icon)) ? str(outline.icon) : 'BookOpen',
       accent: str(outline.accent) || '#4f7cff',
-      modules
+      modules,
+      instruments,
+      customSpecs
     },
     issues
   }

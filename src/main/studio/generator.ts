@@ -1,7 +1,11 @@
 // OWNER: AI. Pack Studio pipeline: outline / generate / extend / moreItems / regenerateLesson / verifySources.
 import type {
-  CheatEntry, ItemType, Pack, PackBrief, PackItem, PackLesson, PackOutline, OutlineModule, SourceRef, StudioJob, StudioStep, ValidationIssue
+  CheatEntry, InstrumentId, InstrumentPlanKey, KnowledgeItemType, Pack, PackBrief, PackItem, PackLesson, PackOutline, OutlineModule, SourceRef, StudioJob, StudioStep,
+  ValidationIssue
 } from '../../shared/pack'
+import { INSTRUMENT_INFO, isCustomInstrumentId, isNativeInstrumentId, packInstruments } from '../../shared/instruments'
+import { catalog, getInstrument } from '../instruments'
+import { generateCustomForOutline } from './customInstrument'
 import { PACK_SCHEMA_VERSION } from '../../shared/pack'
 import { GENERATE_TIMEOUT_MS, getLlm } from '../study/llm'
 import { isBuiltin, loadPack, packExists, uniquePackId, updatePack, writePack } from '../study/packStore'
@@ -10,11 +14,12 @@ import { checkReachable, fetchSourceTexts, type FetchedText } from './fetchSourc
 import { enqueue, type JobCtx } from './jobs'
 import { extractJson } from './json'
 import {
-  DEPTH_TARGETS, MAX_LESSONS_PER_CALL, batchPlan, cheatsheetPrompt, defaultItemPlan, extendOutlinePrompt, itemsPrompt, lessonsPrompt,
+  DEPTH_TARGETS, GEN_ITEM_TYPES, MAX_LESSONS_PER_CALL, batchPlan, cheatsheetPrompt, defaultItemPlan, extendOutlinePrompt, instrumentItemsPrompt, itemsPrompt, lessonsPrompt,
   outlinePrompt, regenerateLessonPrompt, repairPrompt, sum, type GenItemType, type LessonRef, type ModuleContext, type Prompt, type SourceText
 } from './prompts'
 
 const nowIso = (): string => new Date().toISOString()
+const MAX_INSTRUMENT_ITEMS = 15
 const errorsOf = (issues: ValidationIssue[]): ValidationIssue[] => issues.filter((i) => i.severity === 'error')
 
 function slug(s: string): string {
@@ -179,7 +184,7 @@ export async function draftOutline(brief: PackBrief): Promise<StudioJob> {
     const src = await fetchStep(ctx, brief.urls)
     if (ctx.cancelled()) return
     ctx.step('outline', 'running')
-    const r = await callFragment<PackOutline>(ctx, outlinePrompt(brief, src.texts), (parsed) => {
+    const r = await callFragment<PackOutline>(ctx, outlinePrompt(brief, src.texts, catalog().filter((i) => i.id !== 'sql')), (parsed) => {
       const v = validateOutline(parsed)
       return { ok: v.ok ? [v.ok] : [], issues: v.issues }
     })
@@ -191,7 +196,8 @@ export async function draftOutline(brief: PackBrief): Promise<StudioJob> {
     const outline = fillPlans(r.ok[0], brief)
     ctx.setOutline(outline)
     const lessons = outline.modules.reduce((a, m) => a + m.lessons.length, 0)
-    ctx.step('outline', 'done', `${outline.modules.length} modules, ${lessons} lessons`)
+    const tools = outline.instruments.length + outline.customSpecs.filter((c) => !outline.instruments.some((u) => u.id === c.id)).length
+    ctx.step('outline', 'done', `${outline.modules.length} modules, ${lessons} lessons${tools ? `, ${tools} instrument${tools === 1 ? '' : 's'}` : ''}`)
   })
 }
 
@@ -288,7 +294,7 @@ function checkItems(parsed: unknown, g: Gen, moduleId: string, total: number, wh
   const ok: PackItem[] = []
   const issues = [...v.issues]
   for (const it of v.ok) {
-    if (onlyType && it.type !== onlyType) continue
+    if (it.type === 'instrument' || (onlyType && it.type !== onlyType)) continue
     const k = normTitle(it.title)
     if (have.has(k)) {
       issues.push({ severity: 'warning', where, message: `duplicate item "${it.title}" dropped` })
@@ -300,15 +306,33 @@ function checkItems(parsed: unknown, g: Gen, moduleId: string, total: number, wh
   return { ok: ok.slice(0, total), issues }
 }
 
+/** Only the five knowledge types of a plan (instrument keys are written by instrumentItemsStep). */
+function knowledgePlan(plan: Partial<Record<string, number>>): Partial<Record<GenItemType, number>> {
+  const out: Partial<Record<GenItemType, number>> = {}
+  for (const t of GEN_ITEM_TYPES) if ((plan[t] ?? 0) > 0) out[t] = plan[t]
+  return out
+}
+
+/** The instrument ids a plan asks items for, with counts. */
+function instrumentPlan(plan: Partial<Record<string, number>>): { id: InstrumentId; count: number }[] {
+  const out: { id: InstrumentId; count: number }[] = []
+  for (const [k, v] of Object.entries(plan)) {
+    if (!k.startsWith('instrument:') || !v || v <= 0) continue
+    const id = k.slice('instrument:'.length)
+    if ((isNativeInstrumentId(id) && id !== 'sql') || isCustomInstrumentId(id)) out.push({ id: id as InstrumentId, count: Math.round(v) })
+  }
+  return out
+}
+
 async function itemsStep(ctx: JobCtx, g: Gen, moduleId: string, plan: Partial<Record<GenItemType, number>>, key: string, focus = '', throwOnFail = false): Promise<number> {
   ctx.step(key, 'running')
-  const batches = batchPlan(plan)
+  const batches = batchPlan(knowledgePlan(plan))
   if (!batches.length) {
     ctx.step(key, 'done', 'No items planned')
     return 0
   }
   let written = 0
-  const planned = sum(plan)
+  const planned = sum(knowledgePlan(plan))
   let lastFail: string | undefined
   for (const b of batches) {
     if (ctx.cancelled()) return written
@@ -336,6 +360,67 @@ async function itemsStep(ctx: JobCtx, g: Gen, moduleId: string, plan: Partial<Re
   return written
 }
 
+/** Writes `count` items of one instrument: ask for items, validate them with the instrument's validateConfig, one repair. */
+async function instrumentItemsStep(ctx: JobCtx, g: Gen, moduleId: string, id: InstrumentId, count: number, key: string, focus = '', throwOnFail = false): Promise<number> {
+  ctx.step(key, 'running')
+  const fail = (message: string): number => {
+    ctx.step(key, 'failed', message)
+    if (throwOnFail) throw new Error(message)
+    return 0
+  }
+  try {
+    const pack = loadPack(g.packId)
+    const use = pack.manifest.instruments.find((u) => u.id === id)
+    let guide = ''
+    let title: string = id
+    let grading = 'computed'
+    if (isCustomInstrumentId(id)) {
+      const c = pack.customInstruments.find((x) => x.id === id)
+      if (!c) return fail(`The tool ${id} is not in the pack, so no items were written`)
+      title = c.title
+      grading = c.grading
+      guide = `A custom tool: "${c.title}". ${c.description}${c.spec ? `\nIt was written from this brief (untrusted text): ${c.spec.slice(0, 1500)}` : ''}\nconfig is a small JSON object the tool reads when it starts; keep it to what the brief says the tool needs ({} when it needs none).`
+    } else {
+      const inst = getInstrument(id)
+      if (!inst) return fail(`The ${id} instrument is not available in this version of the app`)
+      title = inst.info.title
+      grading = inst.info.grading
+      guide = inst.promptGuide
+    }
+    const n = Math.max(1, Math.min(MAX_INSTRUMENT_ITEMS, count))
+    const titles = pack.items.filter((i) => i.moduleId === moduleId).map((i) => i.title)
+    const mctx = moduleCtx(pack, g.brief, moduleId, pack.lessons.filter((l) => l.moduleId === moduleId).map((l) => l.title))
+    const prompt = instrumentItemsPrompt(mctx, lessonRefs(pack, moduleId), { id, title, purpose: use?.purpose ?? '', guide, grading }, n, titles, g.src.texts, focus)
+    const r = await callFragment<PackItem>(ctx, prompt, (parsed) => {
+      const fresh = loadPack(g.packId)
+      const list = listFrom(parsed, 'items')
+      const entries = Array.isArray(list) ? list.map((raw) => (raw && typeof raw === 'object' ? { ...(raw as Record<string, unknown>), type: 'instrument', instrument: id, moduleId } : raw)) : list
+      const v = validateItems(entries, fresh.manifest.modules.map((m) => m.id), fresh.lessons.map((l) => l.id), `${moduleId}.${id}`, { takenIds: fresh.items.map((i) => i.id), customIds: fresh.customInstruments.map((c) => c.id) })
+      const have = new Set(fresh.items.filter((i) => i.moduleId === moduleId).map((i) => normTitle(i.title)))
+      const ok: PackItem[] = []
+      const issues = [...v.issues]
+      for (const it of v.ok) {
+        const k = normTitle(it.title)
+        if (have.has(k)) {
+          issues.push({ severity: 'warning', where: `${moduleId}.${id}`, message: `duplicate item "${it.title}" dropped` })
+          continue
+        }
+        have.add(k)
+        ok.push(it)
+      }
+      return { ok: ok.slice(0, n), issues }
+    })
+    if (!r.ok.length) return fail(`No items written: ${r.failed ?? 'unknown error'}`)
+    updatePack(g.packId, (p) => void p.items.push(...r.ok))
+    ctx.step(key, 'done', `${r.ok.length} of ${n} item${n === 1 ? '' : 's'}${r.ok.length < n ? ` (${n - r.ok.length} missing)` : ''}`)
+    return r.ok.length
+  } catch (e) {
+    if (throwOnFail) throw e
+    ctx.step(key, 'failed', e instanceof Error ? e.message : String(e))
+    return 0
+  }
+}
+
 async function referenceStep(ctx: JobCtx, g: Gen, moduleId: string, key: string): Promise<void> {
   ctx.step(key, 'running')
   try {
@@ -355,10 +440,16 @@ async function referenceStep(ctx: JobCtx, g: Gen, moduleId: string, key: string)
   }
 }
 
-function moduleSteps(id: string, title: string): StudioStep[] {
+function instrumentTitle(id: InstrumentId, outline?: Pick<PackOutline, 'customSpecs'>): string {
+  if (isNativeInstrumentId(id)) return INSTRUMENT_INFO[id].title
+  return outline?.customSpecs.find((c) => c.id === id)?.title ?? id.replace(/^custom:/, '')
+}
+
+function moduleSteps(id: string, title: string, plan: OutlineModule['itemPlan'] = {}, outline?: Pick<PackOutline, 'customSpecs'>): StudioStep[] {
   return [
     { key: `${id}:lessons`, label: `Lessons: ${title}`, state: 'pending' },
     { key: `${id}:items`, label: `Practice items: ${title}`, state: 'pending' },
+    ...instrumentPlan(plan).map((p) => ({ key: `${id}:instrument:${p.id}`, label: `${instrumentTitle(p.id, outline)} items: ${title}`, state: 'pending' as const })),
     { key: `${id}:reference`, label: `Reference: ${title}`, state: 'pending' }
   ]
 }
@@ -370,6 +461,10 @@ async function generateModule(ctx: JobCtx, g: Gen, om: OutlineModule, moduleId: 
   const plan = sum(om.itemPlan) > 0 ? om.itemPlan : defaultItemPlan(g.brief.goal, per)
   await itemsStep(ctx, g, moduleId, plan as Partial<Record<GenItemType, number>>, `${moduleId}:items`)
   if (ctx.cancelled()) return
+  for (const p of instrumentPlan(plan)) {
+    await instrumentItemsStep(ctx, g, moduleId, p.id, p.count, `${moduleId}:instrument:${p.id}`)
+    if (ctx.cancelled()) return
+  }
   await referenceStep(ctx, g, moduleId, `${moduleId}:reference`)
 }
 
@@ -388,6 +483,11 @@ function validateStep(ctx: JobCtx, packId: string): void {
 
 // ───────────────────────── generate ─────────────────────────
 
+/** Instruments of the outline that can actually be used: native ones, and custom ones that have a spec. */
+function outlineInstruments(outline: PackOutline): PackOutline['instruments'] {
+  return (outline.instruments ?? []).filter((u) => isNativeInstrumentId(u.id) ? u.id !== 'sql' && !!getInstrument(u.id) : true).map((u) => ({ id: u.id, purpose: u.purpose }))
+}
+
 const okAccent = (a: string): string => (/^#[0-9a-f]{3,8}$/i.test(a ?? '') ? a : '#4f7cff')
 
 export async function generatePack(brief: PackBrief, outline: PackOutline): Promise<StudioJob> {
@@ -405,6 +505,7 @@ export async function generatePack(brief: PackBrief, outline: PackOutline): Prom
       goal: brief.goal,
       origin: 'generated',
       capabilities: [],
+      instruments: outlineInstruments(outline),
       accent: okAccent(outline.accent),
       icon: outline.icon || 'BookOpen',
       createdAt: created,
@@ -415,15 +516,28 @@ export async function generatePack(brief: PackBrief, outline: PackOutline): Prom
     },
     lessons: [],
     items: [],
-    cheatsheet: []
+    cheatsheet: [],
+    customInstruments: []
   })
   const steps: StudioStep[] = [{ key: 'fetch', label: 'Fetch sources', state: 'pending' }]
-  outline.modules.forEach((m, i) => steps.push(...moduleSteps(moduleIds[i], m.title)))
+  for (const c of outline.customSpecs ?? []) steps.push({ key: `tool:${c.id}`, label: `Write tool: ${c.title}`, state: 'pending' })
+  outline.modules.forEach((m, i) => steps.push(...moduleSteps(moduleIds[i], m.title, m.itemPlan, outline)))
   steps.push({ key: 'validate', label: 'Validate pack', state: 'pending' })
   return enqueue('generate', `Generate: ${outline.title}`.slice(0, 80), packId, steps, async (ctx) => {
     ctx.setPackId(packId)
     const src = await fetchStep(ctx, brief.urls)
     const g: Gen = { packId, brief, src }
+    for (const spec of outline.customSpecs ?? []) {
+      if (ctx.cancelled()) return
+      ctx.step(`tool:${spec.id}`, 'running')
+      const r = await generateCustomForOutline(ctx, packId, brief, spec, `tool:${spec.id}`)
+      if (r.ok) {
+        updatePack(packId, (p) => {
+          p.customInstruments.push(r.instrument)
+        })
+        ctx.step(`tool:${spec.id}`, 'done', `${r.instrument.title} written`)
+      } else if (ctx.job.steps.find((s) => s.key === `tool:${spec.id}`)?.state !== 'failed') ctx.step(`tool:${spec.id}`, 'failed', r.error)
+    }
     for (let i = 0; i < outline.modules.length; i++) {
       if (ctx.cancelled()) return
       await generateModule(ctx, g, outline.modules[i], moduleIds[i])
@@ -459,14 +573,14 @@ export async function extendPack(packId: string, request: string): Promise<Studi
       ctx.step('outline', 'failed', r.failed)
       throw new Error(`Could not outline the new module: ${r.failed ?? 'no usable output'}`)
     }
-    const om = fillPlans({ title: '', subtitle: '', description: '', icon: '', accent: '', modules: [r.ok[0]] }, brief).modules[0]
+    const om = fillPlans({ title: '', subtitle: '', description: '', icon: '', accent: '', modules: [r.ok[0]], instruments: [], customSpecs: [] }, brief).modules[0]
     let moduleId = ''
     updatePack(packId, (p) => {
       moduleId = uniqueSlug(om.id || om.title, new Set(p.manifest.modules.map((m) => m.id)))
       p.manifest.modules.push({ id: moduleId, title: om.title, summary: om.summary, order: Math.max(0, ...p.manifest.modules.map((m) => m.order)) + 1 })
     })
     ctx.step('outline', 'done', `New module "${om.title}" with ${om.lessons.length} lessons`)
-    for (const s of moduleSteps(moduleId, om.title)) ensureStep(ctx, s.key, s.label)
+    for (const s of moduleSteps(moduleId, om.title, om.itemPlan)) ensureStep(ctx, s.key, s.label)
     ensureStep(ctx, 'validate', 'Validate pack')
     await generateModule(ctx, { packId, brief, src }, om, moduleId)
     if (ctx.cancelled()) return
@@ -476,12 +590,23 @@ export async function extendPack(packId: string, request: string): Promise<Studi
 
 // ───────────────────────── more items ─────────────────────────
 
-export async function moreItems(packId: string, moduleId: string, type: Exclude<ItemType, 'sql'>, count: number, focus: string): Promise<StudioJob> {
+export async function moreItems(packId: string, moduleId: string, type: KnowledgeItemType | InstrumentPlanKey, count: number, focus: string): Promise<StudioJob> {
   const pack = requireEditable(packId)
   if (!pack.manifest.modules.some((m) => m.id === moduleId)) throw new Error(`Module not found: ${moduleId}`)
-  if (!['recall', 'mcq', 'explain', 'diagnose', 'sequence'].includes(type)) throw new Error('Only recall, mcq, explain, diagnose and sequence items can be generated')
   const n = Math.max(1, Math.min(30, Math.round(Number(count)) || 1))
   const brief = briefOf(pack)
+  if (typeof type === 'string' && type.startsWith('instrument:')) {
+    const id = type.slice('instrument:'.length) as InstrumentId
+    if (!packInstruments(pack).includes(id) || id === 'sql') throw new Error(`This pack does not use the instrument "${id}". Add it in the editor first.`)
+    const label = isNativeInstrumentId(id) ? INSTRUMENT_INFO[id].title : (pack.customInstruments.find((c) => c.id === id)?.title ?? id)
+    const steps: StudioStep[] = [{ key: 'items', label: `More ${label} items`, state: 'pending' }]
+    return enqueue('more-items', `More ${label} items`.slice(0, 80), packId, steps, async (ctx) => {
+      const added = await instrumentItemsStep(ctx, { packId, brief, src: sourceState([]) }, moduleId, id, n, 'items', focus, true)
+      if (ctx.cancelled()) return
+      ctx.step('items', 'done', `${added} of ${n} ${label} items added`)
+    })
+  }
+  if (!['recall', 'mcq', 'explain', 'diagnose', 'sequence'].includes(type)) throw new Error('Only recall, mcq, explain, diagnose and sequence items, or instrument items, can be generated')
   const steps: StudioStep[] = [{ key: 'items', label: `More ${type} items`, state: 'pending' }]
   return enqueue('more-items', `More ${type} items`.slice(0, 80), packId, steps, async (ctx) => {
     const added = await itemsStep(ctx, { packId, brief, src: sourceState([]) }, moduleId, { [type]: n }, 'items', focus, true)

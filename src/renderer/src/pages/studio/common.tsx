@@ -1,13 +1,13 @@
 import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Loader2, Minus, Plus, Settings as SettingsIcon, Sparkles, XCircle } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import type { Depth, ItemType, PackBrief, PackGoal, StudioJob, StudioStep } from '../../../../shared/pack'
+import type { Depth, ItemType, KnowledgeItemType, PackBrief, PackGoal, StudioJob, StudioStep } from '../../../../shared/pack'
 import { PackIcon } from '../../lib/icons'
 import { navigate, paths } from '../../lib/router'
 import { Badge, Bar, Button, Card, EmptyState, Ring, Tag, cx } from '../../ui'
 import './studio.css'
 
 // ───────── constants ─────────
-export type GenItemType = Exclude<ItemType, 'sql'>
+export type GenItemType = KnowledgeItemType
 export const ITEM_TYPES: { type: GenItemType; label: string; plural: string; hint: string }[] = [
   { type: 'recall', label: 'Flash card', plural: 'Flash cards', hint: 'Reveal the answer, rate yourself' },
   { type: 'mcq', label: 'Multiple choice', plural: 'Multiple choice', hint: 'Pick the right choice, graded instantly' },

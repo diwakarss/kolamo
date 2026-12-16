@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Sealed frame bootstrap for custom instruments. Loaded as the `src` of <iframe sandbox="allow-scripts"> (no
+         allow-same-origin), so it runs in an opaque origin: it cannot reach the app's DOM, storage or window.study. Its own
+         Content-Security-Policy (the same string as SEALED_FRAME_CSP in src/shared/instruments.ts) forbids the network.
+         It is NOT written with srcdoc because a srcdoc document inherits the app's CSP (script-src 'self'), which would
+         block the tool's inline script. It waits for the host to send the tool's document and writes it in. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:" />
+    <title>Tool</title>
+  </head>
+  <body>
+    <script>
+      ;(function () {
+        var CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:"
+        var loaded = false
+        window.addEventListener('message', function (e) {
+          if (loaded || e.source !== window.parent) return
+          var d = e.data
+          if (!d || d.t !== 'doc' || typeof d.html !== 'string') return
+          loaded = true
+          document.open()
+          document.write('<meta http-equiv="Content-Security-Policy" content="' + CSP + '">' + d.html)
+          document.close()
+        })
+        window.parent.postMessage({ t: 'boot' }, '*')
+      })()
+    </script>
+  </body>
+</html>

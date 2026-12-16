@@ -29,6 +29,12 @@ function itemBlock(item: PackItem, attempted: boolean): string {
       return `${head}\nTask: ${item.questionMd}\nArtifact (${item.artifact.kind}):\n${untrusted('ARTIFACT', item.artifact.text)}\nExpected findings: ${item.expectedFindings.map((r) => r.point).join('; ')}${attempted ? `\nModel answer (learner has already attempted it): ${item.modelAnswerMd}` : '\n(The model answer is withheld: not attempted yet.)'}`
     case 'sql':
       return `${head}\n${item.promptMd}`
+    case 'instrument': {
+      // The config can hold the answer (a number, tests, a reference drawing), so it is never shown; only the task and rubric.
+      const rubric = item.rubric?.length ? `\nRubric (what a strong result shows): ${item.rubric.map((r) => r.point).join('; ')}` : ''
+      const ref = attempted ? [item.modelAnswerMd, item.explainMd].filter(Boolean).join('\n') : ''
+      return `${head}\nInstrument: ${item.instrument}\nTask: ${item.promptMd}${rubric}${attempted ? (ref ? `\nReference (learner has already attempted it): ${ref}` : '') : '\n(The answer is withheld: not attempted yet.)'}`
+    }
   }
 }
 

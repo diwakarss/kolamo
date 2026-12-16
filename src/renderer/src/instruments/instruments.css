@@ -1,0 +1,72 @@
+/* Shared styles of the instrument framework (runner chrome, generic result, embeds, sealed frame). Uses the ui kit tokens. */
+.in-wrap { display: flex; flex-direction: column; gap: var(--s-5); }
+.in-prompt { max-width: 68ch; }
+.in-stage { display: flex; flex-direction: column; gap: var(--s-3); }
+.in-result { display: flex; flex-direction: column; gap: var(--s-5); max-width: 760px; }
+.in-actions { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+.in-note { font-size: var(--fs-sm); color: var(--muted); }
+.in-grading { display: flex; align-items: center; gap: var(--s-3); color: var(--muted); font-size: var(--fs-sm); }
+.in-error { padding: var(--s-3) var(--s-4); border-radius: var(--r-md); border: 1px solid var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); color: var(--text); font-size: var(--fs-sm); }
+.in-selfrate { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+
+/* instrument chip used in lists, overview and the editor */
+.in-chip { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-2, var(--text)); }
+.in-chip svg { color: var(--pack-accent, var(--accent)); }
+
+/* lesson embeds */
+.in-embed { margin: var(--s-5) 0; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); padding: var(--s-4) var(--s-5); display: flex; flex-direction: column; gap: var(--s-3); font-family: var(--font-ui); }
+.in-embed-head { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-xs); font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.in-embed-head svg { color: var(--pack-accent, var(--accent)); }
+.in-embed-caption { font-size: var(--fs-sm); color: var(--muted); font-family: var(--font-ui); }
+.in-embed.is-error { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 6%, var(--surface)); }
+
+/* numeric */
+.in-num { display: flex; flex-direction: column; gap: var(--s-3); max-width: 420px; }
+.in-num-row { display: flex; gap: var(--s-3); align-items: stretch; }
+.in-num-row .ui-input { flex: 1; font-variant-numeric: tabular-nums; }
+.in-num-read { font-size: var(--fs-sm); color: var(--muted); min-height: 1.4em; }
+.in-num-read.is-bad { color: var(--danger); }
+.in-num-cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s-3); }
+.in-num-cell { border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--s-3) var(--s-4); background: var(--surface); }
+.in-num-cell.is-ok { border-color: var(--ok); }
+.in-num-cell.is-bad { border-color: var(--danger); }
+.in-num-cell small { display: block; font-size: var(--fs-xs); color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px; }
+.in-num-cell b { font-size: var(--fs-xl, 1.35rem); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.in-num-cell span { font-size: var(--fs-sm); color: var(--muted); margin-left: 4px; }
+.in-embed-verdict { font-size: var(--fs-sm); display: flex; align-items: center; gap: 6px; }
+.in-embed-verdict.is-ok { color: var(--ok); }
+.in-embed-verdict.is-bad { color: var(--danger); }
+
+/* editor helpers */
+.in-ed-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--s-4); }
+.in-ed-issues { margin: 0; padding-left: 1.1em; font-size: var(--fs-sm); }
+.in-ed-issues .is-error { color: var(--danger); }
+.in-ed-issues .is-warning { color: var(--warn); }
+
+/* sealed frame */
+.in-frame { width: 100%; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; position: relative; }
+.in-frame iframe { display: block; width: 100%; border: 0; background: transparent; color-scheme: normal; }
+.in-frame-state { padding: var(--s-5); display: flex; flex-direction: column; gap: var(--s-3); align-items: flex-start; }
+.in-badge-row { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; font-size: var(--fs-xs); color: var(--muted); }
+.in-source { max-height: 320px; overflow: auto; }
+
+/* catalog */
+.in-cat { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-3); }
+.in-cat-row { display: flex; gap: var(--s-4); align-items: flex-start; padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); }
+.in-cat-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
+.in-cat-main { flex: 1; min-width: 0; }
+.in-cat-title { font-weight: 650; display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.in-cat-main p { margin: 2px 0 var(--s-2); font-size: var(--fs-sm); color: var(--muted); }
+
+/* pack tools list (editor details, overview) */
+.in-tools { display: flex; flex-direction: column; gap: var(--s-3); }
+.in-tool { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+.in-tool-icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--r-md); background: color-mix(in srgb, var(--pack-accent, var(--accent)) 14%, var(--surface)); color: var(--pack-accent, var(--accent)); }
+.in-tool-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.in-tool-title { font-weight: 650; display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
+.in-tool-sub { font-size: var(--fs-sm); color: var(--muted); }
+.in-ov-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-3); }
+.in-ov-list li { display: flex; gap: var(--s-3); align-items: flex-start; }
+.in-ov-list b { display: block; font-size: var(--fs-sm); font-weight: 650; }
+.in-ov-list span { display: block; font-size: var(--fs-sm); color: var(--muted); line-height: 1.4; }
+.in-ov-n { margin-left: auto; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }

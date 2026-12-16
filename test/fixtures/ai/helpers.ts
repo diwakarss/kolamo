@@ -132,7 +132,9 @@ export const validateMock = {
           id: slug(String(m.id ?? m.title ?? `m${i}`)), title: String(m.title), summary: String(m.summary ?? ''),
           lessons: (Array.isArray(m.lessons) ? m.lessons : []).map((l: Record<string, unknown>) => ({ title: String(l.title), summary: String(l.summary ?? ''), minutes: Number(l.minutes) || 8 })),
           itemPlan: (isRec(m.itemPlan) ? m.itemPlan : {}) as never
-        }))
+        })),
+        instruments: [],
+        customSpecs: []
       },
       issues: []
     }
@@ -183,7 +185,7 @@ export function makePack(id = 'demo'): Pack {
   const rub = (a: string, b: string, c: string) => [{ point: a, weight: 2 }, { point: b, weight: 1 }, { point: c, weight: 1 }]
   return {
     manifest: {
-      schema: 1, id, title: 'Demo pack', subtitle: 'sub', description: 'desc', goal: 'interview', origin: 'manual', capabilities: [],
+      schema: 1, id, title: 'Demo pack', subtitle: 'sub', description: 'desc', goal: 'interview', origin: 'manual', capabilities: [], instruments: [],
       accent: '#4f7cff', icon: 'BookOpen', createdAt: now, updatedAt: now, version: 1,
       modules: [{ id: 'm1', title: 'Alpha', summary: 'first', order: 1 }, { id: 'm2', title: 'Beta', summary: 'second', order: 2 }]
     },
@@ -201,7 +203,8 @@ export function makePack(id = 'demo'): Pack {
       { id: 'e3', moduleId: 'm2', difficulty: 'intermediate', tags: [], title: 'Explain caching', type: 'explain', promptMd: 'Explain caching.', rubric: rub('Defines cache', 'Mentions invalidation', 'Mentions hit ratio'), modelAnswerMd: 'MODEL-ANSWER-E3', followUps: [], personal: false },
       { id: 'sql1', moduleId: 'm2', difficulty: 'basic', tags: [], title: 'SQL one', type: 'sql', kind: 'exercise', promptMd: 'Select all', hint: '', solution: { pglite: 'select 1', mssql: 'select 1' }, orderMatters: false, explainMd: 'Explained SQL.' }
     ],
-    cheatsheet: []
+    cheatsheet: [],
+    customInstruments: []
   }
 }
 

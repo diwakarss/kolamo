@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, BookOpen, CalendarClock, CheckCircle2, ClipboardList, Clock, History, Mic, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
+import { AlertTriangle, ArrowRight, BookOpen, CalendarClock, CheckCircle2, ClipboardList, Clock, History, Mic, RefreshCw, ShieldCheck, Sparkles, Wrench } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { InterviewSession, Pack, PackProgressSummary } from '../../../../shared/pack'
 import { errMsg } from '../../lib/format'
@@ -6,6 +6,9 @@ import { PackIcon } from '../../lib/icons'
 import { navigate, paths } from '../../lib/router'
 import { trackJob, useJobs, useProgress } from '../../lib/study'
 import { Badge, Bar, Button, Card, EmptyState, Ring, Skeleton, useToast } from '../../ui'
+import { INSTRUMENT_INFO, isNativeInstrumentId, packInstruments } from '../../../../shared/instruments'
+import { instrumentIconName, instrumentTitle } from '../../instruments/meta'
+import '../../instruments/instruments.css'
 import { PackActions } from './learn/PackActions'
 import { orderedLessons, orderedModules, pct, relTime } from './learn/util'
 import { usePackCommands } from './learn/usePackCommands'
@@ -216,6 +219,24 @@ export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressS
                 ) : (
                   <p className="ov-plan-line">The deadline ({plan.date.toLocaleDateString()}) has passed. {plan.total > 0 ? `${plan.total} min of material is still new to you.` : 'You have covered everything.'}</p>
                 )}
+              </Card>
+            )}
+
+            {packInstruments(pack).length > 0 && (
+              <Card padding="md" title={<span className="lc-cardtitle"><Wrench size={15} /> Instruments</span>} actions={m.origin !== 'builtin' ? <Button size="sm" variant="ghost" onClick={() => navigate(paths.pack(m.id, 'edit', 'details'))}>Manage</Button> : undefined}>
+                <ul className="in-ov-list" aria-label="Tools this pack uses">
+                  {packInstruments(pack).map((id) => {
+                    const n = pack.items.filter((i) => (i.type === 'instrument' ? i.instrument === id : id === 'sql' && i.type === 'sql')).length
+                    const purpose = m.instruments.find((u) => u.id === id)?.purpose || (isNativeInstrumentId(id) ? INSTRUMENT_INFO[id].description : '')
+                    return (
+                      <li key={id}>
+                        <span className="in-tool-icon"><PackIcon name={instrumentIconName(id)} size={15} /></span>
+                        <div><b>{instrumentTitle(id, pack)}</b><span>{purpose}</span></div>
+                        <span className="in-ov-n">{n} item{n === 1 ? '' : 's'}</span>
+                      </li>
+                    )
+                  })}
+                </ul>
               </Card>
             )}
 

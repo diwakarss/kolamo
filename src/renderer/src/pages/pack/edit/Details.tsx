@@ -7,6 +7,7 @@ import { invalidatePack } from '../../../lib/study'
 import { Badge, Button, Card, Field, IconButton, Input, Modal, Select, Textarea, cx, useToast } from '../../../ui'
 import { ACCENTS, GOALS, ICON_CHOICES, PackCardPreview, plural, uniqueId } from '../../studio/common'
 import { SectionTitle, useDirtyGuard, type SectionProps } from './common'
+import { InstrumentsCard } from './Instruments'
 
 interface Form { title: string; subtitle: string; description: string; goal: PackGoal; icon: string; accent: string; modules: PackModule[] }
 const fromPack = (p: Pack): Form => ({ title: p.manifest.title, subtitle: p.manifest.subtitle, description: p.manifest.description, goal: p.manifest.goal, icon: p.manifest.icon, accent: p.manifest.accent, modules: [...p.manifest.modules].sort((a, b) => a.order - b.order).map((m) => ({ ...m })) })
@@ -163,6 +164,8 @@ export function Details({ pack, onDirty }: SectionProps & { pack: Pack }): JSX.E
               })}
             </div>
           </Card>
+
+          <InstrumentsCard pack={pack} />
         </div>
 
         <div className="ed-details-side">

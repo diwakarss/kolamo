@@ -2,6 +2,7 @@ import { AlertTriangle, BookOpen, ClipboardList, Database, GraduationCap, Layout
 import { Suspense, lazy, useEffect } from 'react'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { navigate, paths, type PackTab } from '../../lib/router'
+import { InstrumentPackProvider } from '../../instruments/PackContext'
 import { usePack, usePacks } from '../../lib/study'
 import { Badge, Button, EmptyState, Skeleton, Tabs, type TabItem } from '../../ui'
 import { Interview } from './Interview'
@@ -86,7 +87,7 @@ export function PackLayout(props: { packId: string; tab: PackTab; rest: string[]
         {p.manifest.origin === 'builtin' && <Badge icon={<GraduationCap size={11} />}>Built-in · read-only</Badge>}
       </div>
       <div className={'pack-body' + (fullBleed ? ' is-bleed' : '')}>
-        <ErrorBoundary resetKey={`${packId}/${tab}/${rest.join('/')}`}><Suspense fallback={<PageSkeleton />}>{body}</Suspense></ErrorBoundary>
+        <InstrumentPackProvider pack={p}><ErrorBoundary resetKey={`${packId}/${tab}/${rest.join('/')}`}><Suspense fallback={<PageSkeleton />}>{body}</Suspense></ErrorBoundary></InstrumentPackProvider>
       </div>
     </div>
   )

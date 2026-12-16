@@ -45,7 +45,36 @@ export interface PackLesson {
   legacyDiagram?: string
 }
 
-export type ItemType = 'recall' | 'mcq' | 'explain' | 'diagnose' | 'sequence' | 'sql'
+export type ItemType = 'recall' | 'mcq' | 'explain' | 'diagnose' | 'sequence' | 'sql' | 'instrument'
+/** The five knowledge item types Pack Studio can write directly. */
+export type KnowledgeItemType = Exclude<ItemType, 'sql' | 'instrument'>
+
+// ───────────────────────── Instruments (phase 4; see docs/INSTRUMENTS.md) ─────────────────────────
+
+export type NativeInstrumentId = 'sql' | 'numeric' | 'code' | 'canvas' | 'procedure' | 'practice-log'
+export type InstrumentId = NativeInstrumentId | `custom:${string}`
+
+export interface InstrumentUse {
+  id: InstrumentId
+  /** Why the pack uses it; shown on the pack overview and in the Studio outline. */
+  purpose: string
+}
+
+export interface CustomInstrument {
+  id: `custom:${string}`
+  title: string
+  description: string
+  /** Complete HTML document (inline CSS and JS only). Max 200 KB. */
+  html: string
+  grading: 'computed' | 'judged' | 'self'
+  /** How it was made, for the trust badge. */
+  origin: 'generated' | 'manual'
+  /** The instruction it was generated from, so it can be regenerated or amended. */
+  spec?: string
+}
+
+/** Item-plan key for instrument items in an outline module: `instrument:<id>`. */
+export type InstrumentPlanKey = `instrument:${InstrumentId}`
 
 interface ItemBase {
   id: string // unique in pack
@@ -105,7 +134,20 @@ export interface SqlItem extends ItemBase {
   explainMd: string
 }
 
-export type PackItem = RecallItem | McqItem | ExplainItem | DiagnoseItem | SequenceItem | SqlItem
+/** One generic item type carries every instrument except the knowledge types and legacy sql. */
+export interface InstrumentItem extends ItemBase {
+  type: 'instrument'
+  instrument: InstrumentId
+  promptMd: string
+  /** Instrument-specific task definition; validated by the instrument. */
+  config: unknown
+  /** For judged / self grading and for the feedback view. */
+  rubric?: RubricPoint[]
+  modelAnswerMd?: string
+  explainMd?: string
+}
+
+export type PackItem = RecallItem | McqItem | ExplainItem | DiagnoseItem | SequenceItem | SqlItem | InstrumentItem
 
 export interface CheatEntry { section: string; term: string; meaningMd: string; example?: string }
 
@@ -118,6 +160,8 @@ export interface PackManifest {
   goal: PackGoal
   origin: PackOrigin
   capabilities: Capability[]
+  /** Tools the pack uses and why. Default []. `capabilities: ['sql']` implies the sql instrument (see packInstruments). */
+  instruments: InstrumentUse[]
   accent: string // CSS colour used for the pack card and progress ring, e.g. "#4f7cff"
   icon: string // lucide-react icon name, e.g. "Database", "Cpu", "BookOpen"
   createdAt: string
@@ -134,6 +178,8 @@ export interface Pack {
   lessons: PackLesson[]
   items: PackItem[]
   cheatsheet: CheatEntry[]
+  /** Pack-owned custom instruments (stored as widgets.json, included in exports). Default []. */
+  customInstruments: CustomInstrument[]
 }
 
 /** Lightweight row for the library screen. */
@@ -201,6 +247,8 @@ export type AnswerPayload =
    */
   | { type: 'sequence'; order: number[]; shownOrder: number[] }
   | { type: 'sql'; sql: string }
+  /** Instrument-specific submission (validated by the instrument); selfScore is used when the grader asked for a self-check. */
+  | { type: 'instrument'; instrument: InstrumentId; submission: unknown; selfScore?: number }
 
 export interface PointVerdict { point: string; verdict: 'covered' | 'partial' | 'missed'; note: string }
 
@@ -210,7 +258,9 @@ export interface GradeOutcome {
   pass: boolean // score >= 0.7 (recall: grade != 'again')
   gradedBy: 'auto' | 'ai' | 'self'
   feedbackMd: string
-  points?: PointVerdict[] // explain / diagnose
+  points?: PointVerdict[] // explain / diagnose / instrument rubrics
+  /** Instrument-specific result (per-test results, expected value, geometric overlap ...). */
+  detail?: unknown
   followUp?: string // one probing follow-up question the tutor suggests
   state: ItemState // updated scheduling state
   error?: string // AI grading failed; outcome fell back to self/ungraded
@@ -280,11 +330,24 @@ export interface OutlineModule {
   title: string
   summary: string
   lessons: OutlineLesson[]
-  itemPlan: Partial<Record<Exclude<ItemType, 'sql'>, number>> // how many items of each type to write
+  /** How many items to write: a knowledge type, or `instrument:<id>` for instrument items. */
+  itemPlan: Partial<Record<KnowledgeItemType | InstrumentPlanKey, number>>
 }
-export interface PackOutline { title: string; subtitle: string; description: string; icon: string; accent: string; modules: OutlineModule[] }
+export interface OutlineCustomSpec { id: string; title: string; spec: string; grading: CustomInstrument['grading'] }
+export interface PackOutline {
+  title: string
+  subtitle: string
+  description: string
+  icon: string
+  accent: string
+  modules: OutlineModule[]
+  /** Instruments the pack should use, each with a one-line purpose. */
+  instruments: InstrumentUse[]
+  /** Custom instruments to generate when no native instrument fits. */
+  customSpecs: OutlineCustomSpec[]
+}
 
-export type JobKind = 'outline' | 'generate' | 'extend' | 'more-items' | 'regenerate-lesson' | 'verify-sources'
+export type JobKind = 'outline' | 'generate' | 'extend' | 'more-items' | 'regenerate-lesson' | 'verify-sources' | 'instrument'
 export type JobState = 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
 
 export interface StudioStep { key: string; label: string; state: 'pending' | 'running' | 'done' | 'failed'; detail?: string }
@@ -307,6 +370,18 @@ export interface StudioJob {
 export interface FetchedSource { url: string; ok: boolean; title: string; chars: number; error?: string }
 
 export interface ValidationIssue { severity: 'error' | 'warning'; where: string; message: string }
+
+// ───────────────────────── Instrument support types ─────────────────────────
+
+export interface PracticeEntry { id: string; itemId: string; at: string; photoIds: string[]; notes: string; score: number | null; feedbackMd: string }
+
+export interface InstrumentInfo {
+  id: NativeInstrumentId
+  title: string
+  description: string
+  grading: 'computed' | 'compared' | 'judged' | 'self'
+  goodFor: string[]
+}
 
 // ───────────────────────── Private notes ─────────────────────────
 
@@ -351,13 +426,28 @@ export interface StudyApi {
   validatePack(packId: string): Promise<ValidationIssue[]>
 
   // Manual editing (rejects for builtin packs; duplicate first)
-  saveManifest(packId: string, patch: Partial<Pick<PackManifest, 'title' | 'subtitle' | 'description' | 'accent' | 'icon' | 'goal' | 'modules'>>): Promise<Pack>
+  saveManifest(packId: string, patch: Partial<Pick<PackManifest, 'title' | 'subtitle' | 'description' | 'accent' | 'icon' | 'goal' | 'modules' | 'instruments'>>): Promise<Pack>
   saveLesson(packId: string, lesson: PackLesson): Promise<Pack> // upsert by id
   deleteLesson(packId: string, lessonId: string): Promise<Pack>
   saveItem(packId: string, item: PackItem): Promise<Pack> // upsert by id
   deleteItem(packId: string, itemId: string): Promise<Pack>
   saveCheatsheet(packId: string, entries: CheatEntry[]): Promise<Pack>
   createEmptyPack(title: string, goal: PackGoal): Promise<PackSummary>
+
+  // Instruments (see docs/INSTRUMENTS.md)
+  /** Stores a practice photo under private/<packId>/media (png/jpeg/webp, max 8 MB). Never exported. */
+  savePracticePhoto(packId: string, dataUrl: string): Promise<{ id: string }>
+  getPracticePhoto(packId: string, id: string): Promise<string | null> // data URL
+  listPracticeLog(packId: string): Promise<PracticeEntry[]> // newest first
+  saveCustomInstrument(packId: string, inst: CustomInstrument): Promise<Pack>
+  deleteCustomInstrument(packId: string, id: string): Promise<Pack> // rejects while items use it
+  /** Pack Studio writes (or amends) a custom instrument. */
+  generateInstrument(packId: string, spec: string, amendOf?: string): Promise<StudioJob>
+  /** Native instruments with descriptions, for Studio and the editor. */
+  instrumentCatalog(): Promise<InstrumentInfo[]>
+  /** Working state of an item (an unfinished drawing, a custom widget's state). JSON, max 50 KB. Stored in progress/<packId>-scratch.json. */
+  saveItemScratch(packId: string, itemId: string, state: unknown): Promise<void>
+  getItemScratch(packId: string, itemId: string): Promise<unknown | null>
 
   // Progress
   getProgress(packId: string): Promise<PackProgress>
@@ -385,7 +475,8 @@ export interface StudyApi {
   draftOutline(brief: PackBrief): Promise<StudioJob> // returns queued job; outline arrives on the job
   generatePack(brief: PackBrief, outline: PackOutline): Promise<StudioJob> // creates the pack, fills module by module
   extendPack(packId: string, request: string): Promise<StudioJob> // add a module on a new sub-topic
-  moreItems(packId: string, moduleId: string, type: Exclude<ItemType, 'sql'>, count: number, focus: string): Promise<StudioJob>
+  /** type: a knowledge item type, or `instrument:<id>` for items of an instrument the pack uses. */
+  moreItems(packId: string, moduleId: string, type: KnowledgeItemType | InstrumentPlanKey, count: number, focus: string): Promise<StudioJob>
   regenerateLesson(packId: string, lessonId: string, instruction: string): Promise<StudioJob>
   verifySources(packId: string): Promise<StudioJob> // re-fetch every source url, update reachable flags
   listJobs(): Promise<StudioJob[]>

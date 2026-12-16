@@ -1,7 +1,7 @@
 import { AlertTriangle, ArrowRight, CalendarClock, GraduationCap, RotateCcw, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Pack, PackProgress } from '../../../../shared/pack'
-import { TYPE_SHORT } from '../../components/items/itemMeta'
+import { itemTypeShort } from '../../components/items/itemMeta'
 import { onActivatable, useKeys } from '../../components/items/shared'
 import { errMsg } from '../../lib/format'
 import { navigate, paths } from '../../lib/router'
@@ -159,7 +159,7 @@ export function Review({ pack }: { pack: Pack }): JSX.Element {
   const typeCounts = new Map<string, number>()
   due.forEach((id) => {
     const it = pack.items.find((i) => i.id === id)
-    if (it) typeCounts.set(TYPE_SHORT[it.type], (typeCounts.get(TYPE_SHORT[it.type]) ?? 0) + 1)
+    if (it) typeCounts.set(itemTypeShort(it, pack), (typeCounts.get(itemTypeShort(it, pack)) ?? 0) + 1)
   })
   const days = dueByDay(progress.data, validIds)
   const nextDue = nextDueText(progress.data, validIds)
