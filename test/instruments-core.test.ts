@@ -16,6 +16,7 @@ import { createEmptyPack, deleteCustomInstrument, loadPack, parseImportedPack, s
 import { appendPracticeEntry, getItemScratch, getPracticePhoto, listPracticeLog, savePracticePhoto, saveItemScratch, PHOTO_MAX_BYTES } from '../src/main/study/practice'
 import { validateCustomInstrument, validateItems, validateOutline, validatePackData } from '../src/main/study/validate'
 import { catalog, getInstrument } from '../src/main/instruments'
+import { registerInstrument, unregisterInstrumentForTests } from '../src/main/instruments/registry'
 import { judgeWithRubric } from '../src/main/instruments/judge'
 import { CUSTOM_STARTER_HTML } from '../src/renderer/src/instruments/custom/starter'
 import { makePack } from './fixtures/core/factory'
@@ -134,10 +135,10 @@ describe('registry and answer() dispatch', () => {
     const pack = await freshPack()
     const id = pack.manifest.id
     const p = loadPack(id)
-    p.items.push({ ...numericItem('c1'), instrument: 'code', config: {} })
+    p.items.push({ ...numericItem('c1'), instrument: 'zither' as never, config: {} })
     writePack(p) // bypasses saveItem validation, as a pack from a newer app would
-    const o: GradeOutcome = await answer(id, 'c1', { type: 'instrument', instrument: 'code', submission: {} })
-    expect(o.error).toMatch(/"code" instrument.*does not have/)
+    const o: GradeOutcome = await answer(id, 'c1', { type: 'instrument', instrument: 'zither' as never, submission: {} })
+    expect(o.error).toMatch(/"zither" instrument.*does not have/)
     expect(o.pass).toBe(false)
     expect((await handlers.getProgress(id)).items['c1']).toBeUndefined()
   })
@@ -202,7 +203,9 @@ describe('validation of instrument items', () => {
   it('drops items with a bad config, an unknown or unavailable instrument, sql, or no prompt', () => {
     expect(run(entry({ config: { answer: 'x' } })).ok).toHaveLength(0)
     expect(run(entry({ instrument: 'bogus' })).issues[0].message).toMatch(/unknown instrument/)
-    expect(run(entry({ instrument: 'code', config: {} })).issues[0].message).toMatch(/not available in this version/)
+    const removed = unregisterInstrumentForTests('code') // simulate a build without the code instrument
+    try { expect(run(entry({ instrument: 'code', config: {} })).issues[0].message).toMatch(/not available in this version/) }
+    finally { if (removed) registerInstrument(removed) }
     expect(run(entry({ instrument: 'sql' })).issues[0].message).toMatch(/type "sql"/)
     expect(run(entry({ promptMd: '' })).ok).toHaveLength(0)
   })

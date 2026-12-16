@@ -1,7 +1,7 @@
 // Renderer half of the canvas instrument. Components are lazy; the pure code is in src/shared/canvas.ts.
 import { lazy } from 'react'
 import type { CanvasConfig } from '../../../../shared/instruments'
-import { gradeCanvasStrokes, validateCanvasConfig } from '../../../../shared/canvas'
+import { gradeCanvasStrokes, selfTestCanvas, validateCanvasConfig } from '../../../../shared/canvas'
 import type { RendererInstrument } from '../registry'
 import './canvas.css'
 
@@ -15,6 +15,11 @@ export const canvas: RendererInstrument = {
   Editor: lazy(() => import('./Editor').then((m) => ({ default: m.CanvasEditor }))),
   defaultConfig: (): CanvasConfig => ({ grid: { kind: 'square', rows: [3, 3, 3] }, task: 'trace', snap: 'dots' }),
   checkConfig: (config) => validateCanvasConfig(config, 'config').issues,
+  async authoringCheck(config) {
+    const cfg = validateCanvasConfig(config, 'config').ok
+    if (!cfg) return []
+    return selfTestCanvas(cfg).checks.filter((c) => !c.ok).map((c) => c.text)
+  },
   mockGrade(item, submission, selfScore) {
     const cfg = validateCanvasConfig(item.config, item.id).ok
     const strokes = (submission as { strokes?: unknown } | null)?.strokes
@@ -24,7 +29,7 @@ export const canvas: RendererInstrument = {
       return { score, gradedBy: 'self', feedbackMd: 'Preview: in the app, a free drawing is judged against the rubric from a picture by the AI engine, or rated by you.', detail: { task: 'free', strokes } }
     }
     const g = gradeCanvasStrokes(cfg, strokes as CanvasConfig['given'] & object)
-    return { score: g.score, feedbackMd: g.feedbackMd, detail: g.detail, gradedBy: 'auto' }
+    return { score: g.score, pass: g.pass, feedbackMd: g.feedbackMd, detail: g.detail, gradedBy: 'auto' }
   },
   sampleSubmission: (item) => {
     const cfg = item.config as CanvasConfig

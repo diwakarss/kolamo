@@ -95,7 +95,7 @@ Watch the diamond being drawn on its grid, one line at a time.
     ],
     bodyMd: `The simplest patterns join dots with straight lines. On a 3 by 3 grid you can already make a square frame, a diamond joining the middle dots of the four sides, and a cross. Put the square and the diamond together and you get an envelope shape.
 
-The app compares your drawing with the reference by overlap, so the order and direction of your strokes do not matter, only where the lines end up. A good order still helps you remember a pattern: finish one shape before starting the next, and keep moving in one direction (clockwise or anticlockwise).
+The app compares your drawing with the reference line by line, so the order and direction of your strokes do not matter, only where the lines end up. A good order still helps you remember a pattern: finish one shape before starting the next, and keep moving in one direction (clockwise or anticlockwise).
 
 ## Stroke order
 
@@ -165,7 +165,7 @@ Four dots, four loops. Neighbouring loops touch at the point halfway between the
 
 ## How the app checks loops
 
-Besides the overlap score, the app counts which dots lie inside a closed line. If a dot you should have gone around is left outside, the feedback says so ("2 dots are not enclosed"). A line whose two ends meet counts as closed, so a freehand circle that is nearly shut still works.`
+Besides the score, the app counts which dots lie inside a closed line. If a dot you should have gone around is left outside, the feedback says so ("2 dots are not enclosed"). A line whose two ends meet counts as closed, so a freehand circle that is nearly shut still works.`
   },
   {
     id: 'one-loop-many-dots',
@@ -178,7 +178,7 @@ Besides the overlap score, the app counts which dots lie inside a closed line. I
       'A single closed line can enclose a whole group of dots.',
       'Keep the loop about half a step outside the outermost dots.',
       'Round shapes need more points than straight ones: four points make a diamond-like ring, eight an even circle.',
-      'A freehand loop is judged by overlap, so a small wobble does not matter.'
+      'A freehand loop is judged by how close your line stays to the pattern, so a small wobble does not matter.'
     ],
     bodyMd: `A loop can go around several dots at once. Around three dots in a row it is a pill shape; around a plus shape of five dots it is a rounded diamond; around a 3 by 3 block it is a rounded square.
 
@@ -192,7 +192,7 @@ Imagine the group of dots and put points half a step outside it. For the five do
 
 ## Measuring yourself
 
-With the pen set to *free* you can draw the ring in one go. The overlap score is forgiving about small wobbles, but the enclosed-dot check is strict: every dot the reference ring goes around must be inside yours. If your ring cuts across a dot, the feedback tells you how many dots were left out.`
+With the pen set to *free* you can draw the ring in one go. The score is forgiving about small wobbles, but the enclosed-dot check is strict: every dot the reference ring goes around must be inside yours. If your ring cuts across a dot, the feedback tells you how many dots were left out.`
   },
   {
     id: 'mirror-and-turn',
@@ -411,6 +411,6 @@ export const CHEATSHEET = [
   { section: 'Drawing', term: 'Snap to dots', meaningMd: 'The pen jumps from dot to dot. Keyboard: arrow keys move a cursor, Enter starts a stroke and adds points, Escape ends it.' },
   { section: 'Drawing', term: 'Snap to the points between', meaningMd: 'The pen also lands on midpoints and half steps near the dots, used for loops around dots.' },
   { section: 'Loops', term: 'Enclosed dot', meaningMd: 'A dot that lies inside a closed line. A line whose ends meet counts as closed.' },
-  { section: 'Scoring', term: 'Overlap score', meaningMd: 'Both drawings are rasterised and thickened a little; the score is the shared area divided by the combined area. Pass is 75% unless the exercise says otherwise.' },
+  { section: 'Scoring', term: 'Drawing score', meaningMd: 'Two numbers: how much of the pattern you drew, and how much of what you drew is on the pattern (a point counts as on it when it is within a fifth to a quarter of a dot spacing of the other line). The score is the lower of the two. Pass is 90% when you join dots, 80% with midpoints and half steps, and 70% with a free pen, unless the exercise says otherwise.' },
   { section: 'Symmetry', term: 'Mirror and turn', meaningMd: 'Mirror left to right, mirror top to bottom, half-turn (180 degrees) and quarter-turn (90 degrees), all about the centre of the grid.' }
 ]

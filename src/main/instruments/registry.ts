@@ -45,6 +45,13 @@ export function registerInstrument(i: MainInstrument): void {
   instruments.set(i.id, i)
 }
 
+/** Test only: lets a test simulate a build that lacks an instrument. Returns the removed entry so it can be put back. */
+export function unregisterInstrumentForTests(id: string): MainInstrument | undefined {
+  const i = instruments.get(id)
+  instruments.delete(id)
+  return i
+}
+
 export function getInstrument(id: string): MainInstrument | undefined {
   return instruments.get(id)
 }

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { CanvasConfig, CanvasGrid, Stroke } from '../src/shared/instruments'
 import type { GradeOutcome, InstrumentItem } from '../src/shared/pack'
 import {
-  compareStrokes, cursorPoints, diamondRows, dotReport, enclosedDots, gradeCanvasStrokes, gridDots, gridExtent, iou, nextHintStep, onSnapPoints, rasterize,
+  compareStrokes, cursorPoints, diamondRows, dotReport, enclosedDots, defaultPassScore, gradeCanvasStrokes, gridDots, gridExtent, iou, matchRuns, passScoreOf, TOLERANCE_UNITS, nextHintStep, onSnapPoints, rasterize,
   selfTestCanvas, smoothPolyline, snapPoint, stepCursor, strokeLength, strokePolyline, symmetryCopies, symmetryScore, thinPoints, transformPoint, truncatePolyline,
   validateCanvasConfig, visitedDots, type Pt
 } from '../src/shared/canvas'
@@ -175,7 +175,7 @@ describe('canvas geometry: rasterising and overlap', () => {
     expect(free.shift[0]).toBeCloseTo(-0.3, 0)
     expect(free.shift[1]).toBeCloseTo(0.2, 0)
     // more than half a unit off is out of reach
-    expect(compareStrokes(sq3, ref, wobble(ref, 0.02, 7, [0.9, 0]), { allowShift: true }).score).toBeLessThan(0.7)
+    expect(compareStrokes(sq3, [seg([0, 0], [2, 0])], wobble([seg([0, 0], [2, 0])], 0.02, 7, [0, 0.9]), { allowShift: true }).score).toBeLessThan(0.3)
   })
   it('says which part is missing and which is extra', () => {
     const rows: CanvasGrid = { kind: 'square', rows: [5, 5, 5, 5, 5] }
@@ -185,6 +185,66 @@ describe('canvas geometry: rasterising and overlap', () => {
     expect(c.hints.join(' ')).toMatch(/lower-left part of the pattern is missing/)
     const extra = compareStrokes(rows, [full[0]], [full[0], seg([0, 4], [4, 4])])
     expect(extra.hints.join(' ')).toMatch(/extra drawing in the lower/)
+  })
+})
+
+describe('canvas scoring: one set of per-point matches tells the whole story', () => {
+  const ref: Stroke[] = [closed([0, 0], [2, 0], [2, 2], [0, 2]), closed([1, 0], [2, 1], [1, 2], [0, 1])]
+  const share = (runs: { points: Pt[]; hit: boolean }[], hit: boolean): number => {
+    let on = 0
+    let all = 0
+    for (const r of runs) for (let i = 1; i < r.points.length; i++) { const l = Math.hypot(r.points[i][0] - r.points[i - 1][0], r.points[i][1] - r.points[i - 1][1]); all += l; if (r.hit === hit) on += l }
+    return on / all
+  }
+  it('the coloured runs give the same recall and precision as the score (within the sampling step)', () => {
+    for (const [snap, seed] of [['free', 3], ['free', 9], ['between', 4]] as const) {
+      const drawn = wobble(ref, 0.09, seed, [0.12, -0.08])
+      const c = compareStrokes(sq3, ref, drawn, { snap })
+      const m = matchRuns(sq3, ref, drawn, { tolerance: c.tolerance, shift: c.shift })
+      expect(share(m.pattern, true)).toBeCloseTo(c.recall, 1)
+      expect(share(m.drawn, true)).toBeCloseTo(c.precision, 1)
+      expect(c.score).toBeCloseTo(Math.min(c.recall, c.precision), 10)
+    }
+  })
+  it('a mostly matching drawing cannot show a low score: partial drawings say what is missing and keep precision high', () => {
+    const half = [ref[0]]
+    const c = compareStrokes(sq3, ref, half, { snap: 'dots' })
+    expect(c.precision).toBeGreaterThan(0.95)
+    expect(c.recall).toBeGreaterThan(0.4)
+    expect(c.recall).toBeLessThan(0.8)
+    expect(c.score).toBeCloseTo(c.recall, 10)
+    const m = matchRuns(sq3, ref, half, { tolerance: c.tolerance })
+    expect(share(m.drawn, true)).toBeGreaterThan(0.95) // all of what was drawn is green ...
+    expect(share(m.pattern, false)).toBeGreaterThan(0.2) // ... and the pattern shows what is still missing
+  })
+  it('scribbling over the pattern is not a pass: precision pulls the score down', () => {
+    const scribble = [...ref, seg([0, 0], [2, 2]), seg([2, 0], [0, 2]), seg([0, 1], [2, 1]), seg([1, 0], [1, 2])]
+    const c = compareStrokes(sq3, ref, scribble, { snap: 'dots' })
+    expect(c.recall).toBeGreaterThan(0.95)
+    expect(c.precision).toBeLessThan(0.8)
+    expect(c.score).toBeLessThan(0.8)
+  })
+  it('default pass marks: dot-snapped tasks are stricter than a free pen', () => {
+    expect(defaultPassScore('dots')).toBe(0.9)
+    expect(defaultPassScore('between')).toBe(0.8)
+    expect(defaultPassScore('free')).toBe(0.75)
+    expect(defaultPassScore(undefined)).toBe(0.9)
+    expect(passScoreOf({ snap: 'free' })).toBe(0.75)
+    expect(passScoreOf({ snap: 'free', passScore: 0.5 })).toBe(0.5)
+    expect(TOLERANCE_UNITS.dots).toBeLessThan(TOLERANCE_UNITS.free)
+  })
+  it('simulated freehand mouse input: careful and ordinary hands pass a free-pen trace, wild ones are mostly refused, wrong patterns never pass', () => {
+    const cfg: CanvasConfig = { grid: sq3, task: 'trace', snap: 'free', reference: ref }
+    const rate = (sd: number, off: number): number => {
+      let pass = 0
+      for (let seed = 1; seed <= 30; seed++) if (gradeCanvasStrokes(cfg, wobble(ref, sd, seed, [off * Math.cos(seed), off * Math.sin(seed)])).pass) pass++
+      return pass / 30
+    }
+    expect(rate(0.08, 0.1)).toBeGreaterThanOrEqual(0.95)
+    expect(rate(0.2, 0.2)).toBeGreaterThanOrEqual(0.8)
+    expect(rate(0.9, 0.3)).toBeLessThan(0.6)
+    expect(gradeCanvasStrokes(cfg, [seg([0, 0], [2, 2]), seg([2, 0], [0, 2])]).pass).toBe(false)
+    expect(gradeCanvasStrokes(cfg, [ref[1]]).pass).toBe(false)
   })
 })
 
@@ -346,7 +406,7 @@ describe('canvas grader (trace, reproduce, complete)', () => {
     expect(o.score).toBeGreaterThan(0.99)
     expect(o.pass).toBe(true)
     expect(o.gradedBy).toBe('auto')
-    expect(o.feedbackMd).toMatch(/covers 100% of the pattern/)
+    expect(o.feedbackMd).toMatch(/you drew 100% of the pattern/)
     expect(o.feedbackMd).toMatch(/Symmetry \(quarter-turn/)
     expect((o.detail as { symmetry: { score: number } }).symmetry.score).toBeGreaterThan(0.98)
   })
@@ -372,8 +432,14 @@ describe('canvas grader (trace, reproduce, complete)', () => {
     expect(wrong.pass).toBe(false)
   })
   it('honours passScore', async () => {
-    const { packId } = await setup(mk('c3', { ...cfg, passScore: 1 }))
-    expect((await run(packId, 'c3', { strokes: wobble(REF, 0.05, 3) })).pass).toBe(false)
+    const half = [REF[0]]
+    const strict = await setup(mk('c3', { ...cfg, passScore: 1 }))
+    expect((await run(strict.packId, 'c3', { strokes: half })).pass).toBe(false)
+    const lenient = await setup(mk('c5', { ...cfg, passScore: 0.3 }))
+    const o = await run(lenient.packId, 'c5', { strokes: half })
+    expect(o.score).toBeLessThan(0.9)
+    expect(o.pass).toBe(true) // the config's pass mark, not the default
+    expect((o.detail as { passScore: number }).passScore).toBe(0.3)
   })
   it('complete tasks add the locked given strokes to the drawing', async () => {
     const c: CanvasConfig = { grid: sq3, task: 'complete', snap: 'dots', reference: REF, given: [REF[0]] }
@@ -457,5 +523,17 @@ describe('canvas prompt guide and fake engine', () => {
   })
   it('the fake engine entry is a valid config', () => {
     expect(canvas.validateConfig(FAKE_INSTRUMENT_ITEMS.canvas(1).config, 'fake').ok).not.toBeNull()
+  })
+})
+
+describe('canvas: the editor asks before saving an item that fails its own self-test', () => {
+  it('authoringCheck is empty for a sound item and lists problems when the reference cannot pass itself or the given part already passes', async () => {
+    const { canvas: rc } = await import('../src/renderer/src/instruments/canvas')
+    const sound: CanvasConfig = { grid: sq3, task: 'trace', snap: 'dots', reference: REF }
+    expect(await rc.authoringCheck!(sound)).toEqual([])
+    const giving: CanvasConfig = { grid: sq3, task: 'complete', snap: 'dots', reference: REF, given: REF }
+    const problems = await rc.authoringCheck!(giving)
+    expect(problems.join(' ')).toMatch(/already scores|passes/)
+    expect(await rc.authoringCheck!({ grid: sq3, task: 'trace', snap: 'dots', reference: [] })).toEqual([]) // an invalid config is the validator's job
   })
 })

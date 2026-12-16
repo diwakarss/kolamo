@@ -15,7 +15,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  compareStrokes, enclosedDots, gradeCanvasStrokes, gridDots, onSnapPoints, selfTestCanvas, strokePolyline, symmetryScore, transformPoint, validateCanvasConfig, visitedDots
+  compareStrokes, enclosedDots, gradeCanvasStrokes, gridDots, onSnapPoints, passScoreOf, selfTestCanvas, strokePolyline, symmetryScore, transformPoint, validateCanvasConfig, visitedDots
 } from '../src/shared/canvas.ts'
 import { CHEATSHEET, KNOWLEDGE_ITEMS, LESSONS, MODULES, PRACTICE_LOG_ITEMS, SOURCES } from './kolam-pack-content.mjs'
 
@@ -96,13 +96,13 @@ export const CANVAS_ITEMS = [
   { ...LINES('dl-star-complete', 'star-8', 'complete', { given: [0, 1] }), moduleId: 'dots-and-lines', lessonId: 'nested-shapes', difficulty: 'basic', title: 'Complete the eight-spoke star', promptMd: 'The vertical and horizontal lines are drawn and locked. Add the **two diagonals** to finish the eight-spoke star.' },
   { ...LINES('dl-nested-squares', 'nested-squares', 'reproduce'), moduleId: 'dots-and-lines', lessonId: 'nested-shapes', difficulty: 'intermediate', title: 'Draw the nested squares', promptMd: 'On the 4 by 4 grid draw a **square round the outside** and a **small square** joining the four middle dots.' },
   { ...LINES('dl-zigzag', 'zigzag', 'reproduce'), moduleId: 'dots-and-lines', lessonId: 'nested-shapes', difficulty: 'intermediate', title: 'Draw the zigzag', promptMd: 'Draw the zigzag: from the bottom-left dot up to the second dot of the top row, down to the third dot of the bottom row, and up to the top-right dot.' },
-  { ...LINES('dl-diamond-outline-complete', 'diamond-outline', 'complete', { given: [0], passScore: 0.9 }), moduleId: 'dots-and-lines', lessonId: 'nested-shapes', difficulty: 'intermediate', title: 'Add the inner diamond', promptMd: 'The big diamond is locked. Draw the **inner diamond** that joins the four dots next to the centre dot.' },
+  { ...LINES('dl-diamond-outline-complete', 'diamond-outline', 'complete', { given: [0] }), moduleId: 'dots-and-lines', lessonId: 'nested-shapes', difficulty: 'intermediate', title: 'Add the inner diamond', promptMd: 'The big diamond is locked. Draw the **inner diamond** that joins the four dots next to the centre dot.' },
   // Loops around dots
-  { id: 'lp-ring-plus', design: 'ring-plus', task: 'trace', snap: 'free', passScore: 0.65, moduleId: 'loops-around-dots', lessonId: 'one-loop-many-dots', difficulty: 'intermediate', title: 'Trace a ring round five dots', promptMd: 'Trace the **ring** that goes round all five dots. Draw it freehand in one movement; bring the end back to the start.' },
-  { id: 'lp-pill-row', design: 'pill-row', task: 'trace', snap: 'free', passScore: 0.65, moduleId: 'loops-around-dots', lessonId: 'one-loop-many-dots', difficulty: 'intermediate', title: 'Trace a loop round a row', promptMd: 'Trace the **pill-shaped loop** round the three dots.' },
+  { id: 'lp-ring-plus', design: 'ring-plus', task: 'trace', snap: 'free', moduleId: 'loops-around-dots', lessonId: 'one-loop-many-dots', difficulty: 'intermediate', title: 'Trace a ring round five dots', promptMd: 'Trace the **ring** that goes round all five dots. Draw it freehand in one movement; bring the end back to the start.' },
+  { id: 'lp-pill-row', design: 'pill-row', task: 'trace', snap: 'free', moduleId: 'loops-around-dots', lessonId: 'one-loop-many-dots', difficulty: 'intermediate', title: 'Trace a loop round a row', promptMd: 'Trace the **pill-shaped loop** round the three dots.' },
   { id: 'lp-four-loops-reproduce', design: 'four-loops', task: 'reproduce', snap: 'between', moduleId: 'loops-around-dots', lessonId: 'going-around-a-dot', difficulty: 'intermediate', title: 'One loop round each of four dots', promptMd: 'Draw **a small loop round each of the four dots**. Choose "snap to the points between" and tap the points half a step above, right, below and left of a dot; the smooth-curve button rounds the corners.' },
   { id: 'lp-four-loops-complete', design: 'four-loops', task: 'complete', snap: 'between', given: [0, 1], moduleId: 'loops-around-dots', lessonId: 'going-around-a-dot', difficulty: 'intermediate', title: 'Finish the four loops', promptMd: 'Two loops are drawn and locked. Add **loops round the other two dots**.' },
-  { id: 'lp-ring-3x3', design: 'ring-3x3', task: 'trace', snap: 'free', passScore: 0.65, moduleId: 'loops-around-dots', lessonId: 'one-loop-many-dots', difficulty: 'intermediate', title: 'Trace a ring round nine dots', promptMd: 'Trace the rounded ring that encloses **all nine dots**.' },
+  { id: 'lp-ring-3x3', design: 'ring-3x3', task: 'trace', snap: 'free', moduleId: 'loops-around-dots', lessonId: 'one-loop-many-dots', difficulty: 'intermediate', title: 'Trace a ring round nine dots', promptMd: 'Trace the rounded ring that encloses **all nine dots**.' },
   { id: 'lp-ring-diamond', design: 'ring-diamond-5', task: 'reproduce', snap: 'free', passScore: 0.6, moduleId: 'loops-around-dots', lessonId: 'one-loop-many-dots', difficulty: 'advanced', title: 'A ring round the whole diamond', promptMd: 'Draw one closed line that goes round **all 13 dots** of the diamond without touching the outer dots. The feedback tells you how many dots are left outside.' },
   // Symmetry
   { id: 'sy-tent', design: 'tent', task: 'trace', snap: 'dots', symmetry: 'mirror-v', moduleId: 'symmetry', lessonId: 'mirror-and-turn', difficulty: 'basic', title: 'Trace the tent', promptMd: 'Trace the **tent**: a triangle with its point at the top. The left and right halves should match.' },
@@ -200,7 +200,7 @@ export function verifyItem(spec) {
   if (spec.task === 'complete') {
     const alone = compareStrokes(cfg.grid, cfg.reference, cfg.given, { allowShift: false }).score
     facts.push(`given alone ${(alone * 100).toFixed(0)}%`)
-    if (alone >= (cfg.passScore ?? 0.75) - 0.08) problems.push(`${spec.id}: the given part alone scores ${(alone * 100).toFixed(0)}%, too close to the pass mark`)
+    if (alone >= passScoreOf(cfg) - 0.08) problems.push(`${spec.id}: the given part alone scores ${(alone * 100).toFixed(0)}%, too close to the pass mark`)
   }
   if (spec.task !== 'complete') {
     // a careful freehand copy passes, a different design fails
@@ -246,7 +246,7 @@ const CAPTIONS = {
 
 export function buildPack() {
   const instruments = [
-    { id: 'canvas', purpose: 'Draw patterns on a dot grid: stroke-by-stroke playback in lessons, then trace, reproduce and complete exercises scored by overlap, with a separate symmetry measure.' },
+    { id: 'canvas', purpose: 'Draw patterns on a dot grid: stroke-by-stroke playback in lessons, then trace, reproduce and complete exercises scored by how much of the pattern you drew and how much of your drawing is on it, with a separate symmetry measure.' },
     { id: 'practice-log', purpose: 'Draw on paper or another real surface and record it with a note and an optional photo, judged against a short rubric.' }
   ]
   const manifest = {
@@ -255,7 +255,7 @@ export function buildPack() {
     title: 'Kolam: first patterns',
     subtitle: 'A starter pack of simple geometric patterns on dot grids',
     description:
-      'A starter pack, not a course in traditional kolam. It uses dot grids to practise joining dots with straight lines, going around dots with loops, and making patterns symmetric, with stroke-by-stroke playback and drawing exercises that are scored by overlap. Every pattern is a simple geometric design whose coordinates were checked by program. The pack was not written by a kolam practitioner and its lessons are marked unverified; traditional designs should be added by someone who knows them, using the pack editor\'s draw-to-author feature.',
+      'A starter pack, not a course in traditional kolam. It uses dot grids to practise joining dots with straight lines, going around dots with loops, and making patterns symmetric, with stroke-by-stroke playback and drawing exercises that are scored by how closely your lines follow the pattern. Every pattern is a simple geometric design whose coordinates were checked by program. The pack was not written by a kolam practitioner and its lessons are marked unverified; traditional designs should be added by someone who knows them, using the pack editor\'s draw-to-author feature.',
     goal: 'skill',
     origin: 'builtin',
     capabilities: [],

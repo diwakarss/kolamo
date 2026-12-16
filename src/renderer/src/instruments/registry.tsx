@@ -26,7 +26,7 @@ export interface EditorProps<C = unknown> { pack: Pack; config: C; onChange(conf
 export interface ResultProps { item: InstrumentItem; outcome: GradeOutcome }
 
 /** What the browser preview (mock) grading returns; the real app uses the main-process grader. */
-export interface MockGrade { score: number; feedbackMd: string; points?: PointVerdict[]; detail?: unknown; gradedBy: 'auto' | 'ai' | 'self' }
+export interface MockGrade { score: number; /** Overrides the 0.7 pass mark (as GradeCore.pass does in the app). */ pass?: boolean; feedbackMd: string; points?: PointVerdict[]; detail?: unknown; gradedBy: 'auto' | 'ai' | 'self' }
 
 export interface RendererInstrument {
   id: NativeInstrumentId
@@ -41,6 +41,12 @@ export interface RendererInstrument {
   defaultConfig(): unknown
   /** Live check of an item's config in the editor (pure; the same rules the main-process validator applies). Errors block saving. */
   checkConfig?(config: unknown): ValidationIssue[]
+  /**
+   * Authoring self-test run when the author saves an item: does the item pass its own check (a code solution against
+   * its tests, a drawn reference against itself)? Returns the problems found, empty when it is sound. The editor asks
+   * "Save anyway?" when there are any; it never blocks silently. May be slow (runs code), so it is only called on save.
+   */
+  authoringCheck?(config: unknown): Promise<string[]>
   /** "10 quick questions" includes this instrument's items. Only for instruments that are computed and fast. Default false. */
   quick?: boolean
   /** Browser-preview grading (src/renderer/src/mock). Pure and synchronous. Without it the mock grades by completion. */

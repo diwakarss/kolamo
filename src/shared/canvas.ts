@@ -14,8 +14,15 @@ export const CELLS_PER_UNIT = 8
 export const RASTER_MARGIN = 2
 export const MAX_TRANSLATION_UNITS = 0.5
 /** Tolerance: every stroke is grown by this many cells (1/8 unit each) before comparing. */
-export const DILATION_CELLS = 1
-export const DEFAULT_PASS_SCORE = 0.75
+/** Samples along a line for the comparison, in grid units. */
+export const SAMPLE_STEP = 1 / 16
+/** How close (grid units) a point must be to the other line to count as matched: tighter when the dots hold the pen on the pattern. */
+export const TOLERANCE_UNITS: Record<SnapMode, number> = { dots: 0.2, between: 0.2, free: 0.25 }
+/** Default pass marks by snap mode: dot-snapped drawings are exact, a free pen is a hand. */
+export const DEFAULT_PASS_SCORES: Record<SnapMode, number> = { dots: 0.9, between: 0.8, free: 0.75 }
+export const defaultPassScore = (snap: SnapMode | undefined): number => DEFAULT_PASS_SCORES[snap ?? 'dots']
+/** The pass mark of a canvas config: its own `passScore`, else the default for its snap mode. */
+export const passScoreOf = (cfg: { passScore?: number; snap?: SnapMode }): number => cfg.passScore ?? defaultPassScore(cfg.snap)
 export const MAX_GRID_ROWS = 15
 export const MAX_DOTS_PER_ROW = 15
 export const MAX_STROKES = 200
@@ -228,7 +235,6 @@ function newCoverage(grid: CanvasGrid | undefined): Coverage {
   return { w, h, originX: -RASTER_MARGIN, originY: -RASTER_MARGIN, data: new Uint8Array(w * h) }
 }
 
-const cellOf = (c: Coverage, p: Pt): [number, number] => [Math.floor((p[0] - c.originX) * CELLS_PER_UNIT), Math.floor((p[1] - c.originY) * CELLS_PER_UNIT)]
 
 function mark(c: Coverage, p: Pt): void {
   // Mark every cell within half a cell of the point, so the line is about two cells wide whatever its phase on the grid.
@@ -423,14 +429,16 @@ export function dotReport(grid: CanvasGrid | undefined, strokes: Stroke[]): DotR
 export interface QuadrantInfo { name: string; refCells: number; missing: number; subCells: number; extra: number }
 
 export interface CompareResult {
-  /** Overlap score 0..1 (intersection over union of the dilated coverage, best of the allowed small translations). */
+  /** The score, 0..1: the LOWER of `recall` and `precision` (best of the allowed small translations). */
   score: number
-  /** Share of the reference that the drawing covers, 0..1. */
+  /** Share of the reference's length that the drawing is within tolerance of (what you drew of the pattern), 0..1. */
   recall: number
-  /** Share of the drawing that lies on the reference, 0..1. */
+  /** Share of the drawing's length that is within tolerance of the reference (how much of what you drew is on it), 0..1. */
   precision: number
   /** The translation (units) that gave the best score. */
   shift: [number, number]
+  /** How close (grid units) a point of one line must be to the other line to count as matched. */
+  tolerance: number
   /** Plain-language hints: the part that is missing, the part that is extra, dots not enclosed or not touched. */
   hints: string[]
   quadrants: QuadrantInfo[]
@@ -441,69 +449,137 @@ export interface CompareResult {
 
 const QUAD_NAMES = ['upper-left', 'upper-right', 'lower-left', 'lower-right']
 
-function bestShift(ref: Coverage, sub: Coverage, maxCells: number): { dx: number; dy: number; score: number } {
-  let best = { dx: 0, dy: 0, score: iou(ref, sub, 0, 0) }
-  if (maxCells <= 0 || best.score >= 0.999) return best
-  for (let dy = -maxCells; dy <= maxCells; dy++) {
-    for (let dx = -maxCells; dx <= maxCells; dx++) {
-      if (dx === 0 && dy === 0) continue
-      const s = iou(ref, sub, dx, dy)
-      if (s > best.score + 1e-9) best = { dx, dy, score: s }
+// The comparison works on the lines themselves, not on a thickened raster, so the numbers and the colours of the result
+// view come from one set of per-point hits: every stroke is sampled every 1/16 unit, and a sample is "on the pattern"
+// when the other drawing passes within `tolerance` of it. recall = matched share of the pattern's samples (green
+// pattern, red = still missing); precision = matched share of the learner's samples (the rest is extra, amber).
+
+/** Samples of one stroke, every SAMPLE_STEP along its smoothed polyline. */
+export function sampleStroke(s: Stroke): Pt[] {
+  const poly = strokePolyline(s)
+  if (poly.length <= 1) return poly.slice()
+  const out: Pt[] = [poly[0]]
+  for (let i = 1; i < poly.length; i++) {
+    const a = poly[i - 1]
+    const b = poly[i]
+    const n = Math.max(1, Math.ceil(dist(a, b) / SAMPLE_STEP))
+    for (let k = 1; k <= n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n])
+  }
+  return out
+}
+
+const NEAR_RES = 16
+const NEAR_MARGIN = 3
+
+/** A "within tolerance of this drawing" mask at NEAR_RES cells per unit. */
+class NearMask {
+  readonly w: number
+  readonly h: number
+  readonly data: Uint8Array
+  constructor(grid: CanvasGrid | undefined, samples: Pt[][], tol: number) {
+    const e = gridExtent(grid)
+    this.w = Math.ceil((e.w + 2 * NEAR_MARGIN) * NEAR_RES) + 1
+    this.h = Math.ceil((e.h + 2 * NEAR_MARGIN) * NEAR_RES) + 1
+    this.data = new Uint8Array(this.w * this.h)
+    const r = Math.ceil(tol * NEAR_RES)
+    const r2 = (tol * NEAR_RES) * (tol * NEAR_RES)
+    for (const stroke of samples) {
+      for (const p of stroke) {
+        const cx = Math.floor((p[0] + NEAR_MARGIN) * NEAR_RES)
+        const cy = Math.floor((p[1] + NEAR_MARGIN) * NEAR_RES)
+        for (let y = cy - r; y <= cy + r; y++) {
+          if (y < 0 || y >= this.h) continue
+          for (let x = cx - r; x <= cx + r; x++) {
+            if (x < 0 || x >= this.w) continue
+            const ddx = x + 0.5 - (p[0] + NEAR_MARGIN) * NEAR_RES
+            const ddy = y + 0.5 - (p[1] + NEAR_MARGIN) * NEAR_RES
+            if (ddx * ddx + ddy * ddy <= r2) this.data[y * this.w + x] = 1
+          }
+        }
+      }
     }
   }
-  return best
+  has(x: number, y: number): boolean {
+    const cx = Math.floor((x + NEAR_MARGIN) * NEAR_RES)
+    const cy = Math.floor((y + NEAR_MARGIN) * NEAR_RES)
+    return cx >= 0 && cy >= 0 && cx < this.w && cy < this.h && this.data[cy * this.w + cx] === 1
+  }
+}
+
+/** Matches of the pattern against a drawing moved by `shift`. `refHit[i][k]` is sample k of reference stroke i; `subHit` likewise (positions are the unmoved ones). */
+class Matcher {
+  readonly nearRef: NearMask
+  readonly nearSub: NearMask
+  readonly ref: Pt[][]
+  readonly sub: Pt[][]
+  constructor(grid: CanvasGrid | undefined, ref: Pt[][], sub: Pt[][], tol: number) {
+    this.ref = ref
+    this.sub = sub
+    this.nearRef = new NearMask(grid, ref, tol)
+    this.nearSub = new NearMask(grid, sub, tol)
+  }
+  refHit(p: Pt, s: [number, number]): boolean { return this.nearSub.has(p[0] - s[0], p[1] - s[1]) }
+  subHit(p: Pt, s: [number, number]): boolean { return this.nearRef.has(p[0] + s[0], p[1] + s[1]) }
+  rates(s: [number, number]): { recall: number; precision: number } {
+    let rn = 0, rh = 0, sn = 0, sh = 0
+    for (const st of this.ref) for (const p of st) { rn++; if (this.refHit(p, s)) rh++ }
+    for (const st of this.sub) for (const p of st) { sn++; if (this.subHit(p, s)) sh++ }
+    return { recall: rn ? rh / rn : 0, precision: sn ? sh / sn : 0 }
+  }
 }
 
 /** Shift every point of the strokes. */
 export const shiftStrokes = (strokes: Stroke[], dx: number, dy: number): Stroke[] => strokes.map((s) => ({ ...s, points: s.points.map((p) => [p[0] + dx, p[1] + dy] as Pt) }))
 
-/**
- * Compare a drawing with the reference. `allowShift` lets the drawing move up to half a unit before scoring (used when
- * the pen is free; with snapping the dots anchor the drawing so shifting is off). Pure and deterministic.
- */
-export function compareStrokes(grid: CanvasGrid | undefined, reference: Stroke[], submission: Stroke[], opts: { allowShift?: boolean } = {}): CompareResult {
-  const refRaw = rasterize(reference, grid, 0)
-  const subRaw = rasterize(submission, grid, 0)
-  const empty = countCells(subRaw) === 0 || countCells(refRaw) === 0
-  const base: CompareResult = { score: 0, recall: 0, precision: 0, shift: [0, 0], hints: [], quadrants: [], empty, enclosedMissing: 0, visitedMissing: 0 }
+export interface CompareOpts {
+  /** Let the drawing move up to half a unit before scoring (a free pen). Default: true when `snap` is 'free'. */
+  allowShift?: boolean
+  /** Decides the default tolerance (and the default for allowShift). Default 'dots', or 'free' when allowShift is set. */
+  snap?: SnapMode
+  /** Overrides the tolerance (units). */
+  tolerance?: number
+}
+
+const optSnap = (o: CompareOpts): SnapMode => o.snap ?? (o.allowShift ? 'free' : 'dots')
+
+/** Compare a drawing with the reference. Pure and deterministic. */
+export function compareStrokes(grid: CanvasGrid | undefined, reference: Stroke[], submission: Stroke[], opts: CompareOpts = {}): CompareResult {
+  const snap = optSnap(opts)
+  const tolerance = opts.tolerance ?? TOLERANCE_UNITS[snap]
+  const allowShift = opts.allowShift ?? snap === 'free'
+  const refS = reference.map(sampleStroke).filter((s) => s.length)
+  const subS = submission.map(sampleStroke).filter((s) => s.length)
+  const empty = subS.length === 0 || refS.length === 0
+  const base: CompareResult = { score: 0, recall: 0, precision: 0, shift: [0, 0], tolerance, hints: [], quadrants: [], empty, enclosedMissing: 0, visitedMissing: 0 }
   if (empty) return base
-  const ref = dilate(refRaw, DILATION_CELLS)
-  const sub = dilate(subRaw, DILATION_CELLS)
-  const maxCells = opts.allowShift ? Math.round(MAX_TRANSLATION_UNITS * CELLS_PER_UNIT) : 0
-  const b = bestShift(ref, sub, maxCells)
-  const inter = intersectionShifted(ref, sub, b.dx, b.dy)
-  const nRef = countCells(ref)
-  const nSub = countCells(sub)
-  const shift: [number, number] = [b.dx / CELLS_PER_UNIT, b.dy / CELLS_PER_UNIT]
-  // Quadrants relative to the grid centre, for hints.
-  const [cx, cy] = gridCentre(grid)
-  const quad = (x: number, y: number): number => {
-    const px = ref.originX + (x + 0.5) / CELLS_PER_UNIT
-    const py = ref.originY + (y + 0.5) / CELLS_PER_UNIT
-    return (py < cy ? 0 : 2) + (px < cx ? 0 : 1)
-  }
-  const quadrants: QuadrantInfo[] = QUAD_NAMES.map((name) => ({ name, refCells: 0, missing: 0, subCells: 0, extra: 0 }))
-  for (let y = 0; y < ref.h; y++) {
-    for (let x = 0; x < ref.w; x++) {
-      const r = ref.data[y * ref.w + x]
-      const sx = x - b.dx
-      const sy = y - b.dy
-      const s = sx >= 0 && sy >= 0 && sx < sub.w && sy < sub.h ? sub.data[sy * sub.w + sx] : 0
-      const q = quadrants[quad(x, y)]
-      if (r) {
-        q.refCells++
-        if (!s) q.missing++
-      }
-      if (s) {
-        q.subCells++
-        if (!r) q.extra++
-      }
+  const m = new Matcher(grid, refS, subS, tolerance)
+  let best = { shift: [0, 0] as [number, number], ...m.rates([0, 0]) }
+  let bestScore = Math.min(best.recall, best.precision)
+  if (allowShift && bestScore < 0.999) {
+    const max = Math.round(MAX_TRANSLATION_UNITS * CELLS_PER_UNIT)
+    const cands: [number, number][] = []
+    for (let dy = -max; dy <= max; dy++) for (let dx = -max; dx <= max; dx++) if (dx || dy) cands.push([dx, dy])
+    cands.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])) // ties go to the smaller move
+    for (const [dx, dy] of cands) {
+      const s: [number, number] = [dx / CELLS_PER_UNIT, dy / CELLS_PER_UNIT]
+      const r = m.rates(s)
+      const sc = Math.min(r.recall, r.precision)
+      if (sc > bestScore + 1e-9) { bestScore = sc; best = { shift: s, ...r } }
     }
   }
+  const shift = best.shift
+  // Quadrants relative to the grid centre, for hints.
+  const [cx, cy] = gridCentre(grid)
+  const quad = (p: Pt, at: number): number => ((p[1] + at * shift[1]) < cy ? 0 : 2) + ((p[0] + at * shift[0]) < cx ? 0 : 1)
+  const quadrants: QuadrantInfo[] = QUAD_NAMES.map((name) => ({ name, refCells: 0, missing: 0, subCells: 0, extra: 0 }))
+  let nRef = 0
+  let nSub = 0
+  for (const st of refS) for (const p of st) { nRef++; const q = quadrants[quad(p, 0)]; q.refCells++; if (!m.refHit(p, shift)) q.missing++ }
+  for (const st of subS) for (const p of st) { nSub++; const q = quadrants[quad(p, 1)]; q.subCells++; if (!m.subHit(p, shift)) q.extra++ }
   const hints: string[] = []
-  const worstMissing = [...quadrants].filter((q) => q.refCells >= Math.max(12, nRef * 0.08) && q.missing / q.refCells >= 0.4).sort((x, y) => y.missing - x.missing)[0]
+  const worstMissing = [...quadrants].filter((q) => q.refCells >= Math.max(8, nRef * 0.08) && q.missing / q.refCells >= 0.4).sort((x, y) => y.missing - x.missing)[0]
   if (worstMissing) hints.push(`The ${worstMissing.name} part of the pattern is missing.`)
-  const worstExtra = [...quadrants].filter((q) => q.extra >= Math.max(12, nSub * 0.1) && q.extra / Math.max(1, q.subCells) >= 0.4).sort((x, y) => y.extra - x.extra)[0]
+  const worstExtra = [...quadrants].filter((q) => q.extra >= Math.max(8, nSub * 0.1) && q.extra / Math.max(1, q.subCells) >= 0.4).sort((x, y) => y.extra - x.extra)[0]
   if (worstExtra) hints.push(`There is extra drawing in the ${worstExtra.name} part.`)
   // Dots: the ones the reference encloses or passes through but the drawing does not.
   const refRep = dotReport(grid, reference)
@@ -512,62 +588,43 @@ export function compareStrokes(grid: CanvasGrid | undefined, reference: Stroke[]
   const visitedMissing = refRep.visited.filter((i) => !subRep.visited.includes(i) && !subRep.enclosed.includes(i)).length
   if (enclosedMissing > 0) hints.push(`${enclosedMissing} ${enclosedMissing === 1 ? 'dot is' : 'dots are'} not enclosed.`)
   else if (visitedMissing > 0) hints.push(`${visitedMissing} ${visitedMissing === 1 ? 'dot' : 'dots'} the pattern passes through ${visitedMissing === 1 ? 'is' : 'are'} not touched.`)
-  return { score: b.score, recall: inter / nRef, precision: inter / nSub, shift, hints, quadrants, empty, enclosedMissing, visitedMissing }
+  return { score: bestScore, recall: best.recall, precision: best.precision, shift, tolerance, hints, quadrants, empty, enclosedMissing, visitedMissing }
 }
 
-/** Per-cell comparison for drawing the result: 1 matched, 2 missing (reference only), 3 extra (drawing only). */
-export interface CoverageDiff { w: number; h: number; originX: number; originY: number; cells: Uint8Array; matched: number; missing: number; extra: number }
-
-export function diffCoverage(grid: CanvasGrid | undefined, reference: Stroke[], submission: Stroke[], shift: [number, number] = [0, 0]): CoverageDiff {
-  const ref = rasterize(reference, grid, 1)
-  const sub = rasterize(submission, grid, 1)
-  const dx = Math.round(shift[0] * CELLS_PER_UNIT)
-  const dy = Math.round(shift[1] * CELLS_PER_UNIT)
-  const cells = new Uint8Array(ref.w * ref.h)
-  let matched = 0
-  let missing = 0
-  let extra = 0
-  for (let y = 0; y < ref.h; y++) {
-    for (let x = 0; x < ref.w; x++) {
-      const sx = x - dx
-      const sy = y - dy
-      const s = sx >= 0 && sy >= 0 && sx < sub.w && sy < sub.h ? sub.data[sy * sub.w + sx] : 0
-      const r = ref.data[y * ref.w + x]
-      const v = r && s ? 1 : r ? 2 : s ? 3 : 0
-      cells[y * ref.w + x] = v
-      if (v === 1) matched++
-      else if (v === 2) missing++
-      else if (v === 3) extra++
-    }
-  }
-  return { w: ref.w, h: ref.h, originX: ref.originX, originY: ref.originY, cells, matched, missing, extra }
-}
+/** A run of one stroke that is on (hit) or off the other drawing. */
+export interface MatchRun { points: Pt[]; hit: boolean }
 
 /**
- * Split each stroke's polyline into runs that are covered (hit) or not by the other drawing's coverage, for colouring
- * a stroke as matched or missing. `shift` is how far the other drawing was moved to align (units).
+ * The same matching `compareStrokes` scored, as runs for drawing the result: `pattern` is the reference cut into parts
+ * the drawing covers (hit) and parts still missing; `drawn` is the learner's drawing, already moved by `shift`, cut into
+ * parts on the pattern (hit) and extra parts. Its hit shares are exactly `recall` and `precision`.
  */
-export function colouredRuns(grid: CanvasGrid | undefined, strokes: Stroke[], other: Stroke[], shift: [number, number] = [0, 0]): { points: Pt[]; hit: boolean }[] {
-  const cov = rasterize(other, grid, 1)
-  const runs: { points: Pt[]; hit: boolean }[] = []
-  const hitAt = (p: Pt): boolean => {
-    const [cx, cy] = cellOf(cov, [p[0] - shift[0], p[1] - shift[1]])
-    return cx >= 0 && cy >= 0 && cx < cov.w && cy < cov.h && cov.data[cy * cov.w + cx] === 1
-  }
-  for (const s of strokes) {
-    const poly = strokePolyline(s)
-    const strokeRuns: { points: Pt[]; hit: boolean }[] = []
-    for (const p of poly) {
-      const h = hitAt(p)
-      const cur = strokeRuns[strokeRuns.length - 1]
-      if (!cur || cur.hit !== h) {
-        const prev = cur ? cur.points[cur.points.length - 1] : undefined
-        strokeRuns.push({ points: prev ? [prev, p] : [p], hit: h })
-      } else cur.points.push(p)
+export function matchRuns(grid: CanvasGrid | undefined, reference: Stroke[], submission: Stroke[], opts: { tolerance: number; shift?: [number, number] }): { pattern: MatchRun[]; drawn: MatchRun[] } {
+  const shift = opts.shift ?? [0, 0]
+  const refS = reference.map(sampleStroke).filter((s) => s.length)
+  const subS = submission.map(sampleStroke).filter((s) => s.length)
+  if (!refS.length || !subS.length) return { pattern: refS.map((s) => ({ points: s, hit: false })), drawn: subS.map((s) => ({ points: s.map((p) => [p[0] + shift[0], p[1] + shift[1]] as Pt), hit: false })) }
+  const m = new Matcher(grid, refS, subS, opts.tolerance)
+  const cut = (samples: Pt[][], hit: (p: Pt) => boolean, place: (p: Pt) => Pt): MatchRun[] => {
+    const runs: MatchRun[] = []
+    for (const st of samples) {
+      let cur: MatchRun | undefined
+      for (const p of st) {
+        const h = hit(p)
+        const q = place(p)
+        if (!cur || cur.hit !== h) {
+          const prev = cur ? cur.points[cur.points.length - 1] : undefined
+          cur = { points: prev ? [prev, q] : [q], hit: h }
+          runs.push(cur)
+        } else cur.points.push(q)
+      }
     }
-    runs.push(...strokeRuns)
+    return runs
   }
-  return runs
+  return {
+    pattern: cut(refS, (p) => m.refHit(p, shift), (p) => p),
+    drawn: cut(subS, (p) => m.subHit(p, shift), (p) => [p[0] + shift[0], p[1] + shift[1]])
+  }
 }
 
 // ───────────────────────── presets and drawing helpers ─────────────────────────
@@ -711,7 +768,7 @@ export function validateCanvasConfig(config: unknown, where: string): { ok: Canv
   let passScore: number | undefined
   if (config.passScore !== undefined && config.passScore !== null) {
     const p = finite(config.passScore)
-    if (p === null) issues.push(warn(`${where}.passScore`, `passScore is not a number; ${DEFAULT_PASS_SCORE} is used`))
+    if (p === null) issues.push(warn(`${where}.passScore`, `passScore is not a number; the default for the snap mode is used`))
     else {
       passScore = Math.max(0.3, Math.min(1, p))
       if (passScore !== p) issues.push(warn(`${where}.passScore`, `passScore ${p} was changed to ${passScore} (allowed range 0.3 to 1)`))
@@ -771,8 +828,8 @@ export function validateCanvasConfig(config: unknown, where: string): { ok: Canv
       if (iou(fromSteps, fromRef) < 0.95) issues.push(warn(`${where}.steps`, 'the steps do not add up to the reference drawing'))
     }
     if (task === 'complete' && given && given.length) {
-      const g0 = compareStrokes(grid, reference, given, { allowShift: false }).score
-      if (g0 >= (passScore ?? DEFAULT_PASS_SCORE)) issues.push(warn(`${where}.given`, 'the given strokes alone already reach the pass mark, so there is nothing left to complete'))
+      const g0 = compareStrokes(grid, reference, given, { snap, allowShift: false }).score
+      if (g0 >= (passScore ?? defaultPassScore(snap))) issues.push(warn(`${where}.given`, 'the given strokes alone already reach the pass mark, so there is nothing left to complete'))
     }
   }
   return { ok: out, issues }
@@ -852,12 +909,12 @@ export function selfTestCanvas(cfg: CanvasConfig): CanvasSelfTest {
   const reference = cfg.reference ?? []
   if (cfg.task === 'free') return { ok: true, selfScore: 1, emptyScore: 0, checks: [{ ok: true, text: 'A free drawing is judged against the rubric, so there is no pattern to test.' }] }
   if (reference.length === 0) return { ok: false, selfScore: 0, emptyScore: 0, checks: [{ ok: false, text: 'Draw the reference first.' }] }
-  const pass = cfg.passScore ?? DEFAULT_PASS_SCORE
+  const pass = passScoreOf(cfg)
   const allowShift = cfg.snap === 'free'
   const effective = (learner: Stroke[]): Stroke[] => (cfg.task === 'complete' ? [...(cfg.given ?? []), ...learner] : learner)
-  const self = compareStrokes(cfg.grid, reference, effective(reference), { allowShift }).score
+  const self = compareStrokes(cfg.grid, reference, effective(reference), { snap: cfg.snap, allowShift }).score
   const emptyDrawn = effective([])
-  const empty = emptyDrawn.length ? compareStrokes(cfg.grid, reference, emptyDrawn, { allowShift }).score : 0
+  const empty = emptyDrawn.length ? compareStrokes(cfg.grid, reference, emptyDrawn, { snap: cfg.snap, allowShift }).score : 0
   const ok1 = self >= 0.98
   const ok2 = empty < pass
   checks.push({ ok: ok1, text: ok1 ? `The reference scores ${Math.round(self * 100)}% against itself.` : `The reference scores only ${Math.round(self * 100)}% against itself (it should be 98% or more).` })
@@ -894,12 +951,14 @@ export function nextHintStep(cfg: Pick<CanvasConfig, 'grid' | 'steps' | 'referen
 export interface CanvasDetail {
   task: CanvasTask
   score: number
-  /** Share of the reference the drawing covers. */
+  /** Share of the pattern the learner drew (the score is the lower of this and `precision`). */
   recall: number
-  /** Share of the drawing that lies on the reference. */
+  /** Share of what the learner drew that lies on the pattern. */
   precision: number
   /** Translation (units) applied to the drawing before scoring. */
   shift: [number, number]
+  /** How close a point had to be to the other line to count as matched (units); the result view colours with the same value. */
+  tolerance?: number
   passScore: number
   hints: string[]
   symmetry?: { kind: SymmetryKind; score: number }
@@ -914,8 +973,8 @@ export function comparisonFeedback(c: CompareResult, passScore: number, sym?: { 
   if (c.empty) return 'Nothing was drawn, so there is nothing to compare yet.'
   const pass = c.score >= passScore
   const lines: string[] = []
-  lines.push(`${pass ? 'Matches the pattern' : 'Not matching the pattern yet'}: overlap ${pct(c.score)} (the pass mark is ${pct(passScore)}).`)
-  lines.push(`Your drawing covers ${pct(c.recall)} of the pattern, and ${pct(c.precision)} of what you drew lies on it.`)
+  lines.push(`${pass ? 'Matches the pattern' : 'Not matching the pattern yet'}: you drew ${pct(c.recall)} of the pattern, and ${pct(c.precision)} of what you drew is on it.`)
+  lines.push(`The score is the lower of the two, ${pct(c.score)}; the pass mark is ${pct(passScore)}.`)
   for (const h of c.hints) lines.push(h)
   if (sym) lines.push(`Symmetry (${SYMMETRY_LABELS[sym.kind].toLowerCase()}): your drawing is ${pct(sym.score)} symmetric.${sym.score < 0.9 ? ' The two halves differ; compare them.' : ' The halves match.'}`)
   return lines.join('\n\n')
@@ -923,17 +982,17 @@ export function comparisonFeedback(c: CompareResult, passScore: number, sym?: { 
 
 /** Grade a trace / reproduce / complete drawing: score, pass, feedback and the detail for the result view. */
 export function gradeCanvasStrokes(cfg: CanvasConfig, drawn: Stroke[]): { score: number; pass: boolean; feedbackMd: string; detail: CanvasDetail } {
-  const passScore = cfg.passScore ?? DEFAULT_PASS_SCORE
+  const passScore = passScoreOf(cfg)
   const sym = cfg.symmetry && cfg.symmetry !== 'none' ? cfg.symmetry : null
   const task = cfg.task
   const strokes = compactStrokes(drawn)
   if (drawn.length === 0) {
-    return { score: 0, pass: false, feedbackMd: 'Nothing was drawn, so there is nothing to compare yet.', detail: { task, score: 0, recall: 0, precision: 0, shift: [0, 0], passScore, hints: [], strokes: [] } }
+    return { score: 0, pass: false, feedbackMd: 'Nothing was drawn, so there is nothing to compare yet.', detail: { task, score: 0, recall: 0, precision: 0, shift: [0, 0], tolerance: TOLERANCE_UNITS[cfg.snap], passScore, hints: [], strokes: [] } }
   }
   const effective = task === 'complete' ? [...(cfg.given ?? []), ...drawn] : drawn
-  const c = compareStrokes(cfg.grid, cfg.reference ?? [], effective, { allowShift: cfg.snap === 'free' })
+  const c = compareStrokes(cfg.grid, cfg.reference ?? [], effective, { snap: cfg.snap, allowShift: cfg.snap === 'free' })
   const symResult = sym ? { kind: sym, score: symmetryScore(cfg.grid, effective, sym) } : undefined
-  const detail: CanvasDetail = { task, score: c.score, recall: c.recall, precision: c.precision, shift: c.shift, passScore, hints: c.hints, ...(symResult ? { symmetry: symResult } : {}), strokes }
+  const detail: CanvasDetail = { task, score: c.score, recall: c.recall, precision: c.precision, shift: c.shift, tolerance: c.tolerance, passScore, hints: c.hints, ...(symResult ? { symmetry: symResult } : {}), strokes }
   return { score: c.score, pass: c.score >= passScore, feedbackMd: comparisonFeedback(c, passScore, symResult), detail }
 }
 

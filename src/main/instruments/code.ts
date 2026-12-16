@@ -16,8 +16,8 @@ async function grade(item: InstrumentItem, submission: unknown): Promise<GradeCo
   const cfg = validateCodeConfig(item.config, item.id).ok
   if (!cfg) throw new Error('This code item has an invalid configuration')
   const g = gradeCode(cfg, submission, referenceMd(item)) // throws for a malformed submission
-  // `pass` is left to the framework (score >= 0.7) so the result header agrees with the score it shows
-  return { score: g.score, gradedBy: 'auto', feedbackMd: g.feedbackMd, detail: g.detail }
+  // A code exercise passes only when EVERY test passes: "Passed" next to a failing test would be wrong. The score (tests passed / all tests) still feeds mastery.
+  return { score: g.score, pass: g.allPassed, gradedBy: 'auto', feedbackMd: g.feedbackMd, detail: g.detail }
 }
 
 export const code: MainInstrument = {

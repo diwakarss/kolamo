@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CanvasConfig, CanvasGrid, Stroke } from '../../../../shared/instruments'
 import {
   GRID_PRESETS, MAX_DOTS_PER_ROW, MAX_GRID_ROWS, SYMMETRY_LABELS, diamondRows, gridDots, playbackSteps, selfTestCanvas, squareRows, validateCanvasConfig,
-  type CanvasSelfTest, type SymmetryKind
+  defaultPassScore, type CanvasSelfTest, type SymmetryKind
 } from '../../../../shared/canvas'
 import { Button, Checkbox, Field, IconButton, Input, SegmentedControl, Select } from '../../ui'
 import type { EditorProps } from '../registry'
@@ -202,8 +202,8 @@ export function CanvasEditor({ config, onChange, issues }: EditorProps<CanvasCon
             )}
           </Field>
           {drawing && (
-            <Field label="Pass mark" hint="Overlap needed, in percent. The default is 75.">
-              {(id) => <Input id={id} type="number" min={30} max={100} suffix="%" value={c.passScore !== undefined ? Math.round(c.passScore * 100) : ''} placeholder="75" onChange={(e) => set({ passScore: e.target.value === '' ? undefined : Number(e.target.value) / 100 })} />}
+            <Field label="Pass mark" hint={`The score needed, in percent: the lower of how much of the pattern is drawn and how much of the drawing is on it. Default for this pen: ${Math.round(defaultPassScore(c.snap) * 100)}.`}>
+              {(id) => <Input id={id} type="number" min={30} max={100} suffix="%" value={c.passScore !== undefined ? Math.round(c.passScore * 100) : ''} placeholder={String(Math.round(defaultPassScore(c.snap) * 100))} onChange={(e) => set({ passScore: e.target.value === '' ? undefined : Number(e.target.value) / 100 })} />}
             </Field>
           )}
         </div>

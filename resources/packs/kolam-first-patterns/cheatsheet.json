@@ -37,8 +37,8 @@
   },
   {
     "section": "Scoring",
-    "term": "Overlap score",
-    "meaningMd": "Both drawings are rasterised and thickened a little; the score is the shared area divided by the combined area. Pass is 75% unless the exercise says otherwise."
+    "term": "Drawing score",
+    "meaningMd": "Two numbers: how much of the pattern you drew, and how much of what you drew is on the pattern (a point counts as on it when it is within a fifth to a quarter of a dot spacing of the other line). The score is the lower of the two. Pass is 90% when you join dots, 80% with midpoints and half steps, and 70% with a free pen, unless the exercise says otherwise."
   },
   {
     "section": "Symmetry",

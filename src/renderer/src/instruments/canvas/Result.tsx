@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { Stroke } from '../../../../shared/instruments'
-import { SYMMETRY_LABELS, colouredRuns, shiftStrokes, validateCanvasConfig, type CanvasDetail } from '../../../../shared/canvas'
+import { SYMMETRY_LABELS, TOLERANCE_UNITS, matchRuns, validateCanvasConfig, type CanvasDetail } from '../../../../shared/canvas'
 import { GenericResult } from '../../components/items/InstrumentResult'
 import { PointList, ScoreRing } from '../../components/items/shared'
 import { MarkdownView, SegmentedControl } from '../../ui'
@@ -16,24 +16,24 @@ export function CanvasResult({ item, outcome }: ResultProps): JSX.Element {
   const [mode, setMode] = useState<'overlay' | 'side'>('overlay')
   const compared = !!d && !!cfg && d.task !== 'free' && !!cfg.reference?.length
   const learner: Stroke[] = useMemo(() => (cfg ? [...(cfg.task === 'complete' ? cfg.given ?? [] : []), ...(d?.strokes ?? [])] : []), [cfg, d])
-  const shifted = useMemo(() => (d ? shiftStrokes(learner, d.shift[0], d.shift[1]) : learner), [learner, d])
   const overlay = useMemo<Layer[]>(() => {
     if (!compared || !cfg || !cfg.reference) return []
-    const refRuns = colouredRuns(cfg.grid, cfg.reference, shifted)
-    const extraRuns = colouredRuns(cfg.grid, shifted, cfg.reference)
+    // The same matching that produced the percentages: the pattern's covered parts are green, its missing parts red, and
+    // the parts of your drawing that are not on the pattern amber.
+    const runs = matchRuns(cfg.grid, cfg.reference, learner, { tolerance: d?.tolerance ?? TOLERANCE_UNITS[cfg.snap], shift: d?.shift ?? [0, 0] })
     return [
-      { key: 'miss', kind: 'miss', polys: refRuns.filter((r) => !r.hit).map((r) => r.points), width: 0.12 },
-      { key: 'match', kind: 'match', polys: refRuns.filter((r) => r.hit).map((r) => r.points), width: 0.12 },
-      { key: 'extra', kind: 'extra', polys: extraRuns.filter((r) => !r.hit).map((r) => r.points), width: 0.1 },
-      { key: 'trace', kind: 'trace', strokes: shifted, width: 0.03 }
+      { key: 'miss', kind: 'miss', polys: runs.pattern.filter((r) => !r.hit).map((r) => r.points), width: 0.12 },
+      { key: 'match', kind: 'match', polys: runs.pattern.filter((r) => r.hit).map((r) => r.points), width: 0.12 },
+      { key: 'extra', kind: 'extra', polys: runs.drawn.filter((r) => !r.hit).map((r) => r.points), width: 0.1 },
+      { key: 'trace', kind: 'trace', polys: runs.drawn.map((r) => r.points), width: 0.03 }
     ]
-  }, [compared, cfg, shifted])
+  }, [compared, cfg, learner, d])
   if (!d || !cfg) return <GenericResult item={item} outcome={outcome} />
   const view = fitView(cfg.grid)
   const bs = boardStyle(view, 46)
   const figStyle = { maxWidth: bs.maxWidth }
   const boxStyle = { aspectRatio: bs.aspectRatio }
-  const summary = compared ? `Overlap ${pct(d.score)} · pass mark ${pct(d.passScore)}` : undefined
+  const summary = compared ? `Score ${pct(d.score)}, the lower of the two measures below · pass mark ${pct(d.passScore)}` : undefined
   const before = (
     <div className="in-cv-result">
       {compared && (
@@ -41,9 +41,9 @@ export function CanvasResult({ item, outcome }: ResultProps): JSX.Element {
           <SegmentedControl size="sm" ariaLabel="How to compare" value={mode} onChange={setMode} options={[{ value: 'overlay', label: 'Overlay' }, { value: 'side', label: 'Side by side' }]} />
           {mode === 'overlay' && (
             <ul className="in-cv-legend" aria-label="Colour key">
-              <li><i className="is-match" /> Matched</li>
-              <li><i className="is-miss" /> Missing</li>
-              <li><i className="is-extra" /> Extra</li>
+              <li><i className="is-match" /> Pattern you drew</li>
+              <li><i className="is-miss" /> Pattern still missing</li>
+              <li><i className="is-extra" /> Not on the pattern</li>
             </ul>
           )}
         </div>
@@ -73,8 +73,8 @@ export function CanvasResult({ item, outcome }: ResultProps): JSX.Element {
       )}
       {compared && (
         <ul className="in-cv-stats" aria-label="Measurements">
-          <li><b>{pct(d.recall)}</b><span>of the pattern covered</span></li>
-          <li><b>{pct(d.precision)}</b><span>of your drawing on the pattern</span></li>
+          <li><b>{pct(d.recall)}</b><span>of the pattern drawn</span></li>
+          <li><b>{pct(d.precision)}</b><span>of your drawing is on the pattern</span></li>
           {d.symmetry && <li><b>{pct(d.symmetry.score)}</b><span>symmetric ({SYMMETRY_LABELS[d.symmetry.kind].toLowerCase()})</span></li>}
         </ul>
       )}

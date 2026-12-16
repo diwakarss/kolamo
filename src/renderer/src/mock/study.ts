@@ -203,9 +203,9 @@ function sm2(prev: ItemState | undefined, itemId: string, score: number, pass: b
 /** Browser-preview grading of an instrument item: the instrument's mockGrade, or a plausible stand-in for the other modes. */
 function gradeInstrument(item: Extract<PackItem, { type: 'instrument' }>, payload: Extract<AnswerPayload, { type: 'instrument' }>): Omit<GradeOutcome, 'state' | 'itemId'> {
   if (payload.instrument !== item.instrument) throw new Error('Answer is for a different instrument than the item')
-  const out = (score: number, gradedBy: GradeOutcome['gradedBy'], feedbackMd: string, extra: Partial<GradeOutcome> = {}): Omit<GradeOutcome, 'state' | 'itemId'> => {
+  const out = (score: number, gradedBy: GradeOutcome['gradedBy'], feedbackMd: string, extra: Partial<GradeOutcome> = {}, pass?: boolean): Omit<GradeOutcome, 'state' | 'itemId'> => {
     const s = Math.max(0, Math.min(1, score))
-    return { score: s, pass: s >= 0.7, gradedBy, feedbackMd, ...extra }
+    return { score: s, pass: pass ?? s >= 0.7, gradedBy, feedbackMd, ...extra }
   }
   if (isCustomInstrumentId(item.instrument)) {
     const p = (payload.submission ?? {}) as { score?: unknown; summary?: unknown }
@@ -224,7 +224,7 @@ function gradeInstrument(item: Extract<PackItem, { type: 'instrument' }>, payloa
   if (!ri) return { score: 0, pass: false, gradedBy: 'self', feedbackMd: 'This instrument is not available in this version.', error: `The "${item.instrument}" instrument is not available` }
   if (ri.mockGrade) {
     const g = ri.mockGrade(item, payload.submission, payload.selfScore)
-    return out(g.score, g.gradedBy, g.feedbackMd, { ...(g.points ? { points: g.points } : {}), ...(g.detail !== undefined ? { detail: g.detail } : {}) })
+    return out(g.score, g.gradedBy, g.feedbackMd, { ...(g.points ? { points: g.points } : {}), ...(g.detail !== undefined ? { detail: g.detail } : {}) }, g.pass)
   }
   if (typeof payload.selfScore === 'number') return out(payload.selfScore, 'self', item.modelAnswerMd ? `**Model answer**\n\n${item.modelAnswerMd}` : 'Self-assessed.')
   if (item.rubric?.length) {

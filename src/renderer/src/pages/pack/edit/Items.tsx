@@ -2,6 +2,7 @@ import { AlertTriangle, Copy, Eye, ListChecks, Pencil, Plus, Save, Search, Trash
 import { useEffect, useMemo, useState } from 'react'
 import type { InstrumentId, InstrumentInfo, InstrumentItem, ItemType, Pack, PackItem } from '../../../../../shared/pack'
 import { INSTRUMENT_INFO, isCustomInstrumentId, isInstrumentId, packInstruments } from '../../../../../shared/instruments'
+import { getInstrument as getRendererInstrument } from '../../../instruments/registry'
 import { CatalogModal } from '../../../instruments/CatalogModal'
 import { instrumentIconName, instrumentTitle } from '../../../instruments/meta'
 import { PackIcon } from '../../../lib/icons'
@@ -200,7 +201,9 @@ function ItemForm(props: SectionProps & { pack: Pack; item?: PackItem; newType?:
     return it
   }
 
-  const save = async (): Promise<void> => {
+  /** Problems the item's own self-test found (a code solution that fails its tests, a drawn reference that does not pass itself). Asked about before saving. */
+  const [selfTestProblems, setSelfTestProblems] = useState<string[] | null>(null)
+  const save = async (anyway = false): Promise<void> => {
     setTried(true)
     if (Object.keys(checked.errors).length) {
       toast.error('Fix the highlighted fields first')
@@ -210,6 +213,12 @@ function ItemForm(props: SectionProps & { pack: Pack; item?: PackItem; newType?:
     setSaving(true)
     try {
       const it = clean()
+      if (!anyway && it.type === 'instrument') {
+        let problems: string[] = []
+        try { problems = (await getRendererInstrument(it.instrument)?.authoringCheck?.(it.config)) ?? [] } catch { problems = [] } // a check that cannot run never blocks saving
+        if (problems.length) { setSelfTestProblems(problems); setSaving(false); return }
+      }
+      setSelfTestProblems(null)
       await window.study.saveItem(packId, it)
       setBase(it)
       setF(it)
@@ -264,7 +273,7 @@ function ItemForm(props: SectionProps & { pack: Pack; item?: PackItem; newType?:
           <SegmentedControl size="sm" ariaLabel="Edit or preview" value={view} onChange={setView} options={[{ value: 'edit', label: 'Edit', icon: <Pencil size={13} /> }, { value: 'preview', label: 'Preview as learner', icon: <Eye size={13} /> }]} />
           {!isNew && <Button icon={<Copy size={14} />} onClick={() => void duplicate()}>Duplicate</Button>}
           {!isNew && <Button variant="danger" icon={<Trash2 size={14} />} onClick={() => setDel(true)}>Delete</Button>}
-          <Button variant="primary" icon={<Save size={15} />} loading={saving} disabled={!dirty} onClick={() => void save()}>Save item</Button>
+          <Button variant="primary" icon={<Save size={15} />} loading={saving} disabled={!dirty} onClick={() => void save()}>{saving ? 'Checking and saving' : 'Save item'}</Button>
         </div>
       </div>
 
@@ -300,6 +309,16 @@ function ItemForm(props: SectionProps & { pack: Pack; item?: PackItem; newType?:
         </>
       )}
 
+      <ConfirmModal
+        open={!!selfTestProblems}
+        title="This item does not pass its own check"
+        confirm="Save anyway"
+        cancel="Go back and fix it"
+        busy={saving}
+        onClose={() => setSelfTestProblems(null)}
+        onConfirm={() => void save(true)}
+        body={<><p>The checks the editor ran on this item found:</p><ul>{(selfTestProblems ?? []).slice(0, 6).map((p, i) => <li key={i}>{p}</li>)}</ul><p>Go back and fix it, or save it as it is.</p></>}
+      />
       <ConfirmModal open={del} title="Delete this item?" danger confirm="Delete item" busy={busy} onClose={() => setDel(false)} onConfirm={() => void remove()} body={<>"{f.title}" and the learner's progress on it will be removed.</>} />
     </div>
   )

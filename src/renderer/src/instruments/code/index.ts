@@ -26,12 +26,18 @@ export const code: RendererInstrument = {
   }),
   quick: false, // writing and running code takes time: never in "10 quick questions"
   checkConfig: (config) => validateCodeConfig(config, 'config').issues,
+  async authoringCheck(config) {
+    const cfg = validateCodeConfig(config, 'config').ok
+    if (!cfg) return []
+    const { checkSolution } = await import('./engine')
+    return (await checkSolution(cfg)).filter((i) => i.severity === 'error').map((i) => i.message)
+  },
   mockGrade(item, submission) {
     const cfg = validateCodeConfig(item.config, item.id).ok
     if (!cfg) throw new Error('This code item has an invalid configuration')
     const ref = [item.modelAnswerMd?.trim() ? `**Model answer**\n\n${item.modelAnswerMd.trim()}` : '', item.explainMd?.trim() ?? ''].filter(Boolean).join('\n\n')
     const g = gradeCode(cfg, submission, ref)
-    return { score: g.score, feedbackMd: g.feedbackMd, detail: g.detail, gradedBy: 'auto' }
+    return { score: g.score, pass: g.allPassed, feedbackMd: g.feedbackMd, detail: g.detail, gradedBy: 'auto' }
   },
   sampleSubmission: (item) => {
     const cfg = validateCodeConfig(item.config, item.id).ok
