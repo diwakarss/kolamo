@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, dialog, ipcMain, session } from 'electron'
 import { join } from 'node:path'
 import type { SsgApi } from '../shared/ipc'
 import { dbStatus, dbConnectMssql, dbUse, dbReset, runQuery } from './db/registry'
@@ -14,6 +14,7 @@ import * as store from './services/store'
 import { registerStudyIpc } from './study/ipc'
 import { APP_NAME } from '../shared/pack'
 import { pinnedUserDataPath } from './userData'
+import { permissionAllowed } from './permissions'
 
 // Dev/test harnesses can run against an isolated data dir.
 // userData is pinned to the folder the app has always used, independent of the app name (see userData.ts).
@@ -149,6 +150,9 @@ if (!gotLock) {
   })
   void app.whenReady().then(() => {
     if (process.platform === 'win32') app.setAppUserModelId('com.payirchi.app')
+    // Deny every browser permission except the few the top-level app page needs; a tool's sealed frame gets none.
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => callback(permissionAllowed(permission, details.isMainFrame)))
+    session.defaultSession.setPermissionCheckHandler((_wc, permission, _origin, details) => permissionAllowed(permission, details.isMainFrame))
     registerIpc()
     void registerStudyIpc()
     createWindow()

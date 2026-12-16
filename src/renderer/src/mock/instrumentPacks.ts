@@ -7,10 +7,14 @@ import { CANVAS_MOCK_PACK } from './instruments/canvas'
 import { PROCEDURE_MOCK_PACK } from './instruments/procedure'
 import { PRACTICE_LOG_MOCK_PACK } from './instruments/practiceLog'
 import { CUSTOM_TOOLS_MOCK_PACK } from './instruments/customTools'
+import { PYTHON_MOCK_PACK } from './instruments/pythonPack'
+import { BREAD_MOCK_PACK } from './instruments/breadPack'
 
 export const INSTRUMENT_MOCK_PACKS: Pack[] = [
   CODE_MOCK_PACK,
   CANVAS_MOCK_PACK,
+  PYTHON_MOCK_PACK,
+  BREAD_MOCK_PACK,
   PROCEDURE_MOCK_PACK,
   PRACTICE_LOG_MOCK_PACK,
   CUSTOM_TOOLS_MOCK_PACK

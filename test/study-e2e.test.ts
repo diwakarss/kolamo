@@ -31,13 +31,16 @@ const BOGUS = 'https://invented.example.org/x'
 
 let dialogSavePath: string | null = null
 let dialogOpenPath: string | null = null
+let riskAnswer = 0 // 0 = "Import it", 1 = "Cancel" in the import warning
+const riskBoxes: { message: string; detail: string }[] = []
 function installFakeElectron(): void {
   const req = createRequire(import.meta.url)
   const id = req.resolve('electron')
   const fake = {
     dialog: {
       showSaveDialog: async () => (dialogSavePath ? { canceled: false, filePath: dialogSavePath } : { canceled: true }),
-      showOpenDialog: async () => (dialogOpenPath ? { canceled: false, filePaths: [dialogOpenPath] } : { canceled: true, filePaths: [] })
+      showOpenDialog: async () => (dialogOpenPath ? { canceled: false, filePaths: [dialogOpenPath] } : { canceled: true, filePaths: [] }),
+      showMessageBox: async (...args: unknown[]) => { riskBoxes.push(args[args.length - 1] as { message: string; detail: string }); return { response: riskAnswer } }
     },
     BrowserWindow: { getFocusedWindow: () => null, getAllWindows: () => [] },
     shell: { openExternal: async () => undefined, openPath: async () => '' }
@@ -542,6 +545,11 @@ describe('real services, end to end', () => {
     expect(s).toMatchObject({ onboarded: true, theme: 'dark', dailyGoalMinutes: 45, lastPackId: AI })
     expect(await api.getSettings()).toEqual(s)
     await expect(api.openExternal('file:///etc/passwd')).rejects.toThrow(/http/)
+    // openExternal only ever opens http(s) links
+    for (const bad of ['javascript:alert(1)', 'data:text/html,<b>x</b>', 'ftp://example.com/x', '\\\\server\\share\\a.exe', 'file:///C:/Windows/System32/calc.exe', 'mailto:a@b.example', 'ms-msdt:/id', ' https://example.com', '']) {
+      await expect(api.openExternal(bad), JSON.stringify(bad)).rejects.toThrow(/http/)
+    }
+    await expect(api.openExternal('HTTPS://example.com/ok')).resolves.toBeUndefined()
   })
 
   it('deletePack removes progress, interviews and notes', async () => {
@@ -777,6 +785,14 @@ describe('whole product (phase 4c): built-in packs, every instrument, Studio wit
     setLlmForTests(llm)
   })
 
+  it('the import dialog refuses a file over 50 MB without reading it', async () => {
+    const big = join(dir, 'huge.studypack.json')
+    writeFileSync(big, Buffer.alloc(51 * 1024 * 1024, 32))
+    dialogOpenPath = big
+    await expect(api.importPack()).rejects.toThrow(/larger than 50 MB/)
+    rmSync(big)
+  })
+
   it('export and import round trip of a pack with custom tools keeps the tools and leaks nothing private', async () => {
     const created = await api.createEmptyPack('Privacy e2e', 'skill')
     const id = created.manifest.id
@@ -803,7 +819,17 @@ describe('whole product (phase 4c): built-in packs, every instrument, Studio wit
     expect(Object.keys(parsed).sort()).toEqual(['cheatsheet', 'customInstruments', 'items', 'lessons', 'manifest'])
     expect(parsed.customInstruments[0]).toMatchObject({ id: 'custom:keeper', configGuide: 'Fields: "n" (number)' })
 
+    // a pack with a custom tool asks before importing: Cancel writes nothing, "Import it" imports
     dialogOpenPath = out
+    const packsBefore = (await api.listPacks()).length
+    riskBoxes.length = 0
+    riskAnswer = 1
+    expect(await api.importPack()).toEqual({ cancelled: true })
+    expect((await api.listPacks()).length).toBe(packsBefore)
+    expect(riskBoxes[0].message).toMatch(/1 custom tool/)
+    expect(riskBoxes[0].detail).toMatch(/sandbox/)
+    expect(riskBoxes[0].detail).toMatch(/trust where it came from/)
+    riskAnswer = 0
     const imp = (await api.importPack()) as PackSummary
     const copy = await api.getPack(imp.manifest.id)
     expect(copy.customInstruments[0].exampleConfigs).toEqual([{ n: 1 }, { n: 2 }])

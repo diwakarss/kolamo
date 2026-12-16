@@ -89,6 +89,21 @@ Every item has: `id`, `moduleId`, optional `lessonId` (must exist), `difficulty`
 ### instrument (a tool the learner works with)
 `instrument` (an id from `manifest.instruments`), `promptMd` (what to do), `config` (the tool's own task definition: each instrument validates it; for a numeric answer it is `{ "answer": 650, "tolerance": { "abs": 5 }, "unit": "g", "workedSolutionMd": "..." }`), and optional `rubric`, `modelAnswerMd`, `explainMd`. Tools whose result is judged (the practice log, custom tools graded `judged`) need a `rubric`. Items of an instrument the app does not know are dropped on import with a message. The configs of each instrument are documented in [INSTRUMENTS.md](INSTRUMENTS.md) and `src/shared/instruments.ts`.
 
+### The `config` of each tool
+
+All fields are checked on import; a bad config drops the item with a message. Fuller descriptions, limits and examples: [INSTRUMENTS.md](INSTRUMENTS.md), and the `promptGuide` of each tool in `src/main/instruments/`.
+
+| Tool | `config` | Judged by |
+|---|---|---|
+| `numeric` | `{ "answer": 650, "tolerance": { "abs": 5, "rel": 0.01 }, "unit": "g", "workedSolutionMd": "..." }` | computed: within the tolerance |
+| `code` | `{ "language": "python"\|"javascript", "starter", "solution", "entry"?, "tests": [{ "name", "args"?, "stdin"?, "expected", "hidden"? }], "timeLimitMs"? }` | computed: passes only when every test passes (score = share passed); the editor runs the solution against the tests before saving |
+| `canvas` | `{ "grid": { "kind": "none"\|"square"\|"offset", "rows": [3,3,3] }, "task": "trace"\|"reproduce"\|"complete"\|"free", "snap": "dots"\|"between"\|"free", "reference"?: Stroke[], "given"?: Stroke[], "steps"?: Stroke[][], "symmetry"?, "passScore"?, "assist"? }` with `Stroke = { "points": [[x, y], ...], "closed"?, "curve"? }` in grid units | compared: score = the lower of "share of the pattern drawn" and "share of the drawing on the pattern"; `passScore` defaults to 0.9 (dots), 0.8 (between), 0.75 (free); `free` tasks are judged against the rubric |
+| `procedure` | `{ "title", "yield"?, "ingredients"?: [{ "name", "qty", "unit", "base"?, "bakersPct"?, "note"? }], "steps": [{ "text", "timerSeconds"?, "checkpoint"?, "passive"? }], "scalable"? }` | completion, blended with the learner's self-check when the item has a rubric |
+| `practice-log` | `{ "photo": "required"\|"optional"\|"none", "guidanceMd"? }` and a **required** `rubric` | judged: the learner's own score, else the AI engine (photos are sent only for that call), else a self-check |
+| `custom:<id>` | whatever the tool reads, described by the tool's `configGuide` and `exampleConfigs` | the tool's `grading` |
+
+Photos, the practice log, drawing-in-progress and recipe timers are private to the learner and are never part of a pack file.
+
 ## customInstruments
 
 Optional. A pack can carry its own tools: `{ "id": "custom:my-tool", "title", "description", "html", "grading": "computed"|"judged"|"self", "origin": "generated"|"manual", "spec"?, "configGuide"?, "exampleConfigs"?, "verified"?, "history"? }`. `configGuide` (plain-language config fields) and `exampleConfigs` (up to 5 example configs with the same top-level keys and types) say what an item's `config` looks like; items are checked against them (a mismatch is a warning). `verified` is `{ "at", "ok", "notes" }` from the live check. `history` holds up to 3 previous versions (`at`, `note?`, `title`, `description`, `html`, `grading`, `configGuide?`, `exampleConfigs?`, `verified?`), newest first. See [CUSTOM-TOOLS.md](CUSTOM-TOOLS.md). `html` is one complete HTML document (inline CSS and JavaScript only, at most 200 KB) that runs in a sealed frame with no network and no access to the app. It is scanned when saved and when imported: a tool that fetches, loads scripts or styles, opens frames, or reaches for its parent window is rejected, and items that use it are dropped. On disk this is `widgets.json`.

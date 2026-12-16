@@ -91,9 +91,9 @@ function PackCard({ p, job }: { p: PackSummary; job?: StudioJob }): JSX.Element 
             </div>
           ) : (
             <div className="pack-card-meta">
-              <span>{p.counts.lessons} lessons</span>
+              <span>{p.counts.lessons} {p.counts.lessons === 1 ? 'lesson' : 'lessons'}</span>
               <i />
-              <span>{p.counts.items} items</span>
+              <span>{p.counts.items} {p.counts.items === 1 ? 'item' : 'items'}</span>
               <span className="u-spacer" />
               {pr.dueNow > 0 ? <Badge tone="accent" dot>{pr.dueNow} due</Badge> : pr.itemsSeen > 0 ? <Badge tone="ok">Up to date</Badge> : <Badge>New</Badge>}
             </div>

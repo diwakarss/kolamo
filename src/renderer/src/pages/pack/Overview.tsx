@@ -223,7 +223,7 @@ export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressS
             )}
 
             {packInstruments(pack).length > 0 && (
-              <Card padding="md" title={<span className="lc-cardtitle"><Wrench size={15} /> Instruments</span>} actions={m.origin !== 'builtin' ? <Button size="sm" variant="ghost" onClick={() => navigate(paths.pack(m.id, 'edit', 'details'))}>Manage</Button> : undefined}>
+              <Card padding="md" title={<span className="lc-cardtitle"><Wrench size={15} /> Tools</span>} actions={m.origin !== 'builtin' ? <Button size="sm" variant="ghost" onClick={() => navigate(paths.pack(m.id, 'edit', 'details'))}>Manage</Button> : undefined}>
                 <ul className="in-ov-list" aria-label="Tools this pack uses">
                   {packInstruments(pack).map((id) => {
                     const n = pack.items.filter((i) => (i.type === 'instrument' ? i.instrument === id : id === 'sql' && i.type === 'sql')).length

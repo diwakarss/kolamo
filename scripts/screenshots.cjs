@@ -14,6 +14,9 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5301/'
 const AI = '#/pack/ai-devtools-support'
 const SQL = '#/pack/sql-server'
 const GEN = '#/pack/oncall-observability'
+const KOLAM = '#/pack/kolam-first-patterns'
+const PY = '#/pack/python-first-steps'
+const BREAD = '#/pack/bread-basics'
 fs.mkdirSync(OUT, { recursive: true })
 
 const click = async (p, name, opts = {}) => { await p.getByRole('button', { name }).first().click({ timeout: 4000, ...opts }) }
@@ -25,6 +28,26 @@ const states = [
   ['library', '#/'],
   ['library-empty', '?empty#/'],
   ['onboarding', '?onboard#/'],
+  ['onboarding-start', '?onboard#/', async (p) => { await click(p, /^Next/); await settle(p, 200); await click(p, /^Continue/); await settle(p, 400) }],
+  ['pack-overview-kolam', KOLAM],
+  ['pack-overview-python', PY],
+  ['pack-overview-bread', BREAD],
+  ['learn-index-kolam', `${KOLAM}/learn`],
+  ['learn-kolam-playback', `${KOLAM}/learn/straight-lines`, async (p) => { await p.locator('.in-cv-embed').first().scrollIntoViewIfNeeded(); await settle(p, 300) }],
+  ['learn-python-live-example', `${PY}/learn/numbers-and-operators`, async (p) => { await p.getByRole('button', { name: /^Run/ }).first().click(); await settle(p, 4000) }],
+  ['learn-bread-numeric-embed', `${BREAD}/learn/l-hydration`, async (p) => { await p.locator('.in-embed').first().scrollIntoViewIfNeeded(); await settle(p, 300) }],
+  ['learn-bread-procedure-embed', `${BREAD}/learn/l-scaling`, async (p) => { await p.locator('.pr-embed, .in-embed').first().scrollIntoViewIfNeeded(); await settle(p, 300) }],
+  ['practise-board-kolam', `${KOLAM}/practise`],
+  ['practise-board-python', `${PY}/practise`],
+  ['practise-board-bread', `${BREAD}/practise`],
+  ['practise-board-tools-filter', `${BREAD}/practise?type=instrument:procedure`],
+  ['practise-item-numeric-bread', `${BREAD}/practise/n-water-500`],
+  ['practise-item-procedure-bread', `${BREAD}/practise/p-loaf`],
+  ['practise-item-practice-log-bread', `${BREAD}/practise/pl-crumb`],
+  ['practise-item-code-python', `${PY}/practise/code-average`],
+  ['practise-item-canvas-kolam', `${KOLAM}/practise/dl-square-frame`],
+  ['notes-practice-log-bread', `${BREAD}/notes?view=log`],
+  ['reference-kolam', `${KOLAM}/reference`],
   ['pack-overview', AI],
   ['pack-overview-generated-new', GEN],
   ['pack-overview-sql', SQL],
@@ -89,7 +112,8 @@ const states = [
 ]
 
 ;(async () => {
-  const browser = await chromium.launch()
+  const CHROME = process.env.CHROME || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined)
+  const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
   const fails = []
   for (const theme of THEMES) {
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, colorScheme: theme })

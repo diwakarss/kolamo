@@ -355,6 +355,11 @@ export function importPackText(text: string): { summary: PackSummary; issues: Va
   return { summary: summarizePack(writePack(pack)), issues }
 }
 
+import { importRisk, type ImportRisk } from './importRisk'
+
+/** The largest file the import dialog will open. The built-in packs are under 1 MB; a pack with many tools and history is a few MB. */
+export const IMPORT_MAX_BYTES = 50 * 1024 * 1024
+
 type ElectronMod = typeof import('electron')
 function electron(): ElectronMod {
   return createRequire(import.meta.url)('electron') as ElectronMod
@@ -385,7 +390,25 @@ export async function importPack(): Promise<PackSummary | { cancelled: true }> {
   }
   const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
   if (res.canceled || !res.filePaths[0]) return { cancelled: true }
+  if (statSync(res.filePaths[0]).size > IMPORT_MAX_BYTES) throw new Error(`This file is larger than ${IMPORT_MAX_BYTES / 1024 / 1024} MB, which is far more than any study pack needs, so it was not opened.`)
   const text = readFileSync(res.filePaths[0], 'utf8')
+  // A pack with custom tools or code exercises carries programs: say so, and let the learner back out, before anything is written.
+  let risk: ImportRisk | null = null
+  try { risk = importRisk(parseImportedPack(text).pack) } catch { risk = null } // a broken file gets its proper error from importPackText
+  if (risk) {
+    const box = {
+      type: 'warning' as const,
+      title: 'Import pack',
+      message: risk.message,
+      detail: risk.detail,
+      buttons: ['Import it', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true
+    }
+    const answer = win ? await dialog.showMessageBox(win, box) : await dialog.showMessageBox(box)
+    if (answer.response !== 0) return { cancelled: true }
+  }
   return importPackText(text).summary
 }
 

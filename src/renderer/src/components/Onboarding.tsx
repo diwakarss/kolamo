@@ -7,6 +7,13 @@ import { Button, Modal, Stepper } from '../ui'
 import { AiConnect } from './AiConnect'
 import { useAiStatus } from '../lib/study'
 
+/** The built-in packs that show what tools do. Clicking one opens it. */
+const SHOWCASE = [
+  { id: 'kolam-first-patterns', title: 'Kolam: first patterns', what: 'Draw on a dot grid and be checked against the pattern' },
+  { id: 'python-first-steps', title: 'Python: first steps', what: 'Write and run code, offline, with tests' },
+  { id: 'bread-basics', title: 'Bread basics', what: 'Scale a recipe, run timers, keep a photo log' }
+]
+
 const STEPS = [
   { id: 'packs', label: 'Packs' },
   { id: 'ai', label: 'AI engine' },
@@ -48,6 +55,7 @@ export function Onboarding({ open }: { open: boolean }): JSX.Element | null {
             <ul className="onb-list">
               <li><strong>Learn, then do.</strong> Each lesson leads straight into practice, with spaced review bringing back what you forget.</li>
               <li><strong>Explain it aloud.</strong> Open questions, diagnosis exercises and mock interviews test whether you can actually talk about the subject.</li>
+              <li><strong>Packs can have their own tools.</strong> A drawing board, a code editor that runs offline, a recipe with timers, a photo practice log, or a small tool an AI writes for the pack. Each is checked in its own way, and every tool runs sealed off from the rest of the app.</li>
               <li><strong>Honest sources.</strong> Every lesson shows where its facts come from, and AI-written ones are marked unverified until you check them.</li>
             </ul>
           </div>
@@ -64,7 +72,14 @@ export function Onboarding({ open }: { open: boolean }): JSX.Element | null {
           <div className="onb-body">
             <div className="onb-icon"><Compass size={26} /></div>
             <h2 className="onb-h">Pick where to start</h2>
-            <p className="onb-p">Open a pack from the library, or describe what you want to learn and let Pack Studio draft one.</p>
+            <p className="onb-p">Open a pack from the library, or describe what you want to learn and let Pack Studio draft one. Three small packs show what tools can do:</p>
+            <ul className="onb-examples">
+              {SHOWCASE.map((x) => (
+                <li key={x.id}>
+                  <button type="button" onClick={() => void finish(paths.pack(x.id))}><strong>{x.title}</strong><span>{x.what}</span></button>
+                </li>
+              ))}
+            </ul>
             <div className="onb-actions">
               {first && <Button variant="primary" size="lg" onClick={() => void finish(paths.pack(first.manifest.id))}>Open “{first.manifest.title}”</Button>}
               <Button size="lg" icon={<Sparkles size={16} />} onClick={() => void finish(paths.studio())}>Create a pack</Button>
