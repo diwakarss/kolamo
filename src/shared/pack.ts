@@ -1,0 +1,395 @@
+// FROZEN CONTRACT for the pack system. Every module builds against this file.
+// Do not change shapes without updating docs/PRODUCT.md and every consumer.
+// The legacy SQL sandbox contract stays in ./ipc.ts (window.ssg) and is used only by packs
+// that declare the "sql" capability.
+
+export const APP_NAME = 'Payirchi' // working product name (Tamil: practice / training). Single place to rename.
+export const PACK_SCHEMA_VERSION = 1
+
+// ───────────────────────── Pack content ─────────────────────────
+
+export type PackGoal = 'interview' | 'skill' | 'exam' | 'general'
+export type PackOrigin = 'builtin' | 'generated' | 'imported' | 'manual'
+export type Capability = 'sql' // packs listing "sql" get the query sandbox and sql items
+export type Difficulty = 'basic' | 'intermediate' | 'advanced' | 'expert'
+
+export interface SourceRef {
+  title: string
+  url: string
+  /** null = never checked; true = fetched OK at checkedAt; false = fetch failed. */
+  reachable: boolean | null
+  checkedAt?: string // ISO
+}
+
+export interface PackModule {
+  id: string // slug, unique in pack
+  title: string
+  summary: string
+  order: number
+}
+
+export interface PackLesson {
+  id: string // slug, unique in pack
+  moduleId: string
+  order: number
+  title: string
+  minutes: number // estimated reading time
+  difficulty: Difficulty
+  bodyMd: string // GitHub-flavoured markdown; fenced ```mermaid blocks render as diagrams
+  keyPoints: string[] // 3-6 one-line takeaways, shown as a summary box and used for review
+  sources: SourceRef[] // where the facts come from; empty = "unsourced" badge
+  /** true once the learner (or a source check) has confirmed the lesson. AI-generated lessons start false. */
+  verified: boolean
+  /** Legacy SQL lessons only. */
+  sqlExamples?: { title: string; sql: string; tsql?: string; note?: string }[]
+  legacyDiagram?: string
+}
+
+export type ItemType = 'recall' | 'mcq' | 'explain' | 'diagnose' | 'sequence' | 'sql'
+
+interface ItemBase {
+  id: string // unique in pack
+  moduleId: string
+  lessonId?: string
+  difficulty: Difficulty
+  tags: string[]
+  title: string // short label for lists
+}
+
+/** Flash card. Self-graded (again / hard / good / easy). */
+export interface RecallItem extends ItemBase { type: 'recall'; promptMd: string; answerMd: string }
+
+/** Multiple choice; one or more correct. Auto-graded. */
+export interface McqItem extends ItemBase {
+  type: 'mcq'
+  promptMd: string
+  choices: string[]
+  correct: number[] // indexes into choices
+  explainMd: string
+}
+
+export interface RubricPoint { point: string; weight: number } // weights are relative, any positive number
+
+/** Open answer to an interview-style or conceptual question. AI-graded against the rubric; self-graded when no AI. */
+export interface ExplainItem extends ItemBase {
+  type: 'explain'
+  promptMd: string
+  rubric: RubricPoint[] // 3-7 points a strong answer covers
+  modelAnswerMd: string
+  followUps: string[] // probing questions an interviewer would ask next
+  /** true = the answer depends on the learner's own experience; grade structure and specificity, not facts. */
+  personal: boolean
+}
+
+/** Read an artifact (log, error, ticket, code, config) and say what is wrong / what to do. */
+export interface DiagnoseItem extends ItemBase {
+  type: 'diagnose'
+  artifact: { kind: 'log' | 'error' | 'ticket' | 'code' | 'config' | 'output'; language?: string; text: string }
+  questionMd: string
+  expectedFindings: RubricPoint[] // what a correct diagnosis identifies
+  askFor: string[] // further information a good engineer would request
+  modelAnswerMd: string
+}
+
+/** Put steps in the right order. Auto-graded. */
+export interface SequenceItem extends ItemBase { type: 'sequence'; promptMd: string; steps: string[]; explainMd: string } // steps stored in CORRECT order
+
+/** SQL exercise, graded by running against the sandbox. Requires the "sql" capability. */
+export interface SqlItem extends ItemBase {
+  type: 'sql'
+  kind: 'exercise' | 'scenario'
+  promptMd: string
+  hint: string
+  solution: { pglite: string; mssql: string }
+  orderMatters: boolean
+  explainMd: string
+}
+
+export type PackItem = RecallItem | McqItem | ExplainItem | DiagnoseItem | SequenceItem | SqlItem
+
+export interface CheatEntry { section: string; term: string; meaningMd: string; example?: string }
+
+export interface PackManifest {
+  schema: number // PACK_SCHEMA_VERSION
+  id: string // slug; folder name
+  title: string
+  subtitle: string
+  description: string
+  goal: PackGoal
+  origin: PackOrigin
+  capabilities: Capability[]
+  accent: string // CSS colour used for the pack card and progress ring, e.g. "#4f7cff"
+  icon: string // lucide-react icon name, e.g. "Database", "Cpu", "BookOpen"
+  createdAt: string
+  updatedAt: string
+  version: number // bumped on every content edit
+  /** The brief the pack was generated from (Pack Studio). Absent for builtin packs. */
+  brief?: PackBrief
+  modules: PackModule[]
+}
+
+/** A whole pack as held in memory / exported to a single .studypack.json file. */
+export interface Pack {
+  manifest: PackManifest
+  lessons: PackLesson[]
+  items: PackItem[]
+  cheatsheet: CheatEntry[]
+}
+
+/** Lightweight row for the library screen. */
+export interface PackSummary {
+  manifest: PackManifest
+  counts: { lessons: number; items: number; byType: Record<ItemType, number> }
+  progress: PackProgressSummary
+}
+
+// ───────────────────────── Progress & spaced review ─────────────────────────
+
+export type ReviewGrade = 'again' | 'hard' | 'good' | 'easy'
+
+export interface ItemState {
+  itemId: string
+  attempts: number
+  lastScore: number | null // 0..1
+  bestScore: number | null
+  lastAttemptAt: string | null
+  // SM-2 style scheduling
+  ease: number // starts 2.5, floor 1.3
+  intervalDays: number // 0 = learning
+  dueAt: string | null // ISO date; null = never seen
+  lapses: number
+}
+
+export interface PackProgress {
+  packId: string
+  lessonsRead: string[]
+  items: Record<string, ItemState>
+  lastStudiedAt: string | null
+}
+
+export interface ModuleReadiness { moduleId: string; lessonsRead: number; lessonsTotal: number; itemsSeen: number; itemsTotal: number; mastery: number /* 0..1, mean bestScore over all items, unseen = 0 */ }
+
+export interface PackProgressSummary {
+  lessonsRead: number
+  lessonsTotal: number
+  itemsSeen: number
+  itemsTotal: number
+  dueNow: number // items with dueAt <= now
+  mastery: number // 0..1
+  readiness: number // 0..1 = 0.3 * lessons fraction + 0.7 * mastery
+  modules: ModuleReadiness[]
+  lastStudiedAt: string | null
+}
+
+export interface DailyStats { date: string /* YYYY-MM-DD local */; minutes: number; itemsAnswered: number; lessonsRead: number }
+export interface StudyStats { streakDays: number; today: DailyStats; last30: DailyStats[]; dailyGoalMinutes: number }
+
+// ───────────────────────── Answering & grading ─────────────────────────
+
+export type AnswerPayload =
+  | { type: 'recall'; grade: ReviewGrade }
+  | { type: 'mcq'; selected: number[] }
+  | { type: 'explain'; text: string; selfScore?: number /* 0..1, used when no AI engine */ }
+  | { type: 'diagnose'; text: string; selfScore?: number }
+  | { type: 'sequence'; order: number[] /* permutation of indexes into item.steps as shown */; shownOrder: number[] }
+  | { type: 'sql'; sql: string }
+
+export interface PointVerdict { point: string; verdict: 'covered' | 'partial' | 'missed'; note: string }
+
+export interface GradeOutcome {
+  itemId: string
+  score: number // 0..1
+  pass: boolean // score >= 0.7 (recall: grade != 'again')
+  gradedBy: 'auto' | 'ai' | 'self'
+  feedbackMd: string
+  points?: PointVerdict[] // explain / diagnose
+  followUp?: string // one probing follow-up question the tutor suggests
+  state: ItemState // updated scheduling state
+  error?: string // AI grading failed; outcome fell back to self/ungraded
+}
+
+// ───────────────────────── Mock interview ─────────────────────────
+
+export interface InterviewConfig {
+  packId: string
+  moduleIds: string[] // empty = all
+  questionCount: number // 3..15
+  minutesPerQuestion: number // soft timer shown to the learner
+  includeFollowUps: boolean
+  focusWeak: boolean // weight selection toward low mastery
+  persona: 'recruiter' | 'technical' | 'hiring-manager'
+}
+
+export interface InterviewTurn {
+  index: number
+  itemId: string | null // null for an AI-generated follow-up
+  questionMd: string
+  isFollowUp: boolean
+  answer: string | null
+  outcome: Pick<GradeOutcome, 'score' | 'feedbackMd' | 'points' | 'gradedBy'> | null
+  secondsTaken: number | null
+}
+
+export interface InterviewSession {
+  id: string
+  config: InterviewConfig
+  startedAt: string
+  endedAt: string | null
+  turns: InterviewTurn[]
+  current: number // index into turns of the question awaiting an answer; == turns.length when finished
+  report: InterviewReport | null
+}
+
+export interface InterviewReport {
+  overall: number // 0..1
+  byModule: { moduleId: string; score: number; questions: number }[]
+  strengths: string[]
+  gaps: string[]
+  drillItemIds: string[] // items to practise next
+  summaryMd: string
+}
+
+// ───────────────────────── Pack Studio (in-app authoring) ─────────────────────────
+
+export type Depth = 'quick' | 'standard' | 'deep' // ~2h / ~8h / ~20h of study
+
+export interface PackBrief {
+  topic: string // "Supporting AI and developer tools at Intel"
+  goal: PackGoal
+  /** Free text the learner pastes: a job posting, syllabus, notes, a list of things to cover. */
+  material: string
+  /** Pages to ground the content in. The app fetches them in the main process. */
+  urls: string[]
+  level: 'new' | 'some' | 'experienced' // what the learner already knows
+  depth: Depth
+  deadline?: string // ISO date, optional ("interview on ...")
+  emphasis: string // optional steer: "more practice than theory", "focus on troubleshooting"
+}
+
+export interface OutlineLesson { title: string; summary: string; minutes: number }
+export interface OutlineModule {
+  id: string
+  title: string
+  summary: string
+  lessons: OutlineLesson[]
+  itemPlan: Partial<Record<Exclude<ItemType, 'sql'>, number>> // how many items of each type to write
+}
+export interface PackOutline { title: string; subtitle: string; description: string; icon: string; accent: string; modules: OutlineModule[] }
+
+export type JobKind = 'outline' | 'generate' | 'extend' | 'more-items' | 'regenerate-lesson' | 'verify-sources'
+export type JobState = 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
+
+export interface StudioStep { key: string; label: string; state: 'pending' | 'running' | 'done' | 'failed'; detail?: string }
+
+export interface StudioJob {
+  id: string
+  kind: JobKind
+  packId: string | null // null until a draft pack exists
+  title: string
+  state: JobState
+  steps: StudioStep[]
+  progress: number // 0..1
+  startedAt: string
+  endedAt: string | null
+  error?: string
+  /** Set when kind === 'outline' and the job is done. */
+  outline?: PackOutline
+}
+
+export interface FetchedSource { url: string; ok: boolean; title: string; chars: number; error?: string }
+
+export interface ValidationIssue { severity: 'error' | 'warning'; where: string; message: string }
+
+// ───────────────────────── Private notes ─────────────────────────
+
+/** Learner's own material. Stored outside the pack folder and NEVER included in exports. */
+export interface Story { id: string; title: string; situation: string; action: string; result: string; tags: string[]; updatedAt: string }
+export interface PrivateNotes { packId: string; notesMd: string; stories: Story[] }
+
+// ───────────────────────── Tutor ─────────────────────────
+
+export interface StudyTutorRequest {
+  packId: string
+  question: string
+  lessonId?: string
+  itemId?: string
+  /** Learner's draft answer or pasted text to discuss. */
+  context?: string
+}
+
+// ───────────────────────── Settings ─────────────────────────
+
+export interface AppSettings {
+  theme: 'system' | 'light' | 'dark'
+  dailyGoalMinutes: number
+  onboarded: boolean
+  lastPackId: string | null
+  /** Model hints for Pack Studio; engines ignore what they do not support. */
+  generationModel: string | null
+}
+
+// ───────────────────────── Bridge ─────────────────────────
+// Exposed on window.study by the preload. IPC channel = "study:" + method name.
+// Long-running work reports progress on the "study:job" event channel (payload: StudioJob).
+
+export interface StudyApi {
+  // Library
+  listPacks(): Promise<PackSummary[]>
+  getPack(packId: string): Promise<Pack>
+  deletePack(packId: string): Promise<PackSummary[]> // builtin packs cannot be deleted (rejects)
+  duplicatePack(packId: string, newTitle: string): Promise<PackSummary> // editable copy (origin 'manual')
+  exportPack(packId: string): Promise<{ path: string } | { cancelled: true }> // save dialog, .studypack.json
+  importPack(): Promise<PackSummary | { cancelled: true }> // open dialog; validates; id collision -> suffix
+  validatePack(packId: string): Promise<ValidationIssue[]>
+
+  // Manual editing (rejects for builtin packs; duplicate first)
+  saveManifest(packId: string, patch: Partial<Pick<PackManifest, 'title' | 'subtitle' | 'description' | 'accent' | 'icon' | 'goal' | 'modules'>>): Promise<Pack>
+  saveLesson(packId: string, lesson: PackLesson): Promise<Pack> // upsert by id
+  deleteLesson(packId: string, lessonId: string): Promise<Pack>
+  saveItem(packId: string, item: PackItem): Promise<Pack> // upsert by id
+  deleteItem(packId: string, itemId: string): Promise<Pack>
+  saveCheatsheet(packId: string, entries: CheatEntry[]): Promise<Pack>
+  createEmptyPack(title: string, goal: PackGoal): Promise<PackSummary>
+
+  // Progress
+  getProgress(packId: string): Promise<PackProgress>
+  markLessonRead(packId: string, lessonId: string, read: boolean): Promise<PackProgressSummary>
+  setLessonVerified(packId: string, lessonId: string, verified: boolean): Promise<Pack>
+  answer(packId: string, itemId: string, payload: AnswerPayload): Promise<GradeOutcome>
+  dueItems(packId: string, limit: number): Promise<string[]> // item ids, most overdue first, then unseen
+  resetProgress(packId: string): Promise<PackProgressSummary>
+  stats(): Promise<StudyStats>
+  logStudyTime(packId: string, seconds: number): Promise<StudyStats>
+
+  // Mock interview
+  startInterview(config: InterviewConfig): Promise<InterviewSession>
+  answerInterview(sessionId: string, answer: string, secondsTaken: number): Promise<InterviewSession> // grades, may insert a follow-up, advances
+  skipInterviewQuestion(sessionId: string): Promise<InterviewSession>
+  finishInterview(sessionId: string): Promise<InterviewSession> // builds the report
+  listInterviews(packId: string): Promise<InterviewSession[]> // newest first, finished only
+
+  // Tutor
+  tutor(req: StudyTutorRequest): Promise<{ text: string; error?: string }>
+
+  // Pack Studio
+  fetchSources(urls: string[]): Promise<FetchedSource[]>
+  draftOutline(brief: PackBrief): Promise<StudioJob> // returns queued job; outline arrives on the job
+  generatePack(brief: PackBrief, outline: PackOutline): Promise<StudioJob> // creates the pack, fills module by module
+  extendPack(packId: string, request: string): Promise<StudioJob> // add a module on a new sub-topic
+  moreItems(packId: string, moduleId: string, type: Exclude<ItemType, 'sql'>, count: number, focus: string): Promise<StudioJob>
+  regenerateLesson(packId: string, lessonId: string, instruction: string): Promise<StudioJob>
+  verifySources(packId: string): Promise<StudioJob> // re-fetch every source url, update reachable flags
+  listJobs(): Promise<StudioJob[]>
+  cancelJob(jobId: string): Promise<StudioJob[]>
+  onJob(listener: (job: StudioJob) => void): () => void // subscribe; returns unsubscribe
+
+  // Private notes
+  getNotes(packId: string): Promise<PrivateNotes>
+  saveNotes(notes: PrivateNotes): Promise<PrivateNotes>
+
+  // Settings
+  getSettings(): Promise<AppSettings>
+  saveSettings(patch: Partial<AppSettings>): Promise<AppSettings>
+  openExternal(url: string): Promise<void>
+  revealDataFolder(): Promise<void>
+}
