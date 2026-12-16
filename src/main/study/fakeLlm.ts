@@ -1,0 +1,58 @@
+// TESTING ONLY. Enabled by the environment variable STUDY_FAKE_LLM=1 (see engine/registry.ts). Returns deterministic,
+// schema-valid JSON for every prompt the app sends, so the whole app can be driven headlessly without an AI engine.
+// It never runs in normal use: nothing sets the variable.
+
+export const fakeLlmEnabled = (): boolean => process.env['STUDY_FAKE_LLM'] === '1'
+
+const BODY = '## Overview\n' + 'This lesson explains the mechanism step by step, with a small worked example. '.repeat(30)
+let n = 0
+
+function item(type: string, lessonId?: string): Record<string, unknown> {
+  const title = `Fake ${type} item ${++n}`
+  const base = { type, title, difficulty: 'intermediate', tags: ['fake'], ...(lessonId ? { lessonId } : {}) }
+  switch (type) {
+    case 'recall': return { ...base, promptMd: `Question for ${title}?`, answerMd: 'The answer.' }
+    case 'mcq': return { ...base, promptMd: `Pick the right one for ${title}.`, choices: ['wrong', 'right', 'wrong too', 'also wrong'], correct: [1], explainMd: 'Because the second choice is right.' }
+    case 'explain': return { ...base, promptMd: `Explain ${title} in your own words.`, rubric: [{ point: 'States the mechanism', weight: 2 }, { point: 'Gives an example', weight: 1 }], modelAnswerMd: 'A model answer.', followUps: ['Why?'], personal: false }
+    case 'diagnose': return { ...base, artifact: { kind: 'log', text: '2026-01-01 ERROR service stopped: out of memory' }, questionMd: 'What is wrong?', expectedFindings: [{ point: 'Out of memory', weight: 1 }], askFor: ['Memory limits'], modelAnswerMd: 'The service ran out of memory.' }
+    default: return { ...base, promptMd: `Put ${title} in order.`, steps: ['First', 'Second', 'Third', 'Fourth'], explainMd: 'This is the natural order.' }
+  }
+}
+
+export function fakeComplete(system: string, user: string): string {
+  const u = user
+  if (u.includes('Return exactly this JSON')) {
+    const k = Number(u.match(/exactly (\d+) entries/)?.[1] ?? 1)
+    return JSON.stringify({
+      points: Array.from({ length: k }, (_, i) => ({ point: `p${i}`, verdict: i === 0 ? 'covered' : 'partial', note: 'Fake grader note.' })),
+      feedback: 'Fake feedback. You covered the main idea.\n\nWhat a stronger answer adds\n- A concrete example',
+      followUp: 'What would you check next?'
+    })
+  }
+  if (system.includes('follow-up question')) return JSON.stringify({ score: 0.8, feedback: 'Fake follow-up feedback.' })
+  if (system.includes('interview debriefs')) return 'A **fake** debrief. Drill the gaps and try again.'
+  if (u.includes('Draft the OUTLINE')) {
+    const topic = u.match(/^Topic: (.+)/m)?.[1]?.trim() || 'Fake topic'
+    return JSON.stringify({
+      title: topic.slice(0, 48), subtitle: 'Drafted by the fake engine', description: 'A small pack for testing.', icon: 'BookOpen', accent: '#7c3aed',
+      modules: [
+        { id: 'basics', title: 'Basics', summary: 'The first ideas.', lessons: [{ title: 'First idea', summary: 'x', minutes: 5 }, { title: 'Second idea', summary: 'y', minutes: 5 }], itemPlan: { recall: 2, mcq: 1, explain: 1 } },
+        { id: 'practice', title: 'Practice', summary: 'Using it.', lessons: [{ title: 'Using it', summary: 'z', minutes: 5 }], itemPlan: { diagnose: 1, sequence: 1, explain: 1 } }
+      ]
+    })
+  }
+  if (u.includes('Add ONE new module')) return JSON.stringify({ module: { id: 'extra', title: 'Extra module', summary: 'More.', lessons: [{ title: 'Extra lesson', summary: 'e', minutes: 5 }], itemPlan: { recall: 2, mcq: 1 } } })
+  if (/Write \d+ lessons? for one module/.test(u) || u.includes('Rewrite ONE existing lesson')) {
+    const titles = [...u.matchAll(/^\d+\. "(.+?)" - /gm)].map((m) => m[1])
+    return JSON.stringify({ lessons: (titles.length ? titles : ['Rewritten lesson']).map((t) => ({ title: t, minutes: 5, difficulty: 'basic', bodyMd: BODY, keyPoints: ['Point one', 'Point two', 'Point three'], sources: [] })) })
+  }
+  if (/practice items for one module/.test(u)) {
+    const counts = [...(u.match(/COUNTS: (.+)/)?.[1] ?? '').matchAll(/(\w+): (\d+)/g)]
+    const lessonIds = [...u.matchAll(/^- ([a-z0-9-]+): .+ :: /gm)].map((m) => m[1])
+    const items: Record<string, unknown>[] = []
+    for (const [, type, c] of counts) for (let i = 0; i < Number(c); i++) items.push(item(type, lessonIds[i % Math.max(1, lessonIds.length)]))
+    return JSON.stringify({ items })
+  }
+  if (u.includes('quick-reference')) return JSON.stringify({ entries: [{ section: 'Terms', term: `Term ${++n}`, meaningMd: 'A fake definition.' }] })
+  return 'This is the fake tutor. Re-read the lesson, then try the exercise again.'
+}

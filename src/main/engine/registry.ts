@@ -4,10 +4,12 @@ import { agentCliEngine } from './agentCli'
 import { anthropicApiEngine } from './apiAnthropic'
 import { ollamaEngine } from './ollama'
 import { getSettings, setSettings, saveApiKey } from '../services/store'
+import { fakeComplete, fakeLlmEnabled } from '../study/fakeLlm'
 
 export const ALL_ENGINES: Engine[] = [agentCliEngine, anthropicApiEngine, ollamaEngine]
 
 export async function aiStatus(): Promise<AiStatus> {
+  if (fakeLlmEnabled()) return { activeId: 'fake', engines: [{ id: 'fake', label: 'Test engine (fake)', available: true, detail: 'STUDY_FAKE_LLM=1' }] }
   const engines = await Promise.all(
     ALL_ENGINES.map(async (e) => {
       const h = await e.health()
@@ -33,6 +35,7 @@ export async function aiSetApiKey(provider: 'anthropic', key: string): Promise<A
 
 /** Complete with the chosen engine (never silently falls back to a paid one); if none is chosen, the first available. */
 export async function complete(system: string, user: string, timeoutMs?: number): Promise<string> {
+  if (fakeLlmEnabled()) return fakeComplete(system, user)
   const stored = getSettings().activeAi
   const chosen = ALL_ENGINES.find((e) => e.id === stored)
   if (chosen) {
