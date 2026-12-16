@@ -186,6 +186,69 @@ describe('shapes agree for the same calls', () => {
     expect(self.gradedBy).toBe('self')
   })
 
+  // Instruments: the same calls on both sides must give the same shapes (and the same refusals).
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKElEQVR4nO3NsQ0AAAzCMP5/un0CNkuZ41wybXsHAAAAAAAAAAAAxR4yw/wuPL6QkAAAAABJRU5ErkJggg=='
+  it.each(both)('instrument calls: numeric answer, scratch state, photos, log, custom tools, catalog: %s', async (_n, get) => {
+    const api = get()
+    const created = await api.createEmptyPack('Parity tools', 'skill')
+    const id = created.manifest.id
+    const item: PackItem = { id: 'n1', moduleId: created.manifest.modules[0].id, difficulty: 'basic', tags: [], title: 'Numeric', type: 'instrument', instrument: 'numeric', promptMd: 'How many?', config: { answer: 10, tolerance: { abs: 1 }, unit: 'g', workedSolutionMd: 'ten' } }
+    const saved = await api.saveItem(id, item)
+    expectKeys('saved pack', saved, ['manifest', 'lessons', 'items', 'cheatsheet', 'customInstruments'])
+    expect(saved.manifest.instruments.map((u) => u.id)).toEqual(['numeric'])
+    expectKeys('instrument use', saved.manifest.instruments[0], ['id', 'purpose'])
+
+    const o = await api.answer(id, 'n1', { type: 'instrument', instrument: 'numeric', submission: { value: 10.5 } })
+    expectOutcome('numeric', o)
+    expect(o).toMatchObject({ score: 1, pass: true, gradedBy: 'auto' })
+    expect(o.detail).toMatchObject({ expected: 10, value: 10.5, ok: true })
+    const wrong = await api.answer(id, 'n1', { type: 'instrument', instrument: 'numeric', submission: { value: 99 } })
+    expect(wrong.score).toBe(0)
+    await expect(api.answer(id, 'n1', { type: 'instrument', instrument: 'numeric', submission: { value: 'abc' } })).rejects.toThrow()
+    await expect(api.answer(id, 'n1', { type: 'recall', grade: 'good' })).rejects.toThrow()
+
+    expect(await api.getItemScratch(id, 'n1')).toBeNull()
+    await api.saveItemScratch(id, 'n1', { draft: [1, 2, 3] })
+    expect(await api.getItemScratch(id, 'n1')).toEqual({ draft: [1, 2, 3] })
+    await expect(api.saveItemScratch(id, 'n1', { big: 'x'.repeat(60_000) })).rejects.toThrow(/50 KB/)
+    await api.saveItemScratch(id, 'n1', null)
+    expect(await api.getItemScratch(id, 'n1')).toBeNull()
+
+    const photo = await api.savePracticePhoto(id, PNG)
+    expectKeys('photo', photo, ['id'])
+    expect(await api.getPracticePhoto(id, photo.id)).toBe(PNG)
+    expect(await api.getPracticePhoto(id, 'f'.repeat(24))).toBeNull()
+    await expect(api.savePracticePhoto(id, 'data:image/gif;base64,R0lGODlh')).rejects.toThrow()
+    expect(await api.listPracticeLog(id)).toEqual([])
+
+    const html = '<!doctype html><html><body><script>parent.postMessage({ t: "ready" }, "*")</script></body></html>'
+    const withTool = await api.saveCustomInstrument(id, { id: 'custom:tool', title: 'Tool', description: 'd', html, grading: 'self', origin: 'manual' })
+    expect(withTool.customInstruments.map((c) => c.id)).toEqual(['custom:tool'])
+    await expect(api.saveCustomInstrument(id, { id: 'custom:bad', title: 'Bad', description: '', html: '<script>fetch("x")</script>', grading: 'self', origin: 'manual' })).rejects.toThrow()
+    await api.saveItem(id, { ...item, id: 'c1', title: 'Uses tool', instrument: 'custom:tool', config: {} } as PackItem)
+    await expect(api.deleteCustomInstrument(id, 'custom:tool')).rejects.toThrow(/Uses tool/)
+    await api.deleteItem(id, 'c1')
+    expect((await api.deleteCustomInstrument(id, 'custom:tool')).customInstruments).toEqual([])
+    await expect(api.saveManifest(id, { instruments: [] })).rejects.toThrow(/still used/)
+
+    const catalog = await api.instrumentCatalog()
+    expect(catalog.map((i) => i.id)).toEqual(expect.arrayContaining(['sql', 'numeric']))
+    for (const i of catalog) expectKeys(`catalog ${i.id}`, i, ['id', 'title', 'description', 'grading', 'goodFor'])
+    await expect(api.saveCustomInstrument('sql-server', { id: 'custom:x', title: 'x', description: '', html, grading: 'self', origin: 'manual' })).rejects.toThrow(/read-only|Built-in/)
+  })
+
+  it.each(both)('generateInstrument returns a StudioJob of kind instrument: %s', async (name, get) => {
+    const api = get()
+    const created = await api.createEmptyPack('Parity gen', 'skill')
+    const queued = await api.generateInstrument(created.manifest.id, 'a symmetry checker')
+    expectJob('generateInstrument', queued)
+    expect(queued.kind).toBe('instrument')
+    let done: StudioJob = queued
+    if (name === 'real') done = await waitForJob(queued.id)
+    else for (let i = 0; i < 50 && done.state !== 'failed'; i++) { await new Promise((r) => setTimeout(r, 100)); done = (await api.listJobs()).find((j) => j.id === queued.id) ?? done }
+    expect(done.state).toBe('failed')
+  })
+
   it.each(both)('a wrong sequence answer scores below the pass mark: %s', async (_n, get) => {
     const api = get()
     const pack = await api.getPack('ai-devtools-support')

@@ -7,6 +7,18 @@ export const fakeLlmEnabled = (): boolean => process.env['STUDY_FAKE_LLM'] === '
 const BODY = '## Overview\n' + 'This lesson explains the mechanism step by step, with a small worked example. '.repeat(30)
 let n = 0
 
+/**
+ * Fake instrument items for generation tests. One entry per native instrument: a valid config (and rubric for judged ones).
+ * An instrument builder adds its line here so Pack Studio can be driven end to end without an engine.
+ */
+export const FAKE_INSTRUMENT_ITEMS: Record<string, (n: number) => { config: unknown; rubric?: { point: string; weight: number }[]; modelAnswerMd?: string }> = {
+  numeric: (n) => ({ config: { answer: 10 * n, tolerance: { abs: 0.5 }, unit: 'g', workedSolutionMd: `${n} x 10 = ${10 * n}.` } })
+  // code: () => ({ config: { ... } }),   SLOT: code builder
+  // canvas: () => ({ config: { ... } }), SLOT: canvas builder
+  // procedure: ...                       SLOT: procedure builder
+  // 'practice-log': ...                  SLOT: practice-log builder
+}
+
 function item(type: string, lessonId?: string): Record<string, unknown> {
   const title = `Fake ${type} item ${++n}`
   const base = { type, title, difficulty: 'intermediate', tags: ['fake'], ...(lessonId ? { lessonId } : {}) }
@@ -33,11 +45,13 @@ export function fakeComplete(system: string, user: string): string {
   if (system.includes('interview debriefs')) return 'A **fake** debrief. Drill the gaps and try again.'
   if (u.includes('Draft the OUTLINE')) {
     const topic = u.match(/^Topic: (.+)/m)?.[1]?.trim() || 'Fake topic'
+    const tools = /^- numeric: /m.test(u)
     return JSON.stringify({
+      ...(tools ? { instruments: [{ id: 'numeric', purpose: 'Check the arithmetic in the exercises.' }], customSpecs: [] } : {}),
       title: topic.slice(0, 48), subtitle: 'Drafted by the fake engine', description: 'A small pack for testing.', icon: 'BookOpen', accent: '#7c3aed',
       modules: [
         { id: 'basics', title: 'Basics', summary: 'The first ideas.', lessons: [{ title: 'First idea', summary: 'x', minutes: 5 }, { title: 'Second idea', summary: 'y', minutes: 5 }], itemPlan: { recall: 2, mcq: 1, explain: 1 } },
-        { id: 'practice', title: 'Practice', summary: 'Using it.', lessons: [{ title: 'Using it', summary: 'z', minutes: 5 }], itemPlan: { diagnose: 1, sequence: 1, explain: 1 } }
+        { id: 'practice', title: 'Practice', summary: 'Using it.', lessons: [{ title: 'Using it', summary: 'z', minutes: 5 }], itemPlan: { diagnose: 1, sequence: 1, explain: 1, ...(tools ? { 'instrument:numeric': 2 } : {}) } }
       ]
     })
   }
@@ -45,6 +59,16 @@ export function fakeComplete(system: string, user: string): string {
   if (/Write \d+ lessons? for one module/.test(u) || u.includes('Rewrite ONE existing lesson')) {
     const titles = [...u.matchAll(/^\d+\. "(.+?)" - /gm)].map((m) => m[1])
     return JSON.stringify({ lessons: (titles.length ? titles : ['Rewritten lesson']).map((t) => ({ title: t, minutes: 5, difficulty: 'basic', bodyMd: BODY, keyPoints: ['Point one', 'Point two', 'Point three'], sources: [] })) })
+  }
+  const gen = /Write exactly (\d+) practice items that use the instrument "([^"]+)"/.exec(u)
+  if (gen) {
+    const make = FAKE_INSTRUMENT_ITEMS[gen[2]]
+    const lessonIds = [...u.matchAll(/^- ([a-z0-9-]+): .+ :: /gm)].map((m) => m[1])
+    const items = Array.from({ length: Number(gen[1]) }, (_, i) => {
+      const f = make ? make(++n) : { config: {} }
+      return { type: 'instrument', instrument: gen[2], title: `Fake ${gen[2]} item ${n}`, difficulty: 'intermediate', tags: ['fake'], promptMd: `Do the ${gen[2]} task number ${n}.`, ...(lessonIds.length ? { lessonId: lessonIds[i % lessonIds.length] } : {}), ...f }
+    })
+    return JSON.stringify({ items })
   }
   if (/practice items for one module/.test(u)) {
     const counts = [...(u.match(/COUNTS: (.+)/)?.[1] ?? '').matchAll(/(\w+): (\d+)/g)]

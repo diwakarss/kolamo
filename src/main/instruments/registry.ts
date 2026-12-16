@@ -11,6 +11,8 @@ export interface GradeCore {
   /** Instrument-specific result for the Result view (per-test results, expected value, overlap ...). */
   detail?: unknown
   gradedBy: 'auto' | 'ai' | 'self'
+  /** Overrides the default pass mark (score >= 0.7), e.g. a canvas task that passes at its own passScore. */
+  pass?: boolean
   /** Set when no score was produced (AI judge unavailable, bad evidence). The outcome is NOT recorded and the UI offers a self-check. */
   error?: string
 }

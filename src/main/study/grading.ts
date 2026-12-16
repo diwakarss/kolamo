@@ -146,7 +146,7 @@ export async function answer(packId: string, itemId: string, payload: AnswerPayl
         core = await inst.grade(item, p.submission, ctx)
       }
       if (core.error) return needsSelfCheck(packId, itemId, core.error, core.feedbackMd)
-      return done(core.score, core.gradedBy, core.feedbackMd, { ...(core.points ? { points: core.points } : {}), ...(core.detail !== undefined ? { detail: core.detail } : {}) })
+      return done(core.score, core.gradedBy, core.feedbackMd, { ...(core.points ? { points: core.points } : {}), ...(core.detail !== undefined ? { detail: core.detail } : {}) }, undefined, core.pass)
     }
     case 'explain':
     case 'diagnose': {

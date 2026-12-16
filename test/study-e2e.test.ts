@@ -561,3 +561,49 @@ describe('real services, end to end', () => {
     expect(existsSync(join(dir, 'packs', id))).toBe(false)
   })
 })
+
+describe('instruments, end to end through the same handlers ipc.ts registers', () => {
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKElEQVR4nO3NsQ0AAAzCMP5/un0CNkuZ41wybXsHAAAAAAAAAAAAxR4yw/wuPL6QkAAAAABJRU5ErkJggg=='
+  const TOOL = '<!doctype html><html><body><script>parent.postMessage({ t: "ready" }, "*")</script></body></html>'
+
+  it('a pack with a numeric item and a custom tool: answer, validate, export, import, delete', async () => {
+    const created = await api.createEmptyPack('Instruments e2e', 'skill')
+    const id = created.manifest.id
+    const mod = created.manifest.modules[0].id
+    await api.saveItem(id, { id: 'num', moduleId: mod, difficulty: 'basic', tags: [], title: 'Water', type: 'instrument', instrument: 'numeric', promptMd: 'Water for 1000 g at 65%?', config: { answer: 650, tolerance: { abs: 5 }, unit: 'g', workedSolutionMd: '0.65 x 1000' } })
+    await api.saveCustomInstrument(id, { id: 'custom:tapper', title: 'Tapper', description: 'Taps', html: TOOL, grading: 'computed', origin: 'manual' })
+    await api.saveItem(id, { id: 'tap', moduleId: mod, difficulty: 'basic', tags: [], title: 'Tap', type: 'instrument', instrument: 'custom:tapper', promptMd: 'Tap it', config: { taps: 2 } })
+
+    const right = await api.answer(id, 'num', { type: 'instrument', instrument: 'numeric', submission: { value: 649 } })
+    expect(right).toMatchObject({ pass: true, score: 1, gradedBy: 'auto' })
+    const tap = await api.answer(id, 'tap', { type: 'instrument', instrument: 'custom:tapper', submission: { submission: { taps: 2 }, score: 1, summary: 'two taps' } })
+    expect(tap).toMatchObject({ pass: true, gradedBy: 'auto' })
+    const progress = await api.getProgress(id)
+    expect(Object.keys(progress.items).sort()).toEqual(['num', 'tap'])
+
+    const issues = await api.validatePack(id)
+    expect(issues.filter((i) => i.severity === 'error')).toEqual([])
+
+    const photo = await api.savePracticePhoto(id, PNG)
+    expect(photo.id).toBeTruthy()
+    const out = join(dir, 'instruments.studypack.json')
+    dialogSavePath = out
+    expect(await api.exportPack(id)).toEqual({ path: out })
+    const exported = readFileSync(out, 'utf8')
+    expect(exported).toContain('custom:tapper')
+    expect(exported).not.toContain(photo.id)
+    expect(exported).not.toContain('"progress"')
+
+    dialogOpenPath = out
+    const imp = (await api.importPack()) as PackSummary
+    const copy = await api.getPack(imp.manifest.id)
+    expect(copy.customInstruments.map((c) => c.id)).toEqual(['custom:tapper'])
+    expect(copy.manifest.instruments.map((u) => u.id).sort()).toEqual(['custom:tapper', 'numeric'])
+    expect(await api.getPracticePhoto(imp.manifest.id, photo.id)).toBeNull() // photos stay with the original
+    expect((await api.getProgress(imp.manifest.id)).items).toEqual({}) // and so does progress
+
+    await api.deletePack(imp.manifest.id)
+    await api.deletePack(id)
+    expect(filesUnder(dir).filter((f) => f.includes(`/${id}`) || f.includes(`${id}.`))).toEqual([])
+  })
+})
