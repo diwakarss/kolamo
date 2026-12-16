@@ -25,6 +25,7 @@ function PageSkeleton(): JSX.Element {
 
 const Studio = lazy(() => import('./pages/studio/Studio').then((m) => ({ default: m.Studio })))
 const DevKit = import.meta.env.VITE_WEB_PREVIEW ? lazy(() => import('./pages/DevKit')) : null
+const SealedLab = import.meta.env.VITE_WEB_PREVIEW ? lazy(() => import('./pages/SealedLab')) : null
 
 const RAIL_KEY = 'payirchi.rail.collapsed'
 const TUTOR_KEY = 'payirchi.tutor.open'
@@ -148,6 +149,7 @@ function Shell(): JSX.Element {
         return <PackLayout packId={route.packId as string} tab={route.tab ?? 'overview'} rest={route.rest} query={route.query} />
       default:
         if (DevKit && route.path === '/_kit') return <Suspense fallback={null}><DevKit /></Suspense>
+        if (SealedLab && route.path === '/_sealed') return <Suspense fallback={null}><SealedLab /></Suspense>
         return <div className="page"><EmptyState icon={<Compass size={22} />} title="Page not found" description="That address does not match anything in the app." action={<Button variant="primary" onClick={() => navigate(paths.library())}>Back to Library</Button>} /></div>
     }
   }, [route.path, JSON.stringify(route.query)]) // eslint-disable-line react-hooks/exhaustive-deps
