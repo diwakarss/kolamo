@@ -19,6 +19,7 @@ import { GENERATE_TIMEOUT_MS, GRADE_TIMEOUT_MS, setLlmForTests, type Llm } from 
 import { waitForJob } from '../src/main/studio/jobs'
 import { handlers } from '../src/main/study/ipc'
 import { onJobEmitted } from '../src/main/study/events'
+import { fakeComplete } from '../src/main/study/fakeLlm'
 
 const api = handlers
 
@@ -605,5 +606,214 @@ describe('instruments, end to end through the same handlers ipc.ts registers', (
     await api.deletePack(imp.manifest.id)
     await api.deletePack(id)
     expect(filesUnder(dir).filter((f) => f.includes(`/${id}`) || f.includes(`${id}.`))).toEqual([])
+  })
+})
+
+// ───────────────────────── the whole product: every built-in pack, every instrument ─────────────────────────
+
+describe('whole product (phase 4c): built-in packs, every instrument, Studio with tools, privacy', () => {
+  const BUILTIN = ['sql-server', 'ai-devtools-support', 'kolam-first-patterns', 'python-first-steps', 'bread-basics']
+  const PNG2 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKElEQVR4nO3NsQ0AAAzCMP5/un0CNkuZ41wybXsHAAAAAAAAAAAAxR4yw/wuPL6QkAAAAABJRU5ErkJggg=='
+  const instrumentItems = (pack: Pack, id: string): Extract<PackItem, { type: 'instrument' }>[] => pack.items.filter((i): i is Extract<PackItem, { type: 'instrument' }> => i.type === 'instrument' && i.instrument === id)
+  const withVision = (): Llm => ({
+    available: async () => true,
+    supportsImages: async () => true,
+    complete: async (s, u) => fakeComplete(s, u),
+    completeWithImages: async (s, u, images) => (images.length ? fakeComplete(s, u) : 'no image')
+  })
+  const textOnly = (): Llm => ({ available: async () => true, complete: async (s, u) => fakeComplete(s, u) })
+
+  it('all five built-in packs load, validate with zero errors, and have the expected shape', async () => {
+    const list = await api.listPacks()
+    const ids = list.filter((p) => p.manifest.origin === 'builtin').map((p) => p.manifest.id).sort()
+    expect(ids).toEqual([...BUILTIN].sort())
+    const counts: Record<string, string> = {}
+    for (const id of BUILTIN) {
+      const issues = await api.validatePack(id)
+      expect(issues.filter((i) => i.severity === 'error'), id).toEqual([])
+      const s = list.find((p) => p.manifest.id === id)!
+      counts[id] = `${s.counts.lessons} lessons, ${s.counts.items} items`
+      expect(s.counts.lessons).toBeGreaterThan(0)
+      expect(s.counts.items).toBeGreaterThan(0)
+    }
+    // the counts are part of the product: a change here is a content change, not an accident
+    expect(counts['kolam-first-patterns']).toBe('8 lessons, 30 items')
+    expect(counts['python-first-steps']).toBe('9 lessons, 27 items')
+    expect(counts['bread-basics']).toMatch(/lessons, 31 items/)
+    expect(counts['ai-devtools-support']).toBe('36 lessons, 206 items')
+    const kolam = await api.getPack('kolam-first-patterns')
+    expect(kolam.manifest.instruments.map((u) => u.id).sort()).toEqual(['canvas', 'practice-log'])
+    expect((await api.getPack('bread-basics')).manifest.instruments.map((u) => u.id).sort()).toEqual(['numeric', 'practice-log', 'procedure'])
+    expect((await api.getPack('python-first-steps')).manifest.instruments.map((u) => u.id)).toEqual(['code'])
+  })
+
+  it('canvas: the reference passes, an empty drawing fails, a half drawing fails and says what is missing', async () => {
+    const pack = await api.getPack('kolam-first-patterns')
+    const item = instrumentItems(pack, 'canvas').find((i) => (i.config as { task: string }).task === 'trace')!
+    const cfg = item.config as { reference: unknown[] }
+    const ok = await api.answer(pack.manifest.id, item.id, { type: 'instrument', instrument: 'canvas', submission: { strokes: cfg.reference } })
+    expect(ok).toMatchObject({ pass: true, gradedBy: 'auto' })
+    expect(ok.score).toBeGreaterThan(0.99)
+    const empty = await api.answer(pack.manifest.id, item.id, { type: 'instrument', instrument: 'canvas', submission: { strokes: [] } })
+    expect(empty).toMatchObject({ pass: false, score: 0 })
+    const half = await api.answer(pack.manifest.id, item.id, { type: 'instrument', instrument: 'canvas', submission: { strokes: cfg.reference.slice(0, 1) } })
+    expect(half.pass).toBe(false)
+    expect(half.feedbackMd).toMatch(/you drew \d+% of the pattern/)
+  })
+
+  it('code: a correct and an incorrect solution (the app reports per-test results, main scores them); pass needs every test', async () => {
+    const pack = await api.getPack('python-first-steps')
+    const item = instrumentItems(pack, 'code')[0]
+    const tests = (item.config as { tests: { name: string }[] }).tests
+    const good = await api.answer(pack.manifest.id, item.id, { type: 'instrument', instrument: 'code', submission: { source: 'solution', results: tests.map((t) => ({ name: t.name, pass: true })) } })
+    expect(good).toMatchObject({ pass: true, score: 1 })
+    const bad = await api.answer(pack.manifest.id, item.id, { type: 'instrument', instrument: 'code', submission: { source: 'oops', results: tests.map((t, i) => ({ name: t.name, pass: i > 0, ...(i === 0 ? { got: '3' } : {}) })) } })
+    expect(bad.pass).toBe(false)
+    expect(bad.score).toBeCloseTo((tests.length - 1) / tests.length)
+    await expect(api.answer(pack.manifest.id, item.id, { type: 'instrument', instrument: 'code', submission: { source: 'x', results: [{ name: 'not a test', pass: true }] } })).rejects.toThrow()
+  })
+
+  it('numeric, procedure and practice-log (self, then fake vision) on the bread pack', async () => {
+    const pack = await api.getPack('bread-basics')
+    const id = pack.manifest.id
+    const num = instrumentItems(pack, 'numeric')[0]
+    const answerValue = (num.config as { answer: number }).answer
+    expect(await api.answer(id, num.id, { type: 'instrument', instrument: 'numeric', submission: { value: answerValue } })).toMatchObject({ pass: true, score: 1 })
+    expect((await api.answer(id, num.id, { type: 'instrument', instrument: 'numeric', submission: { value: answerValue * 3 + 7 } })).pass).toBe(false)
+
+    const proc = instrumentItems(pack, 'procedure').find((i) => (i.rubric?.length ?? 0) > 0)!
+    const steps = (proc.config as { steps: unknown[] }).steps.length
+    const all = Array.from({ length: steps }, (_, i) => i)
+    const run = await api.answer(id, proc.id, { type: 'instrument', instrument: 'procedure', submission: { scale: 1, completedSteps: all, notes: 'went well', durationSeconds: 5400 }, selfScore: 1 })
+    expect(run).toMatchObject({ pass: true, gradedBy: 'self' })
+    const partial = await api.answer(id, proc.id, { type: 'instrument', instrument: 'procedure', submission: { scale: 1, completedSteps: all.slice(0, 2), notes: '', durationSeconds: 60 } })
+    expect(partial.pass).toBe(false)
+    await expect(api.answer(id, proc.id, { type: 'instrument', instrument: 'procedure', submission: { scale: 1, completedSteps: [999], notes: '', durationSeconds: 0 } })).rejects.toThrow()
+
+    const log = instrumentItems(pack, 'practice-log')[0]
+    const photo = await api.savePracticePhoto(id, PNG2)
+    const before = (await api.listPracticeLog(id)).length
+    // self-assessed
+    const selfOut = await api.answer(id, log.id, { type: 'instrument', instrument: 'practice-log', submission: { photoIds: [photo.id], notes: 'Golden crust, open crumb.', selfPoints: ['covered', 'partial', 'covered'] }, selfScore: 0.8 })
+    expect(selfOut).toMatchObject({ gradedBy: 'self', pass: true })
+    expect((await api.listPracticeLog(id)).length).toBe(before + 1)
+    // no engine that can see: nothing is recorded and the outcome asks for a self-check
+    setLlmForTests(textOnly())
+    const blind = await api.answer(id, log.id, { type: 'instrument', instrument: 'practice-log', submission: { photoIds: [photo.id], notes: 'x' } })
+    expect(blind.error).toMatch(/cannot look at images/)
+    expect((await api.listPracticeLog(id)).length).toBe(before + 1)
+    // a vision-capable (fake) engine judges it
+    setLlmForTests(withVision())
+    const seen = await api.answer(id, log.id, { type: 'instrument', instrument: 'practice-log', submission: { photoIds: [photo.id], notes: 'Golden crust.' } })
+    expect(seen.gradedBy).toBe('ai')
+    expect(seen.error).toBeUndefined()
+    expect(seen.points?.length).toBe(3)
+    expect((await api.listPracticeLog(id)).length).toBe(before + 2)
+    setLlmForTests(llm)
+    // a required photo that is missing is refused before anything is recorded
+    await expect(api.answer(id, log.id, { type: 'instrument', instrument: 'practice-log', submission: { photoIds: [], notes: 'no photo' } })).rejects.toThrow(/photo/)
+  })
+
+  it('custom tools: a computed one and a judged one are graded by the real answer()', async () => {
+    const created = await api.createEmptyPack('Custom grading e2e', 'skill')
+    const id = created.manifest.id
+    const mod = created.manifest.modules[0].id
+    const html = '<!doctype html><html><body><script>parent.postMessage({ t: "ready" }, "*")</script></body></html>'
+    await api.saveCustomInstrument(id, { id: 'custom:scorer', title: 'Scorer', description: 'Computes a score', html, grading: 'computed', origin: 'manual' })
+    await api.saveCustomInstrument(id, { id: 'custom:arranger', title: 'Arranger', description: 'Judged arrangement', html, grading: 'judged', origin: 'manual' })
+    await api.saveItem(id, { id: 'sc', moduleId: mod, difficulty: 'basic', tags: [], title: 'Score it', type: 'instrument', instrument: 'custom:scorer', promptMd: 'Do it', config: { n: 1 } })
+    await api.saveItem(id, { id: 'ar', moduleId: mod, difficulty: 'basic', tags: [], title: 'Arrange it', type: 'instrument', instrument: 'custom:arranger', promptMd: 'Arrange the cards', config: { cards: 3 }, rubric: [{ point: 'Groups are sensible', weight: 2 }, { point: 'Nothing is left over', weight: 1 }] })
+    const computed = await api.answer(id, 'sc', { type: 'instrument', instrument: 'custom:scorer', submission: { submission: { n: 1 }, score: 0.9, summary: 'did it' } })
+    expect(computed).toMatchObject({ gradedBy: 'auto', pass: true })
+    expect(computed.score).toBeCloseTo(0.9)
+    await expect(api.answer(id, 'sc', { type: 'instrument', instrument: 'custom:scorer', submission: { submission: {}, summary: 'no score' } })).rejects.toThrow()
+    setLlmForTests(textOnly())
+    const judged = await api.answer(id, 'ar', { type: 'instrument', instrument: 'custom:arranger', submission: { submission: { groups: 2 }, summary: 'Group A: cat, dog. Group B: oak, elm. Not placed: none' } })
+    expect(judged.gradedBy).toBe('ai')
+    expect(judged.points?.length).toBe(2)
+    setLlmForTests(llm)
+    await api.deletePack(id)
+  })
+
+  it('Pack Studio: an outline with two native instruments and one custom tool becomes a valid pack; a tool that fails twice falls back', async () => {
+    const { setToolVerifierForTests } = await import('../src/main/studio/toolVerifier')
+    setToolVerifierForTests(async (r) => (r.html.includes('example.invalid') ? { available: true, ok: false, failures: ['the tool fetches'], notes: [] } : { available: true, ok: true, failures: [], notes: ['selfTest passed'] }))
+    setLlmForTests({ available: async () => true, complete: async (s, u) => fakeComplete(s, u) })
+    const brief: PackBrief = { topic: 'Guitar basics [fake:native2] [fake:tool]', goal: 'skill', material: '', urls: [], level: 'new', depth: 'quick', emphasis: '' }
+    const draft = await waitForJob((await api.draftOutline(brief)).id)
+    expect(draft.state).toBe('done')
+    const outline = draft.outline!
+    expect(outline.instruments.map((u) => u.id)).toEqual(['numeric', 'canvas', 'custom:fretboard'])
+    expect(outline.customSpecs).toHaveLength(1)
+    const job = await waitForJob((await api.generatePack(brief, outline)).id)
+    expect(job.state).toBe('done')
+    const pack = await api.getPack(job.packId!)
+    expect(pack.manifest.instruments.map((u) => u.id).sort()).toEqual(['canvas', 'custom:fretboard', 'numeric'])
+    expect(pack.customInstruments.map((c) => c.id)).toEqual(['custom:fretboard'])
+    expect(pack.customInstruments[0].verified?.ok).toBe(true)
+    const used = new Set(pack.items.filter((i) => i.type === 'instrument').map((i) => (i as { instrument: string }).instrument))
+    expect([...used].sort()).toEqual(['canvas', 'custom:fretboard', 'numeric'])
+    expect((await api.validatePack(pack.manifest.id)).filter((i) => i.severity === 'error')).toEqual([])
+    // and one of its tool items can be answered through the real path
+    const toolItem = pack.items.find((i) => i.type === 'instrument' && i.instrument === 'custom:fretboard')!
+    const out = await api.answer(pack.manifest.id, toolItem.id, { type: 'instrument', instrument: 'custom:fretboard', submission: { submission: { note: 'E' }, score: 1, summary: 'named E' } })
+    expect(out).toMatchObject({ pass: true })
+    await api.deletePack(pack.manifest.id)
+
+    // the fallback path: the tool is rejected twice (static scan), so its planned items become ordinary explain and recall items
+    const bad: PackBrief = { ...brief, topic: 'Guitar again [fake:tool-always-fail]' }
+    const d2 = await waitForJob((await api.draftOutline(bad)).id)
+    const j2 = await waitForJob((await api.generatePack(bad, d2.outline!)).id)
+    expect(j2.state).toBe('done')
+    const fb = await api.getPack(j2.packId!)
+    expect(fb.customInstruments).toEqual([])
+    expect(fb.manifest.instruments.some((u) => u.id.startsWith('custom:'))).toBe(false)
+    expect(fb.items.some((i) => i.type === 'instrument' && i.instrument.startsWith('custom:'))).toBe(false)
+    expect(fb.items.length).toBeGreaterThanOrEqual(8)
+    expect(j2.steps.some((s) => /tool/i.test(s.label) && s.state === 'failed')).toBe(true)
+    expect((await api.validatePack(fb.manifest.id)).filter((i) => i.severity === 'error')).toEqual([])
+    await api.deletePack(fb.manifest.id)
+    setToolVerifierForTests(null)
+    setLlmForTests(llm)
+  })
+
+  it('export and import round trip of a pack with custom tools keeps the tools and leaks nothing private', async () => {
+    const created = await api.createEmptyPack('Privacy e2e', 'skill')
+    const id = created.manifest.id
+    const mod = created.manifest.modules[0].id
+    const html = '<!doctype html><html><body><script>parent.postMessage({ t: "ready" }, "*")</script></body></html>'
+    await api.saveCustomInstrument(id, { id: 'custom:keeper', title: 'Keeper', description: 'Keeps', html, grading: 'self', origin: 'generated', spec: 'a tool', configGuide: 'Fields: "n" (number)', exampleConfigs: [{ n: 1 }, { n: 2 }] })
+    await api.saveItem(id, { id: 'pl', moduleId: mod, difficulty: 'basic', tags: [], title: 'Log it', type: 'instrument', instrument: 'practice-log', promptMd: 'Make it', config: { photo: 'optional' }, rubric: [{ point: 'Looks right', weight: 1 }] })
+    await api.saveItem(id, { id: 'kp', moduleId: mod, difficulty: 'basic', tags: [], title: 'Keep', type: 'instrument', instrument: 'custom:keeper', promptMd: 'Keep it', config: { n: 1 } })
+    const SECRET_NOTE = 'my-private-note-7f3a'
+    const SECRET_LOG = 'crumb-was-gummy-and-i-cried-92b1'
+    const SECRET_SCRATCH = 'scratch-state-xyz-4455'
+    const photo = await api.savePracticePhoto(id, PNG2)
+    await api.saveNotes({ packId: id, notesMd: SECRET_NOTE, stories: [{ id: 's1', title: 'Story', situation: SECRET_NOTE, action: 'a', result: 'r' }] } as never)
+    await api.saveItemScratch(id, 'kp', { draft: SECRET_SCRATCH })
+    await api.answer(id, 'pl', { type: 'instrument', instrument: 'practice-log', submission: { photoIds: [photo.id], notes: SECRET_LOG }, selfScore: 0.9 })
+    expect((await api.listPracticeLog(id))[0].notes).toBe(SECRET_LOG)
+
+    const out = join(dir, 'privacy.studypack.json')
+    dialogSavePath = out
+    await api.exportPack(id)
+    const text = readFileSync(out, 'utf8')
+    for (const secret of [SECRET_NOTE, SECRET_LOG, SECRET_SCRATCH, photo.id, 'iVBORw0KGgo']) expect(text, secret).not.toContain(secret)
+    const parsed = JSON.parse(text)
+    expect(Object.keys(parsed).sort()).toEqual(['cheatsheet', 'customInstruments', 'items', 'lessons', 'manifest'])
+    expect(parsed.customInstruments[0]).toMatchObject({ id: 'custom:keeper', configGuide: 'Fields: "n" (number)' })
+
+    dialogOpenPath = out
+    const imp = (await api.importPack()) as PackSummary
+    const copy = await api.getPack(imp.manifest.id)
+    expect(copy.customInstruments[0].exampleConfigs).toEqual([{ n: 1 }, { n: 2 }])
+    expect(await api.listPracticeLog(imp.manifest.id)).toEqual([])
+    expect(await api.getItemScratch(imp.manifest.id, 'kp')).toBeNull()
+    expect((await api.getNotes(imp.manifest.id)).notesMd).toBe('')
+    expect(filesUnder(join(dir, 'packs', imp.manifest.id)).map((f) => readFileSync(f, 'utf8')).join('')).not.toContain(SECRET_LOG)
+    await api.deletePack(imp.manifest.id)
+    await api.deletePack(id)
+    // deleting a pack removes its photos, log, scratch and notes too
+    expect(filesUnder(dir).filter((f) => f.includes(`${id}`))).toEqual([])
   })
 })
