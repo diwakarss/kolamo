@@ -15,7 +15,7 @@ const pkg = JSON.parse(readFileSync(join(__dirname, '../package.json'), 'utf8'))
 describe('userData location', () => {
   it('is pinned to the legacy folder name', () => {
     expect(USER_DATA_FOLDER).toBe('sql-server-guide')
-    expect(pinnedUserDataPath('/home/u/.config')).toBe('/home/u/.config/sql-server-guide')
+    expect(pinnedUserDataPath('/home/u/.config').replace(/\\/g, '/')).toBe('/home/u/.config/sql-server-guide')
     expect(pinnedUserDataPath('C:/Users/u/AppData/Roaming').replace(/\\/g, '/')).toBe('C:/Users/u/AppData/Roaming/sql-server-guide')
   })
   it('package.json name still matches, and there is no productName that could move it', () => {

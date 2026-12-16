@@ -210,3 +210,6 @@
   .palette-trigger { min-width: 0; }
   .palette-trigger span:not(.ui-kbd-group) { display: none; }
 }
+
+/* Collapsing the sidebar means "give me the room": lessons, the reference sheet and practice items use the full width. */
+body:has(.rail.is-collapsed) :is(.lc-article, .ref-wrap, .pr-board, .pr-session) { max-width: none; }

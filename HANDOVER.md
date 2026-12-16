@@ -1,5 +1,11 @@
 # HANDOVER: Payirchi on a Windows laptop
 
+> **Update 2026-12-16 (Windows 11, SQL Server 2022 Express, SQL login on `localhost:1433`).** `main` is merged into
+> `packs`. Checked on Windows: typecheck, unit tests, build, all 43 steps of `scripts/smoke-electron.cjs` (it uses a fake
+> AI engine), `npm run test:mssql` (230 of 230, so section 11 item 1 "unexecuted" no longer applies), and one explain
+> answer graded by the real Claude Code CLI. Still open: the installer, Pack Studio, interviews and the tutor with a real
+> engine, image judging, Windows auth / LocalDB. SQL Server credentials for the live test live in `.env.local` (gitignored).
+
 State at handover (branch `packs`): `npm run typecheck` clean, `npx vitest run` green (about 1,070 tests; the one live SQL Server file is skipped), `npx electron-vite build` and `npm run build:web` succeed, and the real Electron app was driven end to end on Linux (section 9). It has **not** been run on Windows, no T-SQL has run on a real SQL Server, and no real AI engine (Claude Code CLI, Anthropic API, Ollama) has been used: a scripted fake engine stood in. Section 9 says exactly what that does and does not prove.
 
 What the product is now: packs (lessons, reference, graded practice) **and tools** that packs can carry: a drawing board, a code editor that runs Python and JavaScript offline, recipes with timers, a photo practice log, number answers, and small AI-written tools that run sealed off from the app. Five packs are built in. `README.md` describes it; `docs/SECURITY.md` says what a pack or tool can and cannot do.

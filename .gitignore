@@ -4,3 +4,4 @@ dist-installers/
 *.log
 .DS_Store
 .vite/
+.env.local

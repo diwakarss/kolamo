@@ -1,0 +1,2 @@
+# LF everywhere, also on Windows: tests compare files byte for byte and parse docs line by line.
+* text=auto eol=lf

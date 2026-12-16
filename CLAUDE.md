@@ -59,4 +59,4 @@ Headless real-app checks (not in `npm test`; need `npm i --no-save playwright-co
 `answer(packId, itemId, payload)` in `study/grading.ts`: `instrument` items dispatch to the registered instrument's `grade()` (native) or to `instruments/custom.ts` (`custom:*`); a `GradeCore.error` means no score was produced, so the outcome is not recorded and the UI offers a self-check. recall (self grade), mcq (partial credit for multi-answer), sequence (longest in-order run), explain/diagnose (rubric verdicts by the AI, or the learner's `selfScore`), sql (legacy `services/grader.ts`: single SELECT/WITH only, result sets compared with numeric tolerance 0.005, order only when `orderMatters`). Pass mark is 0.7. Progress is recorded in `progress.ts` (`recordOutcome`).
 
 ## What was and was not verified
-See `HANDOVER.md` section "What was verified here and what was not".
+See `HANDOVER.md` section "What was verified here and what was not", and the dated Windows update at its top. Local SQL Server credentials for `npm run test:mssql` live in `.env.local` (gitignored).
