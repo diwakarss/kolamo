@@ -5,7 +5,7 @@ import { errMsg } from '../../lib/format'
 import { link } from '../../lib/router'
 import { usePack } from '../../lib/study'
 import { Badge, Button, Card, EmptyState, Skeleton } from '../../ui'
-import { ITEM_TYPES, PackCardPreview, issueTarget } from './common'
+import { ITEM_TYPES, issueTarget } from './common'
 
 export function ReviewStep(props: { packId: string; brief: PackBrief; onOpen: () => void; onFix: () => void; onAnother: () => void }): JSX.Element {
   const { packId, brief } = props
@@ -49,7 +49,6 @@ export function ReviewStep(props: { packId: string; brief: PackBrief; onOpen: ()
   return (
     <div className="u-stack-lg">
       <Card padding="lg" className="st-donehead">
-        <div className="st-done-row">
           <div className="st-done-text">
             <div className="t-eyebrow" style={{ color: 'var(--ok)' }}>Pack created</div>
             <h2 className="st-done-title">{p.manifest.title}</h2>
@@ -59,8 +58,6 @@ export function ReviewStep(props: { packId: string; brief: PackBrief; onOpen: ()
               <Button size="lg" icon={<PenLine size={15} />} onClick={props.onFix}>Fix issues in the editor</Button>
             </div>
           </div>
-          <div className="st-done-card"><PackCardPreview title={p.manifest.title} subtitle={p.manifest.subtitle} icon={p.manifest.icon} accent={p.manifest.accent} lessons={p.lessons.length} items={itemsTotal} /></div>
-        </div>
       </Card>
 
       <div className="st-review-grid">

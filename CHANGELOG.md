@@ -10,6 +10,8 @@ The project was built in four phases. Dates are not recorded per phase; the orde
 - **Kolam** (`ui/Kolam.tsx`): progress is a row of dots with a line woven round the finished ones, in place of rings and bars.
 - New colours: slate and chalk with turmeric as the only accent; boxes, badges, icon tiles and capitals removed where they carried nothing. `--accent` is for text and lines, `--accent-fill` with `--on-accent` for filled controls.
 - Minutes studied today are whole numbers.
+- The pack preview in Pack Studio and the editor has its own styles.
+- README pictures come from `scripts/screenshots-readme.cjs`.
 - `test/place.test.ts`, `scripts/verify-left-off.cjs` (real app, including a restart).
 
 ## Phase 4c: integration

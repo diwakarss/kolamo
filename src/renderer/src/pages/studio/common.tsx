@@ -1,9 +1,9 @@
-import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Loader2, Minus, Plus, Settings as SettingsIcon, Sparkles, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Circle, Loader2, Minus, Plus, Settings as SettingsIcon, Sparkles, XCircle } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Depth, ItemType, KnowledgeItemType, PackBrief, PackGoal, StudioJob, StudioStep } from '../../../../shared/pack'
 import { PackIcon } from '../../lib/icons'
 import { navigate, paths } from '../../lib/router'
-import { Badge, Bar, Button, Card, EmptyState, Ring, Tag, cx } from '../../ui'
+import { Badge, Bar, Button, Card, EmptyState, cx } from '../../ui'
 import './studio.css'
 
 // ───────── constants ─────────
@@ -299,32 +299,16 @@ export function JobStateBadge({ state }: { state: StudioJob['state'] }): JSX.Ele
   return <Badge tone={tone} dot={state === 'running'}>{label}</Badge>
 }
 
-/** Pack card as the Library draws it, for live previews. */
-export function PackCardPreview(props: { title: string; subtitle: string; icon: string; accent: string; lessons: number; items: number; origin?: string }): JSX.Element {
+/** How the pack will look in the Library, for live previews. It has its own classes, so Library layout changes cannot break it. */
+export function PackCardPreview(props: { title: string; subtitle: string; icon: string; accent: string; lessons: number; items: number }): JSX.Element {
   return (
-    <div className="pack-card-link" style={{ ['--pack-accent' as string]: props.accent, pointerEvents: 'none' }} aria-label="Preview of the pack card">
-      <Card accent={props.accent} padding="none" className="pack-card">
-        <div className="pack-card-body">
-          <div className="pack-card-head">
-            <span className="pack-card-icon"><PackIcon name={props.icon} size={20} /></span>
-            <div className="pack-card-titles">
-              <h3 className="pack-card-title">{props.title || 'Untitled pack'}</h3>
-              <p className="pack-card-sub">{props.subtitle || 'A one-line description goes here'}</p>
-            </div>
-            <Ring value={0} size={54} stroke={5}>0%</Ring>
-          </div>
-          <div className="pack-card-meta">
-            <span>{plural(props.lessons, 'lesson')}</span><i /><span>{plural(props.items, 'item')}</span>
-            <span className="u-spacer" />
-            <Badge>New</Badge>
-          </div>
-        </div>
-        <div className="pack-card-foot">
-          <Tag>{props.origin ?? 'AI-generated'}</Tag>
-          <span className="u-spacer" />
-          <span className="pack-card-open">Open<ArrowRight size={13} /></span>
-        </div>
-      </Card>
+    <div className="st-packpreview" style={{ ['--pack-accent' as string]: props.accent }} role="group" aria-label="Preview of the pack in your Library">
+      <span className="pack-row-icon"><PackIcon name={props.icon} size={20} /></span>
+      <div className="pack-row-text">
+        <span className="pack-row-title">{props.title || 'Untitled pack'}</span>
+        <span>{props.subtitle || 'A one-line description goes here'}</span>
+        <span className="pack-row-counts"><span>{plural(props.lessons, 'lesson')}</span><span>{plural(props.items, 'item')}</span></span>
+      </div>
     </div>
   )
 }

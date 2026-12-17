@@ -172,7 +172,7 @@ export function Details({ pack, onDirty }: SectionProps & { pack: Pack }): JSX.E
 
         <div className="ed-details-side">
           <div className="st-label">Library card preview</div>
-          <PackCardPreview title={form.title} subtitle={form.subtitle} icon={form.icon} accent={form.accent} lessons={pack.lessons.length} items={pack.items.length} origin={pack.manifest.origin === 'generated' ? 'AI-generated' : pack.manifest.origin === 'imported' ? 'Imported' : 'Manual'} />
+          <PackCardPreview title={form.title} subtitle={form.subtitle} icon={form.icon} accent={form.accent} lessons={pack.lessons.length} items={pack.items.length} />
           <div className="ed-savebox">
             <Button variant="primary" icon={<Save size={15} />} loading={saving} disabled={!dirty} onClick={() => void save()}>Save details</Button>
             {dirty ? <Badge tone="warn" dot>Unsaved changes</Badge> : <span className="t-xs t-muted">Saved · version {pack.manifest.version}</span>}

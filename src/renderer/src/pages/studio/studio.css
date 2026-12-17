@@ -135,7 +135,6 @@
 
 /* ───── review ───── */
 .st-donehead { border-color: color-mix(in srgb, var(--ok) 30%, var(--border)); }
-.st-done-row { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--s-7); align-items: center; }
 .st-done-title { font-size: var(--fs-2xl); font-weight: 680; letter-spacing: -0.02em; margin: 2px 0 6px; }
 .st-done-text p { margin: 0; line-height: 1.5; max-width: 54ch; }
 .st-review-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); align-items: start; }
@@ -257,7 +256,6 @@
   .st-outline-grid { grid-template-columns: 1fr; }
   .st-side, .st-identity-preview { position: static; }
   .st-identity { grid-template-columns: 1fr; }
-  .st-done-row { grid-template-columns: 1fr; }
   .ed-split { grid-template-columns: 270px minmax(0, 1fr); }
   .ed-details-grid { grid-template-columns: 1fr; }
   .ed-details-side { position: static; }
@@ -271,7 +269,6 @@
 
 .st-section > .ui-seg { align-self: flex-start; }
 .st-trust p { margin: 0; line-height: 1.55; }
-.st-done-row { grid-template-columns: minmax(0, 1fr) 360px; }
 
 .st-num { align-self: flex-start; }
 .ed-list-tools > :first-child { min-width: 0; }
@@ -285,3 +282,8 @@
 .st-tool-head { display: flex; gap: var(--s-3); align-items: flex-start; }
 .st-tool-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
 .st-tool-title { font-weight: 650; display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
+
+.st-packpreview { display: flex; gap: var(--s-4); padding: var(--s-4) 0; border: solid var(--border); border-width: 1px 0; }
+.st-packpreview .pack-row-text { gap: 2px; color: var(--muted); font-size: var(--fs-sm); }
+.st-packpreview .pack-row-title { color: var(--text); }
+.st-packpreview .pack-row-counts { margin-top: var(--s-1); }

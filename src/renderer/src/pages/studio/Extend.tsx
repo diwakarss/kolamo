@@ -83,7 +83,7 @@ export function Extend({ packId }: { packId: string }): JSX.Element {
       <PageHeader title="Extend a pack" lead="Add to this pack, improve its practice, or re-check its sources. Each action runs in the background and changes only what you ask for." />
 
       <Card padding="md" className="st-packbar">
-        <span className="pack-card-icon" style={{ ['--pack-accent' as string]: m.accent }}><PackIcon name={m.icon} size={20} /></span>
+        <span className="pack-row-icon" style={{ ['--pack-accent' as string]: m.accent }}><PackIcon name={m.icon} size={20} /></span>
         <div className="st-packbar-text">
           <div className="st-packbar-title">{m.title}</div>
           <div className="t-small t-muted">{plural(p.lessons.length, 'lesson')} · {plural(p.items.length, 'item')} · {plural(m.modules.length, 'module')}</div>

@@ -6,9 +6,20 @@ A local-first desktop study app. Everything you want to learn is a **pack**: les
 
 The repository and the on-disk data folder are still called `sql-server-guide`: the app began as a T-SQL trainer and that trainer is now the built-in **SQL Server for support engineers** pack. See "Your data" below before renaming anything.
 
+![The Library: continue the last lesson, then one line per pack](docs/screenshots/library.png)
+
+| | |
+|---|---|
+| ![A lesson with an interactive join diagram](docs/screenshots/learn.png) **Learn**: lessons with diagrams you can try | ![A checked SQL answer](docs/screenshots/practise.png) **Practise**: answers checked, with the reason |
+| ![Tracing a pattern on a dot grid](docs/screenshots/drawing.png) **Tools**: here, drawing on a grid | ![A pack overview](docs/screenshots/overview.png) **Overview**: one dot per lesson, a line woven round the ones you have read |
+
+There is a [light theme](docs/screenshots/reference-light.png) too.
+
 ## What it does
 
-- **Library**: your packs, today's streak and study time, what is due for review.
+The app reopens every pack and tab where you left it: the lesson and line, the filters, a half-finished set, an answer you had not submitted.
+
+- **Library**: the lesson to continue, your packs, what is due for review, today's study time and streak.
 - **Learn**: lessons with key points, Markdown, mermaid diagrams and per-lesson sources. AI-written lessons are marked *Unverified* until you tick "I've checked this".
 - **Practise**: flash cards (self-graded), multiple choice (auto), put-the-steps-in-order (auto), explain and diagnose (graded against a rubric by your AI engine, or by you without one), SQL (run against a real database and compared with the expected rows), and **tools** (below).
 - **Review**: spaced repetition (an SM-2 style schedule) over everything you have answered.
@@ -99,6 +110,8 @@ Headless checks used during development (not part of `npm test`; they need `npm 
 
 - `scripts/smoke-electron.cjs`: drives the real Electron app under `xvfb-run` through the whole product (every built-in pack, every tool, Pack Studio with a generated tool, import and export, a mock interview, performance figures) with a scripted fake AI engine (`STUDY_FAKE_LLM=1`, test-only), with the network blocked and every attempt recorded.
 - `scripts/smoke-code-electron.cjs`, `scripts/verify-code.cjs`, `scripts/verify-sealed-frame.cjs`: the code workers and the sealed frame, in the app and in a real browser.
+- `scripts/screenshots-readme.cjs`: the pictures above, from the real app with a throwaway profile.
+- `scripts/verify-left-off.cjs`: every screen comes back as it was left, also after a restart.
 - `scripts/screenshots-all.cjs`: every screen and state of the browser preview, light and dark.
 - `node scripts/measure-canvas-scores.mjs`: re-measures drawing scores with simulated hands.
 
