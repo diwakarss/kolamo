@@ -215,6 +215,13 @@
 .ed-row-n { width: 22px; height: 34px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-sm); font-weight: 650; color: var(--muted); flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .ed-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .ed-row .ui-check { margin-top: 7px; }
+.ed-tabrow { display: grid; grid-template-columns: 320px 84px 112px minmax(0, 1fr); gap: var(--s-2) var(--s-3); align-items: center; }
+.ed-tabrow.is-outline { grid-template-columns: 320px minmax(0, 320px) 84px; }
+.ed-tabrow .ui-check { margin: 0; }
+.ed-tabrow .ed-slots { display: grid; grid-template-columns: repeat(4, 28px); align-items: center; justify-items: center; }
+.ed-tabrow.is-outline .ed-slots { grid-template-columns: repeat(3, 28px); }
+.ed-tabrow-why { color: var(--muted); font-size: var(--fs-xs); }
+.ed-tabpage { margin: var(--s-2) 0 var(--s-3); }
 .ed-row-tools { display: flex; gap: 2px; flex-shrink: 0; }
 .ed-row-tools.is-col { flex-direction: column; }
 .ed-rubric-head, .ed-rubric-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px 44px 32px; gap: var(--s-2); align-items: start; }

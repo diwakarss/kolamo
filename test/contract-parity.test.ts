@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { AnswerPayload, GradeOutcome, InterviewConfig, InterviewSession, Pack, PackBrief, PackItem, StudioJob, StudyApi } from '../src/shared/pack'
+import type { AnswerPayload, GradeOutcome, InterviewConfig, InterviewSession, Pack, PackBrief, PackItem, PackPage, StudioJob, StudyApi } from '../src/shared/pack'
 import { configureStore } from '../src/main/services/store'
 import { configureStudyPaths } from '../src/main/study/paths'
 import { setLlmForTests, type Llm } from '../src/main/study/llm'
@@ -22,7 +22,7 @@ const KEYS = {
   progress: ['lessonsRead', 'lessonsTotal', 'itemsSeen', 'itemsTotal', 'dueNow', 'mastery', 'readiness', 'modules', 'lastStudiedAt'],
   moduleReadiness: ['moduleId', 'lessonsRead', 'lessonsTotal', 'itemsSeen', 'itemsTotal', 'mastery'],
   manifest: ['schema', 'id', 'title', 'subtitle', 'description', 'goal', 'origin', 'capabilities', 'instruments', 'accent', 'icon', 'createdAt', 'updatedAt', 'version', 'modules'],
-  manifestOptional: ['brief'],
+  manifestOptional: ['brief', 'tabs'],
   outcome: ['itemId', 'score', 'pass', 'gradedBy', 'feedbackMd', 'state'],
   outcomeOptional: ['points', 'followUp', 'error', 'detail'],
   itemState: ['itemId', 'attempts', 'lastScore', 'bestScore', 'lastAttemptAt', 'ease', 'intervalDays', 'dueAt', 'lapses'],
@@ -148,7 +148,7 @@ describe('shapes agree for the same calls', () => {
     const api = get()
     const id = (await api.listPacks())[0].manifest.id
     const pack = await api.getPack(id)
-    expectKeys('pack', pack, ['manifest', 'lessons', 'items', 'cheatsheet', 'customInstruments'])
+    expectKeys('pack', pack, ['manifest', 'lessons', 'items', 'cheatsheet', 'customInstruments'], ['pages'])
     expectKeys('lesson', pack.lessons[0], ['id', 'moduleId', 'order', 'title', 'minutes', 'difficulty', 'bodyMd', 'keyPoints', 'sources', 'verified'], ['sqlExamples', 'legacyDiagram'])
     expectKeys('progress', await api.getProgress(id), ['packId', 'lessonsRead', 'items', 'lastStudiedAt'])
     expectKeys('stats', await api.stats(), KEYS.stats)
@@ -194,7 +194,7 @@ describe('shapes agree for the same calls', () => {
     const id = created.manifest.id
     const item: PackItem = { id: 'n1', moduleId: created.manifest.modules[0].id, difficulty: 'basic', tags: [], title: 'Numeric', type: 'instrument', instrument: 'numeric', promptMd: 'How many?', config: { answer: 10, tolerance: { abs: 1 }, unit: 'g', workedSolutionMd: 'ten' } }
     const saved = await api.saveItem(id, item)
-    expectKeys('saved pack', saved, ['manifest', 'lessons', 'items', 'cheatsheet', 'customInstruments'])
+    expectKeys('saved pack', saved, ['manifest', 'lessons', 'items', 'cheatsheet', 'customInstruments'], ['pages'])
     expect(saved.manifest.instruments.map((u) => u.id)).toEqual(['numeric'])
     expectKeys('instrument use', saved.manifest.instruments[0], ['id', 'purpose'])
 
@@ -235,6 +235,31 @@ describe('shapes agree for the same calls', () => {
     expect(catalog.map((i) => i.id)).toEqual(expect.arrayContaining(['sql', 'numeric']))
     for (const i of catalog) expectKeys(`catalog ${i.id}`, i, ['id', 'title', 'description', 'grading', 'goodFor'])
     await expect(api.saveCustomInstrument('sql-server', { id: 'custom:x', title: 'x', description: '', html, grading: 'self', origin: 'manual' })).rejects.toThrow(/read-only|Built-in/)
+  })
+
+  it.each(both)('saveTabs: rename, reorder, hide, pages, removal, refusals: %s', async (_n, get) => {
+    const api = get()
+    const created = await api.createEmptyPack('Parity tabs', 'skill')
+    const id = created.manifest.id
+    expect(created.manifest).not.toHaveProperty('tabs')
+    const a: PackPage = { id: 'recipes', title: 'Recipes', bodyMd: 'Mix **well**.' }
+    const saved = await api.saveTabs(id, [{ id: 'page:recipes' }, { id: 'learn', label: 'Method' }, { id: 'review', hidden: true }], [a])
+    expectKeys('saveTabs pack', saved, ['manifest', 'lessons', 'items', 'cheatsheet', 'customInstruments'], ['pages'])
+    expectKeys('saveTabs manifest', saved.manifest, KEYS.manifest, [...KEYS.manifestOptional])
+    expect(saved.pages).toEqual([a])
+    expect(saved.manifest.tabs).toEqual([{ id: 'page:recipes' }, { id: 'learn', label: 'Method' }, { id: 'review', hidden: true }])
+    expect((await api.getPack(id)).pages).toEqual([a])
+    // a listed page that is not in the page list is dropped from the tabs; junk is cleaned
+    const cleaned = await api.saveTabs(id, [{ id: 'page:ghost' }, { id: 'learn', label: ' Steps ' }, { id: 'learn' }], [a])
+    expect(cleaned.manifest.tabs).toEqual([{ id: 'learn', label: 'Steps' }])
+    // removing the pages removes the field and the tab list entry
+    const bare = await api.saveTabs(id, [{ id: 'page:recipes' }], [])
+    expect(bare.pages ?? []).toEqual([])
+    expect(bare.manifest.tabs ?? []).toEqual([])
+    expect(bare.manifest.version).toBeGreaterThan(created.manifest.version)
+    await expect(api.saveTabs(id, [], [{ id: 'x', title: '  ', bodyMd: '' }])).rejects.toThrow()
+    await expect(api.saveTabs('sql-server', [], [])).rejects.toThrow(/read-only|Built-in/i)
+    await expect(api.saveTabs('no-such-pack', [], [])).rejects.toThrow(/not found/i)
   })
 
   it.each(both)('generateInstrument returns a StudioJob of kind instrument: %s', async (name, get) => {
@@ -299,7 +324,7 @@ describe('shapes agree for the same calls', () => {
     }
     expectJob('done', done)
     expect(done.state).toBe('done')
-    expectKeys('outline', done.outline, ['title', 'subtitle', 'description', 'icon', 'accent', 'modules', 'instruments', 'customSpecs'])
+    expectKeys('outline', done.outline, ['title', 'subtitle', 'description', 'icon', 'accent', 'modules', 'instruments', 'customSpecs'], ['tabs'])
     expectKeys('outline.module', done.outline!.modules[0], ['id', 'title', 'summary', 'lessons', 'itemPlan'])
   })
 })

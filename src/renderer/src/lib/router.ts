@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 
-/** Tabs of a pack screen. */
-export const PACK_TABS = ['overview', 'learn', 'practise', 'review', 'interview', 'reference', 'notes', 'sandbox', 'edit'] as const
+/** Tabs of a pack screen. A page of the pack's own is `#/pack/<id>/page/<pageId>`. */
+export const PACK_TABS = ['overview', 'learn', 'practise', 'review', 'interview', 'reference', 'notes', 'sandbox', 'page', 'edit'] as const
 export type PackTab = (typeof PACK_TABS)[number]
 
 export type RouteName = 'library' | 'pack' | 'studio' | 'settings' | 'notfound'
@@ -12,7 +12,7 @@ export interface Route {
   path: string
   /** Set for name === 'pack' and for 'studio' (extend mode: /studio/:packId). */
   packId?: string
-  /** Pack tab (defaults to 'overview'). */
+  /** Pack tab (defaults to 'overview'). For 'page', subId is the page id. */
   tab?: PackTab
   /** Path segments after the tab. rest[0] is the lessonId / itemId / sessionId; for the edit tab rest = [section, subId]. */
   rest: string[]
@@ -120,10 +120,11 @@ export function useRoute(): Route {
   return parseRoute(hash)
 }
 
-/** navigate('/pack/sql-server/learn/joins') */
-export function navigate(path: string): void {
+/** navigate('/pack/sql-server/learn/joins'). `replace` swaps the current history entry, so Back does not return to a screen that redirects. */
+export function navigate(path: string, opts?: { replace?: boolean }): void {
   const target = '#' + (path.startsWith('/') ? path : '/' + path)
   if (window.location.hash === target) notify()
+  else if (opts?.replace) window.location.replace(target)
   else window.location.hash = target
 }
 

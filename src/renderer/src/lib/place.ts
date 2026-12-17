@@ -9,7 +9,11 @@ import { parseRoute, paths, type PackTab } from './router'
  *  - sessions: a quick set or review that is still running
  *  - drafts: answers typed but not submitted
  */
-interface PackPlace { last?: string; at?: number; tabs: Partial<Record<PackTab, string>> }
+/** A tab of the bar: a section, or `page:<id>` for a page of the pack's own. */
+export type TabKey = PackTab | `page:${string}`
+/** The tab-bar key of a pack route. */
+export const tabKey = (r: { tab?: PackTab; subId?: string }): TabKey => (r.tab === 'page' && r.subId ? `page:${r.subId}` : (r.tab ?? 'overview'))
+interface PackPlace { last?: string; at?: number; tabs: Partial<Record<TabKey, string>> }
 type Places = Record<string, PackPlace>
 
 const PLACES = 'payirchi.places'
@@ -36,14 +40,14 @@ function remove(key: string): void {
 const places = (): Places => read<Places>(PLACES, {})
 
 /** Record the screen being shown. `path` is the hash without '#', query included. */
-export function rememberPlace(packId: string, tab: PackTab, path: string): void {
+export function rememberPlace(packId: string, tab: TabKey, path: string): void {
   const all = places()
   const p = all[packId] ?? { tabs: {} }
   all[packId] = { last: path, at: Date.now(), tabs: { ...p.tabs, [tab]: path } }
   storeSet(PLACES, JSON.stringify(all))
 }
 /** The remembered screen of one tab no longer exists (lesson deleted, item renamed). */
-export function forgetTab(packId: string, tab: PackTab): void {
+export function forgetTab(packId: string, tab: TabKey): void {
   const all = places()
   const p = all[packId]
   if (!p) return
@@ -52,8 +56,8 @@ export function forgetTab(packId: string, tab: PackTab): void {
   storeSet(PLACES, JSON.stringify(all))
 }
 /** Where a click on a tab goes: the last screen of that tab, else its front page. */
-export function tabPlace(packId: string, tab: PackTab): string {
-  return places()[packId]?.tabs[tab] ?? paths.pack(packId, tab)
+export function tabPlace(packId: string, tab: TabKey): string {
+  return places()[packId]?.tabs[tab] ?? (tab.startsWith('page:') ? paths.pack(packId, 'page', tab.slice(5)) : paths.pack(packId, tab as PackTab))
 }
 /** Where a click on a pack goes: the last screen of that pack, else its overview. */
 export function packPlace(packId: string): string {

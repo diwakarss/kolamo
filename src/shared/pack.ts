@@ -196,6 +196,20 @@ export interface InstrumentItem extends ItemBase {
 
 export type PackItem = RecallItem | McqItem | ExplainItem | DiagnoseItem | SequenceItem | SqlItem | InstrumentItem
 
+// ───────────────────────── Tabs ─────────────────────────
+// A pack shows a tab only when it has something for it (src/shared/tabs.ts). It can also carry pages of its own.
+
+export type PackSectionId = 'learn' | 'practise' | 'review' | 'interview' | 'reference' | 'notes' | 'sandbox'
+export type PackTabId = PackSectionId | `page:${string}`
+/** One entry of manifest.tabs. `label` renames a section (a page is named by its title); `hidden` switches a tab off. */
+export interface PackTabDef { id: PackTabId; label?: string; hidden?: boolean }
+/** A page that belongs to this pack alone and gets its own tab, e.g. "Recipes" or "Timeline". */
+export interface PackPage {
+  id: string // slug, unique in pack
+  title: string // the tab's name
+  bodyMd: string
+}
+
 export interface CheatEntry { section: string; term: string; meaningMd: string; example?: string }
 
 export interface PackManifest {
@@ -217,6 +231,8 @@ export interface PackManifest {
   /** The brief the pack was generated from (Pack Studio). Absent for builtin packs. */
   brief?: PackBrief
   modules: PackModule[]
+  /** Order, names and visibility of the pack's tabs. Absent = the usual order, showing what the pack has. */
+  tabs?: PackTabDef[]
 }
 
 /** A whole pack as held in memory / exported to a single .studypack.json file. */
@@ -227,6 +243,8 @@ export interface Pack {
   cheatsheet: CheatEntry[]
   /** Pack-owned custom instruments (stored as widgets.json, included in exports). Default []. */
   customInstruments: CustomInstrument[]
+  /** The pack's own pages (stored as pages.json, included in exports). Absent when it has none. */
+  pages?: PackPage[]
 }
 
 /** Lightweight row for the library screen. */
@@ -269,7 +287,7 @@ export interface PackProgressSummary {
   itemsTotal: number
   dueNow: number // items with dueAt <= now
   mastery: number // 0..1
-  readiness: number // 0..1 = 0.3 * lessons fraction + 0.7 * mastery
+  readiness: number // 0..1 = 0.3 * lessons fraction + 0.7 * mastery; with only lessons or only items, that part alone
   modules: ModuleReadiness[]
   lastStudiedAt: string | null
 }
@@ -392,7 +410,14 @@ export interface PackOutline {
   instruments: InstrumentUse[]
   /** Custom instruments to generate when no native instrument fits. */
   customSpecs: OutlineCustomSpec[]
+  /**
+   * The tabs this pack should have, in order. Sections left out are not written. Absent (older outlines) = every section.
+   * Review and Notes are never listed: they follow from the pack.
+   */
+  tabs?: OutlineTab[]
 }
+/** A section ('learn', 'practise', 'interview', 'reference') or a page to write; `summary` says what the page holds. */
+export interface OutlineTab { id: PackTabId; label: string; summary?: string }
 
 export type JobKind = 'outline' | 'generate' | 'extend' | 'more-items' | 'regenerate-lesson' | 'verify-sources' | 'instrument'
 export type JobState = 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
@@ -481,6 +506,8 @@ export interface StudyApi {
   saveItem(packId: string, item: PackItem): Promise<Pack> // upsert by id
   deleteItem(packId: string, itemId: string): Promise<Pack>
   saveCheatsheet(packId: string, entries: CheatEntry[]): Promise<Pack>
+  /** Saves the tab list and the pack's own pages together. */
+  saveTabs(packId: string, tabs: PackTabDef[], pages: PackPage[]): Promise<Pack>
   createEmptyPack(title: string, goal: PackGoal): Promise<PackSummary>
 
   // Instruments (see docs/INSTRUMENTS.md)

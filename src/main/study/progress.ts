@@ -205,8 +205,8 @@ export function summarize(pack: Pack, progress: PackProgress, now: Date = new Da
   }
   const mastery = pack.items.length ? masterySum / pack.items.length : 0
   const lessonFraction = pack.lessons.length ? read.size / pack.lessons.length : 0
-  // A pack with no lessons is judged on mastery alone, so it can still reach 100%.
-  const readiness = pack.lessons.length ? 0.3 * lessonFraction + 0.7 * mastery : mastery
+  // Lessons and items: 0.3 reading, 0.7 mastery. A pack with only one of them is judged on that alone, so it can reach 100%.
+  const readiness = pack.lessons.length && pack.items.length ? 0.3 * lessonFraction + 0.7 * mastery : pack.items.length ? mastery : lessonFraction
   const modules: ModuleReadiness[] = pack.manifest.modules.map((m) => {
     const ls = pack.lessons.filter((l) => l.moduleId === m.id)
     const its = pack.items.filter((i) => i.moduleId === m.id)

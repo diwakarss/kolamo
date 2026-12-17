@@ -2,10 +2,11 @@
 import { PACK_ICON_NAMES } from '../../shared/icons'
 import type {
   CheatEntry, CustomInstrument, CustomInstrumentVersion, Difficulty, InstrumentId, InstrumentUse, ItemType, OutlineCustomSpec, OutlineModule, Pack, PackItem,
-  PackLesson, PackOutline, RubricPoint, SourceRef, ValidationIssue
+  OutlineTab, PackLesson, PackOutline, PackPage, RubricPoint, SourceRef, ValidationIssue
 } from '../../shared/pack'
 import { MAX_EXAMPLE_CONFIGS, capHistory, configShapeIssues } from '../../shared/customTools'
 import { INSTRUMENT_INFO, isCustomInstrumentId, isInstrumentId, isNativeInstrumentId, jsonSize, packInstruments, validateCustomInstrumentHtml, SCRATCH_MAX_BYTES } from '../../shared/instruments'
+import { MAX_PAGES, MAX_TAB_LABEL, OUTLINE_SECTIONS, SECTION_LABEL, isTabId, pageTab } from '../../shared/tabs'
 import { getInstrument } from '../instruments'
 
 const DIFFICULTIES: Difficulty[] = ['basic', 'intermediate', 'advanced', 'expert']
@@ -389,11 +390,27 @@ export function validatePackData(pack: Pack): ValidationIssue[] {
     if (c?.example !== undefined && typeof c.example !== 'string') out.push(err(w, 'example must be text'))
   })
 
-  // structure warnings
+  // pages and tabs
+  const pages = Array.isArray(pack.pages) ? pack.pages : []
+  if (pack.pages !== undefined && !Array.isArray(pack.pages)) out.push(err('pages', 'pages must be a list'))
+  const pageIds = new Set<string>()
+  pages.forEach((p, i) => {
+    const w = `page:${p?.id ?? i}`
+    if (!nonEmpty(p?.id) || !SLUG.test(p.id)) out.push(err(w, 'page id must be a slug'))
+    else if (pageIds.has(p.id)) out.push(err(w, 'duplicate page id'))
+    else pageIds.add(p.id)
+    if (!nonEmpty(p?.title)) out.push(err(w, 'page title is empty'))
+    if (!nonEmpty(p?.bodyMd)) out.push(warn(w, 'page is empty'))
+  })
+  if (m.tabs !== undefined && !Array.isArray(m.tabs)) out.push(err('tabs', 'tabs must be a list'))
+  else for (const t of m.tabs ?? []) if (!isTabId(t?.id) || (t.id.startsWith('page:') && !pageIds.has(t.id.slice(5)))) out.push(warn('tabs', `tab "${t?.id}" is ignored: there is nothing with that id`))
+
+  // structure warnings. A pack without any lessons (or any practice) is a choice, not a gap.
+  const bare = !lessons.length && !items.length && !pages.length
   for (const mod of modules) {
     if (!mod?.id) continue
-    if (!lessonsPerModule.get(mod.id)) out.push(warn(`module:${mod.id}`, 'module has no lessons'))
-    if (!itemsPerModule.get(mod.id)) out.push(warn(`module:${mod.id}`, 'module has no practice items'))
+    if ((lessons.length || bare) && !lessonsPerModule.get(mod.id)) out.push(warn(`module:${mod.id}`, 'module has no lessons'))
+    if ((items.length || bare) && !itemsPerModule.get(mod.id)) out.push(warn(`module:${mod.id}`, 'module has no practice items'))
   }
   return out
 }
@@ -640,6 +657,47 @@ export function validateCheatsheet(entries: unknown, where: string): { ok: Cheat
   return { ok, issues }
 }
 
+export function validatePages(raw: unknown, where: string): { ok: PackPage[]; issues: ValidationIssue[] } {
+  const issues: ValidationIssue[] = []
+  const ok: PackPage[] = []
+  if (!Array.isArray(raw)) return { ok, issues: [err(where, 'expected a list of pages')] }
+  const taken = new Set<string>()
+  raw.forEach((r, i) => {
+    const w = `${where}[${i}]`
+    const title = isRec(r) ? str(r.title).replace(/\s+/g, ' ').slice(0, MAX_TAB_LABEL) : ''
+    if (!isRec(r) || !title) return void issues.push(err(w, 'page dropped: a title is required'))
+    ok.push({ id: dedupeId(slugify(str(r.id)) || slugify(title) || `page-${i + 1}`, taken), title, bodyMd: rawStr(r.bodyMd).trim() })
+  })
+  return { ok, issues }
+}
+
+/**
+ * The tabs of an outline. Undefined when the model gave none. A section the modules clearly have (lessons, practice)
+ * is added when it was forgotten, so planned content is never thrown away.
+ */
+function coerceOutlineTabs(raw: unknown, modules: OutlineModule[], issues: ValidationIssue[]): OutlineTab[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const out: OutlineTab[] = []
+  const taken = new Set<string>()
+  for (const r of raw as unknown[]) {
+    const id = (isRec(r) ? str(r.id) : str(r)).toLowerCase()
+    const label = (isRec(r) ? str(r.label) || str(r.title) : '').replace(/\s+/g, ' ').slice(0, MAX_TAB_LABEL)
+    if ((OUTLINE_SECTIONS as string[]).includes(id)) {
+      const sec = id as (typeof OUTLINE_SECTIONS)[number]
+      if (!out.some((t) => t.id === sec)) out.push({ id: sec, label: label || SECTION_LABEL[sec] })
+    } else if (id === 'page' || id.startsWith('page:')) {
+      if (!label) issues.push(warn('outline.tabs', 'page dropped: a label is required'))
+      else if (taken.size >= MAX_PAGES) issues.push(warn('outline.tabs', `page "${label}" dropped: a pack can have at most ${MAX_PAGES} pages`))
+      else out.push({ id: pageTab(dedupeId(slugify(id.slice(5)) || slugify(label) || 'page', taken)), label, summary: isRec(r) ? str(r.summary) : '' })
+    } else if (id && id !== 'overview' && id !== 'review' && id !== 'notes') issues.push(warn('outline.tabs', `tab "${id}" ignored`))
+  }
+  if (!out.some((t) => t.id === 'learn') && modules.some((m) => m.lessons.length)) out.unshift({ id: 'learn', label: SECTION_LABEL.learn })
+  if (!out.some((t) => t.id === 'practise') && modules.some((m) => Object.values(m.itemPlan).some((n) => (n ?? 0) > 0))) {
+    out.splice(out.findIndex((t) => t.id === 'learn') + 1, 0, { id: 'practise', label: SECTION_LABEL.practise })
+  }
+  return out.length ? out : undefined
+}
+
 /** Cleans the `instruments` and `customSpecs` of an outline. Native instruments must be registered and not sql. */
 function coerceOutlineInstruments(rawInst: unknown, rawSpecs: unknown, issues: ValidationIssue[]): { instruments: InstrumentUse[]; customSpecs: OutlineCustomSpec[] } {
   const customSpecs: OutlineCustomSpec[] = []
@@ -724,6 +782,7 @@ export function validateOutline(outline: unknown): { ok: PackOutline | null; iss
     modules.push({ id: dedupeId(slugify(str(raw.id)) || slugify(mt) || `module-${i + 1}`, taken), title: mt, summary: str(raw.summary), lessons, itemPlan })
   })
   if (modules.length === 0) return { ok: null, issues: [...issues, err('outline', 'no usable modules remain')] }
+  const tabs = coerceOutlineTabs(outline.tabs, modules, issues)
   return {
     ok: {
       title,
@@ -733,7 +792,8 @@ export function validateOutline(outline: unknown): { ok: PackOutline | null; iss
       accent: str(outline.accent) || '#4f7cff',
       modules,
       instruments,
-      customSpecs
+      customSpecs,
+      ...(tabs ? { tabs } : {})
     },
     issues
   }

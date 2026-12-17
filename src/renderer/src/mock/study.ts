@@ -3,11 +3,12 @@
 import type {
   AnswerPayload, AppSettings, CheatEntry, DailyStats, GradeOutcome, InstrumentInfo, InstrumentUse, InterviewConfig, InterviewReport, InterviewSession, InterviewTurn,
   CustomInstrument, ItemState, ItemType, Pack, PackBrief, PackItem, PackOutline, PackProgress, PackProgressSummary, PackSummary, PointVerdict, PracticeEntry, PrivateNotes,
-  RubricPoint, StudioJob, StudioStep, StudyApi, StudyStats, ValidationIssue
+  RubricPoint, StudioJob, StudioStep, StudyApi, StudyStats, ValidationIssue, OutlineTab, PackPage, PackTabDef
 } from '../../../shared/pack'
 import { INSTRUMENT_INFO, SCRATCH_MAX_BYTES, isCustomInstrumentId, isInstrumentId, jsonSize, packInstruments, validateCustomInstrumentHtml } from '../../../shared/instruments'
 import { getInstrument, listInstruments } from '../instruments'
 import { isPermutation, sequenceScore } from '../../../shared/sequence'
+import { MAX_TAB_LABEL, cleanTabs, isPageTab, tabsFromOutline } from '../../../shared/tabs'
 import { AI_CHEATSHEET, AI_ITEMS, AI_LESSONS, AI_MANIFEST } from './aiPack'
 import { GEN_MANIFEST } from './genPack'
 import { INSTRUMENT_MOCK_PACKS } from './instrumentPacks'
@@ -123,7 +124,7 @@ function summarize(pack: Pack, pr: PackProgress): PackProgressSummary {
     itemsTotal: total,
     dueNow: states.filter((s) => s?.dueAt && Date.parse(s.dueAt) <= nowMs).length,
     mastery,
-    readiness: 0.3 * lessonsFrac + 0.7 * mastery,
+    readiness: pack.lessons.length && total ? 0.3 * lessonsFrac + 0.7 * mastery : total ? mastery : lessonsFrac,
     lastStudiedAt: pr.lastStudiedAt,
     modules: pack.manifest.modules.map((m) => {
       const its = pack.items.filter((i) => i.moduleId === m.id)
@@ -303,6 +304,7 @@ function runJob(job: StudioJob, ms: number, onStep?: (i: number) => void, onDone
   job.state = 'running'
   job.steps.forEach((s, k) => (s.state = k < i ? 'done' : 'pending'))
   const tick = (): void => {
+    if (typeof window === 'undefined') return // a test tore the page down
     const cur = jobs.find((j) => j.id === job.id)
     if (!cur || cur.state === 'cancelled') return
     if (i > 0 && i <= cur.steps.length) { cur.steps[i - 1].state = 'done'; onStep?.(i - 1) }
@@ -412,6 +414,21 @@ function startGeneratingJob(packId: string): void {
   }, 2)
   job.progress = 0.3
 }
+function writeMockItems(pack: Pack, m: PackOutline['modules'][number], failedTools: Set<string>): void {
+  Object.entries(m.itemPlan).forEach(([t, n]) => {
+    if (t.startsWith('instrument:')) {
+      const tid = t.slice('instrument:'.length)
+      if (failedTools.has(tid)) { // never a hole: standard questions for a tool that could not be written
+        for (let k = 0; k < Math.min(n ?? 0, 3); k++) pack.items.push({ id: `${m.id}-fb-${k}`, type: 'explain', moduleId: m.id, difficulty: 'basic', tags: ['fallback'], title: `${m.title}: explain ${k + 1}`, promptMd: `Explain a key idea of ${m.title}.`, rubric: [{ point: 'States the mechanism', weight: 1 }], modelAnswerMd: 'A model answer.', followUps: [], personal: false })
+        return
+      }
+      const tool = pack.customInstruments.find((c) => c.id === tid)
+      if (tool) for (let k = 0; k < Math.min(n ?? 0, 4); k++) pack.items.push({ id: `${m.id}-${tid.slice(7)}-${k}`, type: 'instrument', instrument: tool.id, moduleId: m.id, difficulty: 'basic', tags: [], title: `${tool.title} ${k + 1}`, promptMd: `Do the ${tool.title} task.`, config: (tool.exampleConfigs ?? [{}])[k % Math.max(1, tool.exampleConfigs?.length ?? 1)] ?? {} })
+      return
+    }
+    for (let k = 0; k < Math.min(n ?? 0, 2); k++) pack.items.push({ id: `${m.id}-${t}-${k}`, type: 'recall', moduleId: m.id, difficulty: 'basic', tags: [t], title: `${m.title}: card ${pack.items.length + 1}`, promptMd: `Question about ${m.title}?`, answerMd: 'Answer.' })
+  })
+}
 function sampleOutline(b: PackBrief): PackOutline {
   const t = b.topic.trim() || 'New topic'
   const mod = (id: string, title: string, summary: string, lessons: string[], plan: PackOutline['modules'][number]['itemPlan']): PackOutline['modules'][number] => ({
@@ -430,8 +447,15 @@ function sampleOutline(b: PackBrief): PackOutline {
     if (m.id === 'in-practice' && music) m.itemPlan['instrument:custom:fretboard-note-finder'] = 4
     return m
   }
+  const cooking = /bread|bak|cook|recipe|kitchen|food/i.test(t)
+  const tabs: OutlineTab[] = [
+    { id: 'learn', label: 'Learn' }, { id: 'practise', label: 'Practise' },
+    ...(b.goal === 'interview' ? [{ id: 'interview' as const, label: 'Interview' }] : []),
+    ...(cooking ? [{ id: 'page:recipes' as const, label: 'Recipes', summary: 'The recipes to bake, with quantities and timings.' }] : []),
+    { id: 'reference', label: 'Reference' }
+  ]
   return {
-    instruments, customSpecs,
+    instruments, customSpecs, tabs,
     title: ((x) => (x.length > 48 ? x.slice(0, 46) + '…' : x))(t.replace(/\s*\[fake:[a-z-]+\]/g, '')), subtitle: b.goal === 'interview' ? 'Interview preparation pack' : 'Skill-building pack', description: `A ${b.depth} pack on ${t}, drafted from your brief.`, icon: 'BookOpen', accent: '#7c3aed',
     modules: [
       mod('foundations', 'Foundations', `The vocabulary and mental model of ${t}.`, ['Core concepts', 'How the pieces fit', 'Vocabulary you will be asked about'], { recall: 6, mcq: 4, explain: 3 }),
@@ -538,6 +562,27 @@ export const studyMock: StudyApi = {
   },
   deleteItem: async (id, iid) => { const p = editable(id); p.items = p.items.filter((x) => x.id !== iid); touch(p); return wait(p) },
   saveCheatsheet: async (id, entries: CheatEntry[]) => { const p = editable(id); p.cheatsheet = entries; touch(p); return wait(p) },
+  saveTabs: async (id, tabs: PackTabDef[], pages: PackPage[]) => {
+    const p = editable(id)
+    if (!Array.isArray(pages)) throw new Error('expected a list of pages')
+    const taken = new Set<string>()
+    const ok: PackPage[] = pages.map((pg, i) => {
+      const title = String(pg?.title ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_TAB_LABEL)
+      if (!title) throw new Error('page dropped: a title is required')
+      const base = slug(String(pg?.id ?? '') || title) || `page-${i + 1}`
+      let n = base, k = 2
+      while (taken.has(n)) n = `${base}-${k++}`
+      taken.add(n)
+      return { id: n, title, bodyMd: String(pg?.bodyMd ?? '').trim() }
+    })
+    if (ok.length) p.pages = ok
+    else delete p.pages
+    const clean = cleanTabs(tabs, ok.map((x) => x.id))
+    if (clean) p.manifest.tabs = clean
+    else delete p.manifest.tabs
+    touch(p)
+    return wait(p)
+  },
   createEmptyPack: async (title, goal) => {
     let id = slug(title)
     while (packs.has(id)) id += '-2'
@@ -746,9 +791,20 @@ export const studyMock: StudyApi = {
     const pack: Pack = { manifest: { schema: 1, id, title: outline.title, subtitle: outline.subtitle, description: outline.description, goal: brief.goal, origin: 'generated', capabilities: [], instruments: clone(outline.instruments), accent: outline.accent, icon: outline.icon, createdAt: iso(now()), updatedAt: iso(now()), version: 1, brief, modules: mods }, lessons: [], items: [], cheatsheet: [], customInstruments: [] }
     packs.set(id, pack); progress.set(id, { packId: id, lessonsRead: [], items: {}, lastStudiedAt: null })
     const specs = outline.customSpecs ?? []
-    const labels = ['Fetch sources', ...specs.flatMap((c) => [`${c.title} · Write`, `${c.title} · Scan`, `${c.title} · Live check`, `${c.title} · Repair`, `Tool: ${c.title}`]), ...outline.modules.flatMap((m) => [`${m.title} · lessons`, `${m.title} · items`]), 'Validate pack']
-    const job = makeJob('generate', `Generating: ${outline.title}`, id, labels)
+    const planned = outline.tabs
+    if (planned) pack.manifest.tabs = tabsFromOutline(planned)
     const failedTools = new Set<string>()
+    const actions: { label: string; run: () => void }[] = []
+    for (const m of outline.modules) {
+      if (m.lessons.length) actions.push({ label: `${m.title} · lessons`, run: () => m.lessons.forEach((l, k) => pack.lessons.push({ id: `${m.id}-${k + 1}`, moduleId: m.id, order: k + 1, title: l.title, minutes: l.minutes, difficulty: 'basic', bodyMd: `## ${l.title}\n\n${l.summary}\n\n(Preview mode: placeholder body.)`, keyPoints: ['Key point one', 'Key point two', 'Key point three'], sources: [], verified: false })) })
+      if (Object.values(m.itemPlan).some((n) => (n ?? 0) > 0)) actions.push({ label: `${m.title} · items`, run: () => writeMockItems(pack, m, failedTools) })
+    }
+    if (planned?.some((t) => t.id === 'reference')) actions.push({ label: 'Reference sheet', run: () => { pack.cheatsheet = outline.modules.map((m) => ({ section: m.title, term: m.title, meaningMd: m.summary })) } })
+    for (const t of (planned ?? []).filter((x) => isPageTab(x.id))) {
+      actions.push({ label: `Page: ${t.label}`, run: () => { (pack.pages ??= []).push({ id: t.id.slice(5), title: t.label.slice(0, MAX_TAB_LABEL), bodyMd: `## ${t.label}\n\n${t.summary ?? ''}\n\n(Preview mode: placeholder page.)` }) } })
+    }
+    const labels = ['Fetch sources', ...specs.flatMap((c) => [`${c.title} · Write`, `${c.title} · Scan`, `${c.title} · Live check`, `${c.title} · Repair`, `Tool: ${c.title}`]), ...actions.map((a) => a.label), 'Validate pack']
+    const job = makeJob('generate', `Generating: ${outline.title}`, id, labels)
     const toolSteps = specs.length * 5
     runJob(job, 1500, (i) => {
       if (i === 0) return
@@ -773,25 +829,7 @@ export const studyMock: StudyApi = {
         touch(pack)
         return
       }
-      const mi = Math.floor((i - 1 - toolSteps) / 2)
-      const m = outline.modules[mi]
-      if (!m) return
-      if ((i - 1 - toolSteps) % 2 === 0) m.lessons.forEach((l, k) => pack.lessons.push({ id: `${m.id}-${k + 1}`, moduleId: m.id, order: k + 1, title: l.title, minutes: l.minutes, difficulty: 'basic', bodyMd: `## ${l.title}\n\n${l.summary}\n\n(Preview mode: placeholder body.)`, keyPoints: ['Key point one', 'Key point two', 'Key point three'], sources: [], verified: false }))
-      else {
-        Object.entries(m.itemPlan).forEach(([t, n]) => {
-          if (t.startsWith('instrument:')) {
-            const tid = t.slice('instrument:'.length)
-            if (failedTools.has(tid)) { // never a hole: standard questions for a tool that could not be written
-              for (let k = 0; k < Math.min(n ?? 0, 3); k++) pack.items.push({ id: `${m.id}-fb-${k}`, type: 'explain', moduleId: m.id, difficulty: 'basic', tags: ['fallback'], title: `${m.title}: explain ${k + 1}`, promptMd: `Explain a key idea of ${m.title}.`, rubric: [{ point: 'States the mechanism', weight: 1 }], modelAnswerMd: 'A model answer.', followUps: [], personal: false })
-              return
-            }
-            const tool = pack.customInstruments.find((c) => c.id === tid)
-            if (tool) for (let k = 0; k < Math.min(n ?? 0, 4); k++) pack.items.push({ id: `${m.id}-${tid.slice(7)}-${k}`, type: 'instrument', instrument: tool.id, moduleId: m.id, difficulty: 'basic', tags: [], title: `${tool.title} ${k + 1}`, promptMd: `Do the ${tool.title} task.`, config: (tool.exampleConfigs ?? [{}])[k % Math.max(1, tool.exampleConfigs?.length ?? 1)] ?? {} })
-            return
-          }
-          for (let k = 0; k < Math.min(n ?? 0, 2); k++) pack.items.push({ id: `${m.id}-${t}-${k}`, type: 'recall', moduleId: m.id, difficulty: 'basic', tags: [t], title: `${m.title}: card ${pack.items.length + 1}`, promptMd: `Question about ${m.title}?`, answerMd: 'Answer.' })
-        })
-      }
+      actions[i - 1 - toolSteps]?.run()
       touch(pack)
     })
     return wait(job)

@@ -375,3 +375,103 @@ describe('verifySources', () => {
     expect(job.steps[0]).toMatchObject({ state: 'done', detail: 'No source links to check' })
   })
 })
+
+describe('outlines with tabs', () => {
+  const pageBody = '## Recipes\n' + 'One loaf: 500 g flour, 350 g water, 10 g salt. '.repeat(12)
+  const withTabs = (tabs: PackOutline['tabs'], modules = outline.modules): PackOutline => ({ ...outline, modules, instruments: [], customSpecs: [], tabs })
+
+  it('writes only the planned sections, saves the tab list and each page, and plans steps to match', async () => {
+    auto(llm).on('Write the page "', JSON.stringify({ bodyMd: pageBody }))
+    const o = withTabs([{ id: 'learn', label: 'Method' }, { id: 'practise', label: 'Practise' }, { id: 'page:recipes', label: 'Recipes', summary: 'Every recipe with amounts' }])
+    const job = await run(generatePack(brief, o))
+    expect(job.state).toBe('done')
+    expect(job.steps.map((s) => s.key)).toEqual(['fetch', 'alpha:lessons', 'alpha:items', 'beta:lessons', 'beta:items', 'page:recipes', 'validate'])
+    expect(job.steps.find((s) => s.key === 'page:recipes')).toMatchObject({ label: 'Page: Recipes', state: 'done' })
+    expect(llm.callsMatching('quick-reference')).toBe(0)
+    const pack = packs.get('alpha-beta-pack')!
+    expect(pack.manifest.tabs).toEqual([{ id: 'learn', label: 'Method' }, { id: 'practise' }, { id: 'page:recipes' }, { id: 'interview', hidden: true }, { id: 'reference', hidden: true }])
+    expect(pack.pages).toEqual([{ id: 'recipes', title: 'Recipes', bodyMd: pageBody.trim() }])
+    expect(pack.cheatsheet).toHaveLength(0)
+    expect(pack.lessons).toHaveLength(3)
+    const pageCall = llm.calls.find((c) => c.user.includes('Write the page "Recipes"'))!
+    expect(pageCall.user).toContain('WHAT THE PAGE HOLDS: Every recipe with amounts')
+    expect(pageCall.user).toContain('Alpha: Alpha one; Alpha two')
+    expect(pageCall.user).toContain(`<<<EXCERPT from ${SRC_OK}`)
+    expect(pageCall.system).toMatch(/Never invent facts/)
+    expect(llm.calls.indexOf(pageCall)).toBe(llm.calls.length - 1) // pages come after the modules
+  })
+
+  it('never invents practice the outline did not plan; a module without lessons still gets a reference', async () => {
+    auto(llm)
+    const o = withTabs([{ id: 'learn', label: 'Learn' }, { id: 'reference', label: 'Reference' }], [
+      { ...outline.modules[0], itemPlan: {} },
+      { id: 'drill', title: 'Drill', summary: 'only practice', lessons: [], itemPlan: { recall: 2 } }
+    ])
+    const job = await run(generatePack(brief, o))
+    expect(job.state).toBe('done')
+    expect(job.steps.map((s) => s.key)).toEqual(['fetch', 'alpha:lessons', 'alpha:reference', 'drill:items', 'drill:reference', 'validate'])
+    const pack = packs.get('alpha-beta-pack')!
+    expect(pack.items.map((i) => i.moduleId)).toEqual(['drill', 'drill'])
+    expect(llm.callsMatching(/Write \d+ lessons? for one module/)).toBe(1)
+    const ref = llm.calls.find((c) => c.user.includes('quick-reference') && c.user.includes('MODULE: Drill -'))!
+    expect(ref.user).toContain('The module has no lessons. PRACTICE IN IT: recall item')
+    expect(pack.manifest.tabs?.find((t) => t.id === 'reference')).toEqual({ id: 'reference' })
+  })
+
+  it('a page that cannot be written fails its step only; the job carries on', async () => {
+    auto(llm).on('Write the page "', ['{"bodyMd": "too short"}', 'still not json'])
+    const o = withTabs([{ id: 'learn', label: 'Learn' }, { id: 'practise', label: 'Practise' }, { id: 'page:timeline', label: 'Timeline', summary: 'dates' }, { id: 'page:cases', label: 'Case files', summary: 'cases' }])
+    llm.on('Write the page "Case files"', JSON.stringify({ bodyMd: pageBody }))
+    const job = await run(generatePack(brief, o))
+    expect(job.state).toBe('done')
+    const step = job.steps.find((s) => s.key === 'page:timeline')!
+    expect(step.state).toBe('failed')
+    expect(step.detail).toMatch(/Page not written/)
+    expect(llm.calls.filter((c) => c.user.includes('Write the page "Timeline"'))[1].user).toContain('REPAIR REQUEST')
+    expect(job.steps.find((s) => s.key === 'validate')?.state).toBe('done')
+    expect(packs.get('alpha-beta-pack')!.pages?.map((p) => p.id)).toEqual(['cases'])
+  })
+
+  it('cancelling while a page is written stops before the next one', async () => {
+    auto(llm)
+    let jobId = ''
+    llm.on('Write the page "', () => {
+      void cancelJob(jobId)
+      return JSON.stringify({ bodyMd: pageBody })
+    }, true)
+    const q = await generatePack(brief, withTabs([{ id: 'learn', label: 'Learn' }, { id: 'practise', label: 'Practise' }, { id: 'page:a', label: 'A', summary: 'a' }, { id: 'page:b', label: 'B', summary: 'b' }]))
+    jobId = q.id
+    const job = await waitForJob(q.id)
+    expect(job.state).toBe('cancelled')
+    expect(llm.callsMatching('Write the page "')).toBe(1)
+    expect(llm.callsMatching('Write the page "B"')).toBe(0)
+  })
+
+  it('extendPack matches a pack without practice and skips a hidden, empty reference', async () => {
+    const p = makePack('mine')
+    p.items = []
+    p.manifest.tabs = [{ id: 'learn' }, { id: 'reference', hidden: true }]
+    packs.set('mine', p)
+    auto(llm)
+    llm.on('Add ONE new module', JSON.stringify({ module: { id: 'gamma', title: 'Gamma', summary: 'third', lessons: [{ title: 'Gamma one', summary: 'g', minutes: 5 }], itemPlan: {} } }))
+    const job = await run(extendPack('mine', 'cover gamma'))
+    expect(job.state).toBe('done')
+    expect(job.steps.map((s) => s.key)).toEqual(['fetch', 'outline', 'gamma:lessons', 'gamma:items', 'validate'])
+    expect(job.steps.find((s) => s.key === 'gamma:items')?.detail).toBe('No items planned')
+    const u = llm.calls.find((c) => c.user.includes('Add ONE new module'))!.user
+    expect(u).toContain('THE PACK HAS: lessons, no practice items, no reference sheet')
+    expect(u).not.toContain('Item mix suggestion')
+    expect(packs.get('mine')!.items).toHaveLength(0)
+    expect(llm.callsMatching('quick-reference')).toBe(0)
+  })
+
+  it('an outline without tabs is generated exactly as before', async () => {
+    auto(llm)
+    const job = await run(generatePack(brief, { ...outline, modules: [outline.modules[0], { ...outline.modules[1], itemPlan: {} }] }))
+    expect(job.steps.map((s) => s.key)).toEqual(['fetch', 'alpha:lessons', 'alpha:items', 'alpha:reference', 'beta:lessons', 'beta:items', 'beta:reference', 'validate'])
+    const pack = packs.get('alpha-beta-pack')!
+    expect(pack.manifest.tabs).toBeUndefined()
+    expect(pack.pages).toBeUndefined()
+    expect(pack.items.filter((i) => i.moduleId === 'beta').length).toBeGreaterThan(0) // a default plan is still invented
+  })
+})

@@ -104,6 +104,13 @@ let smokePack = ''
     await btn(/Start reading|Continue/); await win.waitForTimeout(800)
     await btn('Mark as read'); await expectText('Read. Mark unread')
   })
+  await step('SQL Reference shows the table schema and the other drawings, AI Reference does not', async () => {
+    await go('#/pack/sql-server/reference'); await win.waitForTimeout(900)
+    const n = await win.locator('.ref-drawn .diagram-card').count(); if (n !== 4) throw new Error(`expected 4 drawings, found ${n}`)
+    await win.getByRole('button', { name: /^Orders table/ }).click(); await expectText('SELECT TOP 5 * FROM Orders;')
+    await go('#/pack/ai-devtools-support/reference'); await win.waitForTimeout(900)
+    if (await win.locator('.ref-drawn').count()) throw new Error('drawings in a pack without SQL')
+  })
   await step('answer an mcq item (auto graded)', async () => {
     await go('#/pack/ai-devtools-support/practise?type=mcq'); await win.waitForTimeout(800)
     await win.locator('.pr-row').first().click()
@@ -472,6 +479,61 @@ window['pa' + 'rent'].postMessage({ t: 'ready' }, '*');
     await btn(/^Import/); await win.waitForTimeout(1500)
     const after = await study(async () => (await window.study.listPacks()).length)
     if (after !== before + 1) throw new Error(`the pack was not imported (${before} -> ${after})`)
+  })
+
+  // ═════════════════════ every pack has its own tabs ═════════════════════
+  const barTabs = () => win.evaluate(() => [...document.querySelectorAll('[aria-label="Pack sections"] [role=tab]')].map((t) => t.textContent.trim()))
+  await step('tabs: each built-in pack shows its own tab bar; a missing tab lands on the overview without a back trap', async () => {
+    const want = { 'bread-basics': 'Overview,Learn,Practise,Review,Reference,Notes', 'kolam-first-patterns': 'Overview,Learn,Practise,Review,Reference,Notes', 'python-first-steps': 'Overview,Learn,Practise,Review,Reference,Notes', 'sql-server': 'Overview,Learn,Practise,Review,Reference,Notes,Sandbox', 'ai-devtools-support': 'Overview,Learn,Practise,Review,Interview,Reference,Notes' }
+    for (const [id, tabs] of Object.entries(want)) { await go('#/'); await go(`#/pack/${id}`); const got = (await barTabs()).join(','); if (got !== tabs) throw new Error(`${id}: ${got}`) }
+    await go('#/pack/bread-basics'); await go('#/pack/bread-basics/interview')
+    if (!/#\/pack\/bread-basics\/?$/.test(await win.evaluate(() => location.hash))) throw new Error('Interview on a pack without it did not land on the overview')
+    await win.goBack(); await win.waitForTimeout(500)
+    if (/interview/.test(await win.evaluate(() => location.hash))) throw new Error('Back is trapped on the missing tab')
+  })
+  let tabsPack = ''
+  await step('tabs: Studio outline tabs (rename, move, add and remove a page), generate, the pack has its own tabs and the page shows its text', async () => {
+    await go('#/studio')
+    await win.getByPlaceholder(/Supporting AI and developer tools/).fill('Bread [fake:tabs]')
+    await btn(/Draft outline/)
+    const sec = win.locator('section[aria-label="Tabs"]'); await sec.waitFor({ timeout: 30000 })
+    await sec.getByLabel('Name of Learn').fill('Technique')
+    await sec.getByRole('button', { name: 'Move up' }).nth(1).click()
+    await sec.getByRole('button', { name: 'Add a page' }).click()
+    await sec.getByLabel('Page 4 name').fill('Timeline'); await sec.getByLabel('What page 4 holds').fill('Proofing times')
+    await sec.getByRole('button', { name: 'Remove Timeline' }).click()
+    await sec.getByRole('button', { name: 'Add reference' }).click(); await sec.getByRole('button', { name: 'Remove Reference' }).click()
+    await sec.scrollIntoViewIfNeeded(); await shot('studio-outline-tabs')
+    await btn(/Write the pack/)
+    await expectText('Open the pack', 90000); await expectText('Recipes')
+    await btn(/Open the pack/); await win.waitForTimeout(1000)
+    tabsPack = (await win.evaluate(() => location.hash)).split('/')[2]
+    const got = (await barTabs()).join(',')
+    if (got !== 'Overview,Practise,Technique,Review,Recipes,Notes') throw new Error('tab bar: ' + got)
+    await win.getByRole('tab', { name: 'Recipes' }).click(); await expectText('Mix the flour and water')
+    await go(`#/pack/${tabsPack}/interview`)
+    if (/interview/.test(await win.evaluate(() => location.hash))) throw new Error('Interview opened on a pack without it')
+  })
+  await step('tabs: the pack editor renames, hides, adds a page, asks before leaving unsaved, saves and the bar follows; Interview can be switched on', async () => {
+    const seen = []; const onDialog = (d) => seen.push(d.message()); win.on('dialog', onDialog)
+    const label = (name) => win.locator('label', { has: win.getByRole('checkbox', { name }) })
+    await go(`#/pack/${tabsPack}/edit/tabs`); await win.getByRole('button', { name: 'Add a page' }).waitFor({ timeout: 8000 })
+    await win.getByLabel('Name of Review').fill('Revise')
+    await label('Show Notes').click()
+    await win.getByRole('button', { name: 'Add a page' }).click()
+    await win.getByLabel('Name of New page').fill('Starter'); await win.getByLabel('Starter in Markdown').fill('## Starter\n\nFlour, water, salt, time.')
+    await win.getByRole('tab', { name: 'Overview' }).click(); await win.waitForTimeout(600)
+    if (!seen.some((m) => /unsaved/i.test(m))) throw new Error('leaving with unsaved tab changes did not ask first: ' + JSON.stringify(seen))
+    await go(`#/pack/${tabsPack}/edit/tabs`)
+    await win.getByLabel('Name of Review').fill('Revise'); await label('Show Notes').click(); await label('Show Interview').click()
+    await win.getByRole('button', { name: 'Add a page' }).click(); await win.getByLabel('Name of New page').fill('Starter'); await win.getByLabel('Starter in Markdown').fill('## Starter\n\nFlour, water, salt, time.')
+    await win.getByRole('button', { name: 'Save tabs' }).click(); await expectText('Tabs saved', 8000)
+    const got = (await barTabs()).filter((t) => t !== 'Edit').join(',')
+    if (got !== 'Overview,Practise,Technique,Revise,Recipes,Interview,Starter') throw new Error('tab bar after save: ' + got)
+    await win.getByRole('tab', { name: 'Starter' }).click(); await expectText('Flour, water, salt, time.')
+    await go(`#/pack/${tabsPack}/notes`)
+    if (/notes/.test(await win.evaluate(() => location.hash))) throw new Error('hidden Notes still opens')
+    win.off('dialog', onDialog)
   })
 
   // ═════════════════════ the AI pack: a mock interview to the report ═════════════════════

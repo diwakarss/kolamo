@@ -6,10 +6,10 @@ import { navigate, paths } from '../../lib/router'
 import { hasAiEngine, invalidate, trackJob, useAiStatus, useJob } from '../../lib/study'
 import { Button, Card, Field, Modal, PageHeader, Skeleton, Stepper, Textarea, useToast } from '../../ui'
 import { Brief } from './Brief'
-import { ActionBar, AiNeeded, Callout, JobSteps, JobSummaryBar, useElapsed, writeEstimate } from './common'
+import { ActionBar, AiNeeded, Callout, JobSteps, JobSummaryBar, plural, useElapsed, writeEstimate } from './common'
 import { clearDraft, useDraft } from './draft'
 import { GenerateStep } from './GenerateStep'
-import { OutlineEditor, outlineProblems, outlineTotals } from './OutlineEditor'
+import { OutlineEditor, finalizeOutline, outlineProblems, outlineTotals } from './OutlineEditor'
 import { ReviewStep } from './ReviewStep'
 
 const STEPS = [
@@ -94,7 +94,7 @@ export function CreateFlow(): JSX.Element {
     setStarting(true)
     setStartErr(null)
     try {
-      const job = await window.study.generatePack(d.brief, d.outline)
+      const job = await window.study.generatePack(d.brief, finalizeOutline(d.outline))
       trackJob(job)
       invalidate('packs')
       patch({ step: 2, generateJobId: job.id, packId: job.packId })
@@ -175,6 +175,7 @@ export function CreateFlow(): JSX.Element {
         <OutlineStep
           outline={d.outline}
           ver={d.outlineVer}
+          goal={d.brief.goal}
           job={outlineJob}
           jobsLoaded={jobsLoaded}
           starting={starting}
@@ -235,6 +236,7 @@ function StudioHeader(): JSX.Element {
 function OutlineStep(props: {
   outline: PackOutline | null
   ver: number
+  goal: PackBrief['goal']
   job: ReturnType<typeof useJob>
   jobsLoaded: boolean
   starting: boolean
@@ -251,16 +253,17 @@ function OutlineStep(props: {
 
   if (outline) {
     const t = outlineTotals(outline.modules)
+    const nPages = (outline.tabs ?? []).filter((x) => x.id.startsWith('page:')).length
     return (
       <div className="u-stack-lg">
         <div className="st-stephead">
           <div>
             <h2 className="t-h2">Check the plan before anything is written</h2>
-            <p className="t-muted">Rename, reorder, add or remove anything. Raise or lower how many practice items each module gets. Nothing is written until you press the button at the bottom.</p>
+            <p className="t-muted">Rename, reorder, add or remove anything, including the tabs the pack will have. Raise or lower how many practice items each module gets. Nothing is written until you press the button at the bottom.</p>
           </div>
           <Button icon={<RefreshCw size={14} />} onClick={props.onRedraft}>Redraft with a note</Button>
         </div>
-        <OutlineEditor key={props.ver} outline={outline} onChange={props.onChange} />
+        <OutlineEditor key={props.ver} outline={outline} goal={props.goal} onChange={props.onChange} />
         {props.problems.length > 0 && (
           <Callout tone="danger" icon={<AlertTriangle size={16} />}>
             <strong>Fix these before writing the pack:</strong>
@@ -268,7 +271,7 @@ function OutlineStep(props: {
           </Callout>
         )}
         {props.error && <Callout tone="danger" icon={<AlertTriangle size={16} />}>{props.error}</Callout>}
-        <ActionBar note={<><b>{t.lessons} lessons and {t.items} items</b> will be written. Expect roughly {writeEstimate(t.lessons, t.items)} while you do something else; you can leave the screen once it starts.</>}>
+        <ActionBar note={<><b>{[t.lessons > 0 && plural(t.lessons, 'lesson'), t.items > 0 && plural(t.items, 'practice item'), nPages > 0 && plural(nPages, 'page')].filter(Boolean).join(', ') || 'The modules'}</b> will be written. Expect roughly {writeEstimate(t.lessons, t.items)} while you do something else; you can leave the screen once it starts.</>}>
           <Button icon={<ArrowLeft size={15} />} onClick={props.onBack}>Back to brief</Button>
           <Button variant="primary" size="lg" icon={<ArrowRight size={16} />} loading={props.starting} onClick={props.onGenerate}>Write the pack</Button>
         </ActionBar>

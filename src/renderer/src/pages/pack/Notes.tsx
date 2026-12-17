@@ -2,6 +2,7 @@ import { AlertTriangle, Check, Eye, Loader2, Lock, NotebookPen, PenLine } from '
 import { lazy, Suspense, useEffect } from 'react'
 import { packInstruments } from '../../../../shared/instruments'
 import type { Pack } from '../../../../shared/pack'
+import { hasTab } from '../../../../shared/tabs'
 import { useStored } from '../../lib/place'
 import { useRoute } from '../../lib/router'
 import { useStudyTimer } from '../../lib/useStudyTimer'
@@ -27,7 +28,9 @@ export function Notes({ pack }: { pack: Pack }): JSX.Element {
   const hasLog = packInstruments(pack).some((i) => i === 'procedure' || i === 'practice-log')
   const route = useRoute()
   const [savedTab, setTab] = useStored<'notes' | 'stories' | 'log'>(`${m.id}/notes-tab`, 'notes')
-  const tab = savedTab === 'log' && !hasLog ? 'notes' : savedTab
+  // Stories are for packs that prepare for interviews, or that already have some.
+  const stories = hasTab(pack, 'interview') || !!n.doc?.stories.length
+  const tab = (savedTab === 'log' && !hasLog) || (savedTab === 'stories' && !stories && !n.loading) ? 'notes' : savedTab
   useEffect(() => { if (hasLog && route.query.view === 'log') setTab('log') }, [hasLog, route.query.view, setTab])
   const [view, setView] = useStored<'split' | 'edit' | 'preview'>('notes-view', 'split')
   useStudyTimer(m.id)
@@ -36,7 +39,7 @@ export function Notes({ pack }: { pack: Pack }): JSX.Element {
   return (
     <div className="lc lc-notes">
       <div className="nt-wrap">
-        <PageHeader className="nt-head" title="Notes and stories" actions={<SegmentedControl value={tab} onChange={setTab} ariaLabel="Notes sections" options={[{ value: 'notes', label: 'Notes' }, { value: 'stories', label: `My stories${n.doc && n.doc.stories.length ? ` (${n.doc.stories.length})` : ''}` }, ...(hasLog ? [{ value: 'log' as const, label: 'Practice log' }] : [])]} />} />
+        <PageHeader className="nt-head" title={stories ? 'Notes and stories' : 'Notes'} actions={<SegmentedControl value={tab} onChange={setTab} ariaLabel="Notes sections" options={[{ value: 'notes', label: 'Notes' }, ...(stories ? [{ value: 'stories' as const, label: `My stories${n.doc && n.doc.stories.length ? ` (${n.doc.stories.length})` : ''}` }] : []), ...(hasLog ? [{ value: 'log' as const, label: 'Practice log' }] : [])]} />} />
         <div className="nt-privacy" role="note">
           <Lock size={15} />
           <p>Private to this computer. Never exported with the pack{tab === 'log' ? ', and photos go to an AI engine only when you ask it to assess one' : ''}.</p>

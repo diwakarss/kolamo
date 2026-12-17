@@ -4,7 +4,7 @@ import { STUDY_METHODS } from '../src/main/study/ipc'
 // Hand-written on purpose: adding a StudyApi method forces an update here and in ipc.ts / the preload.
 const EXPECTED = [
   'listPacks', 'getPack', 'deletePack', 'duplicatePack', 'exportPack', 'importPack', 'validatePack',
-  'saveManifest', 'saveLesson', 'deleteLesson', 'saveItem', 'deleteItem', 'saveCheatsheet', 'createEmptyPack',
+  'saveManifest', 'saveLesson', 'deleteLesson', 'saveItem', 'deleteItem', 'saveCheatsheet', 'saveTabs', 'createEmptyPack',
   'getProgress', 'markLessonRead', 'setLessonVerified', 'answer', 'dueItems', 'resetProgress', 'stats', 'logStudyTime',
   'startInterview', 'answerInterview', 'skipInterviewQuestion', 'finishInterview', 'listInterviews', 'getInterview',
   'tutor',

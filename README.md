@@ -25,6 +25,7 @@ The app reopens every pack and tab where you left it: the lesson and line, the f
 - **Review**: spaced repetition (an SM-2 style schedule) over everything you have answered.
 - **Interview**: a mock interviewer (recruiter, technical, hiring manager) asks explain and diagnose questions one at a time with a soft timer, may ask a follow-up, then writes a report with gaps and items to drill.
 - **Reference**: a searchable, printable cheat sheet per pack.
+- **Tabs per pack**: a pack only shows the tabs it has something for, and can add pages of its own (recipes, a timeline, a checklist).
 - **Notes and stories**: private notes and STAR-style stories per pack. They never leave your computer and are never included in an export.
 - **SQL sandbox** (SQL packs only): CodeMirror editor, result grid, saved queries, an embedded PostgreSQL (PGlite) so nothing needs installing, and optionally your own SQL Server.
 - **Tutor**: ask about the lesson or item you have open. It will not hand you graded answers.

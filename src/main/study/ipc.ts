@@ -43,6 +43,7 @@ export const handlers: Handlers = {
   saveItem: (id, item) => packStore.saveItem(id, item),
   deleteItem: (id, itemId) => packStore.deleteItem(id, itemId),
   saveCheatsheet: (id, entries) => packStore.saveCheatsheet(id, entries),
+  saveTabs: (id, tabs, pages) => packStore.saveTabs(id, tabs, pages),
   createEmptyPack: (title, goal) => packStore.createEmptyPack(title, goal),
 
   savePracticePhoto: (id, dataUrl) => practice.savePracticePhoto(id, dataUrl),

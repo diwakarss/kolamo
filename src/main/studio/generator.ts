@@ -1,8 +1,9 @@
 // OWNER: AI. Pack Studio pipeline: outline / generate / extend / moreItems / regenerateLesson / verifySources.
 import type {
-  CheatEntry, InstrumentId, InstrumentPlanKey, KnowledgeItemType, Pack, PackBrief, PackItem, PackLesson, PackOutline, OutlineModule, SourceRef, StudioJob, StudioStep,
+  CheatEntry, InstrumentId, InstrumentPlanKey, KnowledgeItemType, OutlineTab, Pack, PackBrief, PackItem, PackLesson, PackOutline, OutlineModule, SourceRef, StudioJob, StudioStep,
   ValidationIssue
 } from '../../shared/pack'
+import { MAX_PAGES, isPageTab, tabsFromOutline } from '../../shared/tabs'
 import { INSTRUMENT_INFO, isCustomInstrumentId, isNativeInstrumentId, packInstruments } from '../../shared/instruments'
 import { catalog, getInstrument } from '../instruments'
 import { customConfigProblems, customItemGuide, generateCustomForOutline, toolSteps } from './customInstrument'
@@ -15,7 +16,7 @@ import { enqueue, type JobCtx } from './jobs'
 import { extractJson } from './json'
 import {
   DEPTH_TARGETS, GEN_ITEM_TYPES, MAX_LESSONS_PER_CALL, batchPlan, cheatsheetPrompt, defaultItemPlan, extendOutlinePrompt, instrumentItemsPrompt, itemsPrompt, lessonsPrompt,
-  outlinePrompt, regenerateLessonPrompt, repairPrompt, sum, type GenItemType, type LessonRef, type ModuleContext, type Prompt, type SourceText
+  outlinePrompt, pagePrompt, regenerateLessonPrompt, repairPrompt, sum, type GenItemType, type LessonRef, type ModuleContext, type Prompt, type SourceText
 } from './prompts'
 
 const nowIso = (): string => new Date().toISOString()
@@ -168,7 +169,9 @@ function briefOf(pack: Pack, extra = ''): PackBrief {
 
 // ───────────────────────── outline ─────────────────────────
 
+/** Gives modules without practice a default plan. An outline with tabs keeps its plans, unless it lists practise and plans none. */
 function fillPlans(o: PackOutline, brief: PackBrief): PackOutline {
+  if (o.tabs && (!o.tabs.some((x) => x.id === 'practise') || o.modules.some((m) => sum(m.itemPlan) > 0))) return o
   const t = DEPTH_TARGETS[brief.depth]
   const per = Math.max(4, Math.round(t.items / Math.max(1, o.modules.length)))
   for (const m of o.modules) if (sum(m.itemPlan) === 0) m.itemPlan = defaultItemPlan(brief.goal, per)
@@ -197,7 +200,8 @@ export async function draftOutline(brief: PackBrief): Promise<StudioJob> {
     ctx.setOutline(outline)
     const lessons = outline.modules.reduce((a, m) => a + m.lessons.length, 0)
     const tools = outline.instruments.length + outline.customSpecs.filter((c) => !outline.instruments.some((u) => u.id === c.id)).length
-    ctx.step('outline', 'done', `${outline.modules.length} modules, ${lessons} lessons${tools ? `, ${tools} instrument${tools === 1 ? '' : 's'}` : ''}`)
+    const pages = (outline.tabs ?? []).filter((x) => isPageTab(x.id)).length
+    ctx.step('outline', 'done', `${outline.modules.length} modules, ${lessons} lessons${tools ? `, ${tools} instrument${tools === 1 ? '' : 's'}` : ''}${pages ? `, ${pages} page${pages === 1 ? '' : 's'}` : ''}`)
   })
 }
 
@@ -436,9 +440,10 @@ async function referenceStep(ctx: JobCtx, g: Gen, moduleId: string, key: string)
   try {
     const pack = loadPack(g.packId)
     const refs = lessonRefs(pack, moduleId)
-    if (!refs.length) return ctx.step(key, 'done', 'Skipped: no lessons to summarise')
+    const itemTitles = pack.items.filter((i) => i.moduleId === moduleId).map((i) => i.title)
+    if (!refs.length && !itemTitles.length) return ctx.step(key, 'done', 'Skipped: nothing in the module to summarise')
     const mctx = moduleCtx(pack, g.brief, moduleId, refs.map((l) => l.title))
-    const r = await callFragment<CheatEntry>(ctx, cheatsheetPrompt(mctx, refs, g.src.texts), (p) => validateCheatsheet(listFrom(p, 'entries'), `${moduleId}.reference`))
+    const r = await callFragment<CheatEntry>(ctx, cheatsheetPrompt(mctx, refs, g.src.texts, itemTitles), (p) => validateCheatsheet(listFrom(p, 'entries'), `${moduleId}.reference`))
     if (!r.ok.length) return ctx.step(key, 'failed', `No reference entries: ${r.failed ?? 'unknown error'}`)
     updatePack(g.packId, (p) => {
       const have = new Set(p.cheatsheet.map((c) => `${c.section}|${c.term}`.toLowerCase()))
@@ -455,27 +460,84 @@ function instrumentTitle(id: InstrumentId, outline?: Pick<PackOutline, 'customSp
   return outline?.customSpecs.find((c) => c.id === id)?.title ?? id.replace(/^custom:/, '')
 }
 
-function moduleSteps(id: string, title: string, plan: OutlineModule['itemPlan'] = {}, outline?: Pick<PackOutline, 'customSpecs'>): StudioStep[] {
+/**
+ * How a module is written. `invent`: a module without an item plan gets a default one. `planned`: only the steps the
+ * module plans (an outline with tabs); otherwise every step runs and says when there was nothing to do.
+ */
+interface ModuleOpts { invent: boolean; planned: boolean; reference: boolean }
+const USUAL: ModuleOpts = { invent: true, planned: false, reference: true }
+
+/** A planned module has an items step when it plans knowledge items, or a custom tool whose items may fall back to them. */
+const wantsItemsStep = (plan: OutlineModule['itemPlan']): boolean =>
+  sum(knowledgePlan(plan)) > 0 || instrumentPlan(plan).some((p) => isCustomInstrumentId(p.id))
+
+function moduleSteps(id: string, om: Pick<OutlineModule, 'title' | 'lessons' | 'itemPlan'>, outline?: Pick<PackOutline, 'customSpecs'>, opts: ModuleOpts = USUAL): StudioStep[] {
+  const title = om.title
+  const plan = om.itemPlan ?? {}
   return [
-    { key: `${id}:lessons`, label: `Lessons: ${title}`, state: 'pending' },
-    { key: `${id}:items`, label: `Practice items: ${title}`, state: 'pending' },
+    ...(!opts.planned || om.lessons.length ? [{ key: `${id}:lessons`, label: `Lessons: ${title}`, state: 'pending' as const }] : []),
+    ...(!opts.planned || wantsItemsStep(plan) ? [{ key: `${id}:items`, label: `Practice items: ${title}`, state: 'pending' as const }] : []),
     ...instrumentPlan(plan).map((p) => ({ key: `${id}:instrument:${p.id}`, label: `${instrumentTitle(p.id, outline)} items: ${title}`, state: 'pending' as const })),
-    { key: `${id}:reference`, label: `Reference: ${title}`, state: 'pending' }
+    ...(opts.reference ? [{ key: `${id}:reference`, label: `Reference: ${title}`, state: 'pending' as const }] : [])
   ]
 }
 
-async function generateModule(ctx: JobCtx, g: Gen, om: OutlineModule, moduleId: string): Promise<void> {
-  await lessonsStep(ctx, g, om, moduleId, `${moduleId}:lessons`)
-  if (ctx.cancelled()) return
+async function generateModule(ctx: JobCtx, g: Gen, om: OutlineModule, moduleId: string, opts: ModuleOpts = USUAL): Promise<void> {
+  if (!opts.planned || om.lessons.length) {
+    await lessonsStep(ctx, g, om, moduleId, `${moduleId}:lessons`)
+    if (ctx.cancelled()) return
+  }
   const per = Math.max(4, Math.round(DEPTH_TARGETS[g.brief.depth].items / DEPTH_TARGETS[g.brief.depth].modules))
-  const plan = sum(om.itemPlan) > 0 ? om.itemPlan : defaultItemPlan(g.brief.goal, per)
-  await itemsStep(ctx, g, moduleId, plan as Partial<Record<GenItemType, number>>, `${moduleId}:items`)
-  if (ctx.cancelled()) return
+  const plan = !opts.invent || sum(om.itemPlan) > 0 ? om.itemPlan : defaultItemPlan(g.brief.goal, per)
+  if (!opts.planned || sum(knowledgePlan(plan)) > 0) {
+    await itemsStep(ctx, g, moduleId, plan as Partial<Record<GenItemType, number>>, `${moduleId}:items`)
+    if (ctx.cancelled()) return
+  } else if (wantsItemsStep(plan)) ctx.step(`${moduleId}:items`, 'done', 'No items planned') // kept for a custom tool that might have failed
   for (const p of instrumentPlan(plan)) {
     await instrumentItemsStep(ctx, g, moduleId, p.id, p.count, `${moduleId}:instrument:${p.id}`)
     if (ctx.cancelled()) return
   }
-  await referenceStep(ctx, g, moduleId, `${moduleId}:reference`)
+  if (opts.reference) await referenceStep(ctx, g, moduleId, `${moduleId}:reference`)
+}
+
+// ───────────────────────── pages ─────────────────────────
+
+const MIN_PAGE_CHARS = 200
+
+function checkPage(parsed: unknown): Checked<string> {
+  const o = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null
+  const body = typeof o?.bodyMd === 'string' ? o.bodyMd.trim() : ''
+  if (!body) return { ok: [], issues: [{ severity: 'error', where: 'page', message: 'expected {"bodyMd": string} with the page text' }] }
+  if (body.length < MIN_PAGE_CHARS) return { ok: [], issues: [{ severity: 'error', where: 'page', message: `bodyMd is too short (${body.length} characters); write the whole page` }] }
+  return { ok: [body], issues: [] }
+}
+
+/** Writes one of the pack's own pages and saves it at once. A failure fails this step only. */
+async function pageStep(ctx: JobCtx, g: Gen, page: { id: string; title: string; summary: string }, key: string): Promise<void> {
+  ctx.step(key, 'running')
+  try {
+    const pack = loadPack(g.packId)
+    const modules = [...pack.manifest.modules].sort((a, b) => a.order - b.order).map((m) => ({
+      title: m.title,
+      lessons: pack.lessons.filter((l) => l.moduleId === m.id).sort((a, b) => a.order - b.order).map((l) => l.title)
+    }))
+    const r = await callFragment<string>(ctx, pagePrompt({ packTitle: pack.manifest.title, brief: g.brief, modules }, page, g.src.texts), checkPage)
+    if (ctx.cancelled() && !r.ok.length) return
+    if (!r.ok.length) return ctx.step(key, 'failed', `Page not written: ${r.failed ?? 'unknown error'}`)
+    const bodyMd = r.ok[0]
+    updatePack(g.packId, (p) => {
+      p.pages = [...(p.pages ?? []).filter((x) => x.id !== page.id), { id: page.id, title: page.title, bodyMd }]
+    })
+    const words = bodyMd.split(/\s+/).filter(Boolean).length
+    ctx.step(key, 'done', `${words} words`)
+  } catch (e) {
+    ctx.step(key, 'failed', e instanceof Error ? e.message : String(e))
+  }
+}
+
+/** The pages an outline plans, from its page tabs. */
+function outlinePages(tabs: OutlineTab[] | undefined): { id: string; title: string; summary: string }[] {
+  return (tabs ?? []).filter((t) => isPageTab(t.id)).slice(0, MAX_PAGES).map((t) => ({ id: t.id.slice('page:'.length), title: t.label.trim() || t.id.slice('page:'.length), summary: t.summary ?? '' }))
 }
 
 function validateStep(ctx: JobCtx, packId: string): void {
@@ -517,7 +579,12 @@ function outlineInstruments(outline: PackOutline): PackOutline['instruments'] {
 
 const okAccent = (a: string): string => (/^#[0-9a-f]{3,8}$/i.test(a ?? '') ? a : '#4f7cff')
 
-export async function generatePack(brief: PackBrief, outline: PackOutline): Promise<StudioJob> {
+export async function generatePack(brief: PackBrief, input: PackOutline): Promise<StudioJob> {
+  // an outline with tabs: only what it plans is written (see shared/tabs.ts); without tabs, every section as before
+  const outline = input.tabs ? fillPlans(structuredClone(input), brief) : input
+  const tabs = outline.tabs
+  const opts: ModuleOpts = tabs ? { invent: false, planned: true, reference: tabs.some((t) => t.id === 'reference') } : USUAL
+  const pages = outlinePages(tabs)
   const taken = new Set<string>()
   const moduleIds = outline.modules.map((m) => uniqueSlug(m.id || m.title, taken))
   const packId = uniquePackId(outline.title)
@@ -539,7 +606,8 @@ export async function generatePack(brief: PackBrief, outline: PackOutline): Prom
       updatedAt: created,
       version: 1,
       brief,
-      modules: outline.modules.map((m, i) => ({ id: moduleIds[i], title: m.title, summary: m.summary ?? '', order: i + 1 }))
+      modules: outline.modules.map((m, i) => ({ id: moduleIds[i], title: m.title, summary: m.summary ?? '', order: i + 1 })),
+      ...(tabs ? { tabs: tabsFromOutline(tabs) } : {})
     },
     lessons: [],
     items: [],
@@ -548,7 +616,8 @@ export async function generatePack(brief: PackBrief, outline: PackOutline): Prom
   })
   const steps: StudioStep[] = [{ key: 'fetch', label: 'Fetch sources', state: 'pending' }]
   for (const c of outline.customSpecs ?? []) steps.push(...toolSteps(`tool:${c.id}`, c.title))
-  outline.modules.forEach((m, i) => steps.push(...moduleSteps(moduleIds[i], m.title, m.itemPlan, outline)))
+  outline.modules.forEach((m, i) => steps.push(...moduleSteps(moduleIds[i], m, outline, opts)))
+  for (const p of pages) steps.push({ key: `page:${p.id}`, label: `Page: ${p.title}`, state: 'pending' })
   steps.push({ key: 'validate', label: 'Validate pack', state: 'pending' })
   return enqueue('generate', `Generate: ${outline.title}`.slice(0, 80), packId, steps, async (ctx) => {
     ctx.setPackId(packId)
@@ -575,7 +644,11 @@ export async function generatePack(brief: PackBrief, outline: PackOutline): Prom
     }
     for (let i = 0; i < outline.modules.length; i++) {
       if (ctx.cancelled()) return
-      await generateModule(ctx, g, failedTools.size ? withoutFailedTools(ctx, outline.modules[i], moduleIds[i], failedTools) : outline.modules[i], moduleIds[i])
+      await generateModule(ctx, g, failedTools.size ? withoutFailedTools(ctx, outline.modules[i], moduleIds[i], failedTools) : outline.modules[i], moduleIds[i], opts)
+    }
+    for (const p of pages) {
+      if (ctx.cancelled()) return
+      await pageStep(ctx, g, p, `page:${p.id}`)
     }
     if (ctx.cancelled()) return
     validateStep(ctx, packId)
@@ -602,7 +675,10 @@ export async function extendPack(packId: string, request: string): Promise<Studi
       .filter((u) => u.id !== 'sql' && (isCustomInstrumentId(u.id) ? fresh.customInstruments.some((c) => c.id === u.id) : !!getInstrument(u.id)))
       .map((u) => ({ id: u.id as string, title: instrumentTitle(u.id), purpose: u.purpose }))
       .map((t) => ({ ...t, title: fresh.customInstruments.find((c) => c.id === t.id)?.title ?? t.title }))
-    const r = await callFragment<OutlineModule>(ctx, extendOutlinePrompt(brief, request, existing, src.texts, tools), (parsed) => {
+    // match what the pack has; a pack with nothing in it yet gets the usual shape
+    const blank = !fresh.lessons.length && !fresh.items.length
+    const has = { lessons: blank || fresh.lessons.length > 0, practice: blank || fresh.items.length > 0, reference: fresh.cheatsheet.length > 0 }
+    const r = await callFragment<OutlineModule>(ctx, extendOutlinePrompt(brief, request, existing, src.texts, tools, has), (parsed) => {
       const o = parsed as Record<string, unknown> | null
       const mod = o && typeof o === 'object' ? (o.module ?? (Array.isArray(o.modules) ? o.modules[0] : o)) : o
       const v = validateOutline({ title: fresh.manifest.title, modules: [mod], instruments: tools.filter((t) => !isCustomInstrumentId(t.id)).map((t) => ({ id: t.id, purpose: t.purpose || t.title })), customSpecs: tools.filter((t) => isCustomInstrumentId(t.id)).map((t) => ({ id: t.id, title: t.title, spec: t.purpose || t.title, grading: 'self' })) })
@@ -613,16 +689,18 @@ export async function extendPack(packId: string, request: string): Promise<Studi
       ctx.step('outline', 'failed', r.failed)
       throw new Error(`Could not outline the new module: ${r.failed ?? 'no usable output'}`)
     }
-    const om = fillPlans({ title: '', subtitle: '', description: '', icon: '', accent: '', modules: [r.ok[0]], instruments: [], customSpecs: [] }, brief).modules[0]
+    const om = has.practice ? fillPlans({ title: '', subtitle: '', description: '', icon: '', accent: '', modules: [r.ok[0]], instruments: [], customSpecs: [] }, brief).modules[0] : r.ok[0]
+    const noReference = !!fresh.manifest.tabs?.some((t) => t.id === 'reference' && t.hidden) && !fresh.cheatsheet.length
+    const opts: ModuleOpts = { invent: has.practice, planned: false, reference: !noReference }
     let moduleId = ''
     updatePack(packId, (p) => {
       moduleId = uniqueSlug(om.id || om.title, new Set(p.manifest.modules.map((m) => m.id)))
       p.manifest.modules.push({ id: moduleId, title: om.title, summary: om.summary, order: Math.max(0, ...p.manifest.modules.map((m) => m.order)) + 1 })
     })
-    ctx.step('outline', 'done', `New module "${om.title}" with ${om.lessons.length} lessons`)
-    for (const s of moduleSteps(moduleId, om.title, om.itemPlan)) ensureStep(ctx, s.key, s.label)
+    ctx.step('outline', 'done', `New module "${om.title}"${om.lessons.length ? ` with ${om.lessons.length} lesson${om.lessons.length === 1 ? '' : 's'}` : ''}`)
+    for (const s of moduleSteps(moduleId, om, undefined, opts)) ensureStep(ctx, s.key, s.label)
     ensureStep(ctx, 'validate', 'Validate pack')
-    await generateModule(ctx, { packId, brief, src }, om, moduleId)
+    await generateModule(ctx, { packId, brief, src }, om, moduleId, opts)
     if (ctx.cancelled()) return
     validateStep(ctx, packId)
   })

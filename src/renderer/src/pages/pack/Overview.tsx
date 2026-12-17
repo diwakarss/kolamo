@@ -1,6 +1,7 @@
 import { AlertTriangle, BookOpen, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { Pack, PackProgressSummary } from '../../../../shared/pack'
+import { hasTab, isPageTab, packTabs } from '../../../../shared/tabs'
 import { errMsg } from '../../lib/format'
 import { PackIcon } from '../../lib/icons'
 import { link, navigate, paths } from '../../lib/router'
@@ -25,6 +26,11 @@ export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressS
   const [checking, setChecking] = useState(false)
 
   const lessons = useMemo(() => orderedLessons(pack), [pack])
+  const canLearn = hasTab(pack, 'learn')
+  const canPractise = hasTab(pack, 'practise')
+  const canInterview = hasTab(pack, 'interview')
+  const pages = useMemo(() => packTabs(pack).filter((t) => isPageTab(t.id)), [pack])
+  const pagePath = (id: string): string => paths.pack(m.id, 'page', id.slice(5))
   const modules = useMemo(() => orderedModules(pack), [pack])
   const read = useMemo(() => new Set(progress.data?.lessonsRead ?? []), [progress.data])
   const unread = lessons.filter((l) => !read.has(l.id))
@@ -36,21 +42,29 @@ export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressS
   }, [summary.modules])
 
   const cta: Cta | null = useMemo(() => {
-    if (lessons.length === 0 && pack.items.length === 0) return null
-    const first = lessons[0]
-    if (summary.lessonsRead === 0 && summary.itemsSeen === 0 && first) return { label: 'Start', hint: first.title, to: paths.pack(m.id, 'learn', first.id) }
-    if (summary.dueNow > 0) return { label: `Review ${summary.dueNow} due`, hint: '', to: paths.pack(m.id, 'review') }
-    if (summary.lessonsRead < summary.lessonsTotal && progress.data) {
+    const first = canLearn ? lessons[0] : undefined
+    const firstPage = pages[0]
+    const pageCta = firstPage ? { label: `Open ${firstPage.label}`, hint: '', to: pagePath(firstPage.id) } : null
+    if (lessons.length === 0 && pack.items.length === 0) return pageCta
+    if (summary.lessonsRead === 0 && summary.itemsSeen === 0) {
+      if (first) return { label: 'Start', hint: first.title, to: paths.pack(m.id, 'learn', first.id) }
+      if (canPractise) return { label: 'Start practising', hint: '', to: paths.pack(m.id, 'practise') }
+    }
+    if (summary.dueNow > 0 && hasTab(pack, 'review')) return { label: `Review ${summary.dueNow} due`, hint: '', to: paths.pack(m.id, 'review') }
+    if (canLearn && summary.lessonsRead < summary.lessonsTotal && progress.data) {
       const open = readLastLesson(m.id)
       const next = unread.find((l) => l.id === open) ?? unread[0]
       if (next) return { label: 'Continue', hint: next.title, to: paths.pack(m.id, 'learn', next.id) }
     }
-    if (summary.lessonsRead >= summary.lessonsTotal && weakest && weakest.mastery < 0.7)
+    if (canPractise && (summary.lessonsRead >= summary.lessonsTotal || !canLearn) && weakest && weakest.mastery < 0.7)
       return { label: `Practise ${modTitle(weakest.moduleId)}`, hint: `Your weakest module at ${pct(weakest.mastery)}% mastery.`, to: paths.pack(m.id, 'practise') + `?module=${encodeURIComponent(weakest.moduleId)}` }
-    if (summary.lessonsRead < summary.lessonsTotal) return { label: 'Continue learning', hint: '', to: paths.pack(m.id, 'learn') }
-    return { label: 'Run a mock interview', hint: '', to: paths.pack(m.id, 'interview') }
+    if (canLearn && summary.lessonsRead < summary.lessonsTotal) return { label: 'Continue learning', hint: '', to: paths.pack(m.id, 'learn') }
+    if (canInterview) return { label: 'Run a mock interview', hint: '', to: paths.pack(m.id, 'interview') }
+    if (canPractise) return { label: 'Practise', hint: '', to: paths.pack(m.id, 'practise') }
+    if (first) return { label: 'Read again', hint: first.title, to: paths.pack(m.id, 'learn', first.id) }
+    return pageCta
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [summary, lessons, unread.length, progress.data, weakest, pack.items.length, m.id])
+  }, [summary, lessons, unread.length, progress.data, weakest, pack.items.length, m.id, canLearn, canPractise, canInterview, pages])
 
   // Sources and trust
   const trust = useMemo(() => {
@@ -75,7 +89,7 @@ export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressS
     }
   }
 
-  usePackCommands(m.id, m.title, () => [{ id: 'pack:check-sources', title: 'Check sources', subtitle: m.title, group: 'Actions', icon: <ShieldCheck size={15} />, run: () => void checkSources() }], [m.id])
+  usePackCommands(m.id, m.title, () => trust.sources === 0 ? [] : [{ id: 'pack:check-sources', title: 'Check sources', subtitle: m.title, group: 'Actions', icon: <ShieldCheck size={15} />, run: () => void checkSources() }], [m.id])
 
   // Deadline plan
   const plan = useMemo(() => {
@@ -91,7 +105,11 @@ export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressS
     return { days, date: end, unreadMin: Math.round(unreadMin), unseen, total, perDay: days > 0 ? Math.max(5, Math.ceil(total / days / 5) * 5) : total }
   }, [m.brief?.deadline, unread, lessons, summary, progress.data])
 
-  const empty = lessons.length === 0 && pack.items.length === 0
+  const hasWork = lessons.length > 0 || pack.items.length > 0
+  // A module with nothing in it is left out when the pack has content elsewhere.
+  const hasContent = (id: string): boolean => { const r = summary.modules.find((x) => x.moduleId === id); return !!r && r.lessonsTotal + r.itemsTotal > 0 }
+  const shownModules = modules.some((x) => hasContent(x.id)) || pages.length ? modules.filter((x) => hasContent(x.id)) : modules
+  const empty = !hasWork && pages.length === 0 && !(pack.pages?.length)
   const tools = packInstruments(pack)
 
   return (
@@ -99,10 +117,10 @@ export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressS
       <header className="ov-head">
         <h1 className="ov-title">{m.title}</h1>
         <p className="ov-desc">{m.description || m.subtitle}</p>
-        {!empty && (
+        {hasWork && (
           <div className="ov-progress">
-            <Kolam done={summary.lessonsRead} total={summary.lessonsTotal} size={16} label={`${summary.lessonsRead} of ${summary.lessonsTotal} lessons read`} />
-            <p><b title="30% lessons read, 70% mastery of the practice items">{pct(summary.readiness)}% ready</b><span>{summary.lessonsRead} of {summary.lessonsTotal} lessons read</span><span>{summary.itemsSeen} of {summary.itemsTotal} items tried</span></p>
+            {summary.lessonsTotal > 0 && <Kolam done={summary.lessonsRead} total={summary.lessonsTotal} size={16} label={`${summary.lessonsRead} of ${summary.lessonsTotal} lessons read`} />}
+            <p><b title={summary.lessonsTotal > 0 && summary.itemsTotal > 0 ? '30% lessons read, 70% mastery of the practice items' : undefined}>{pct(summary.readiness)}% ready</b>{summary.lessonsTotal > 0 && <span>{summary.lessonsRead} of {summary.lessonsTotal} lessons read</span>}{summary.itemsTotal > 0 && <span>{summary.itemsSeen} of {summary.itemsTotal} items tried</span>}</p>
           </div>
         )}
         <div className="ov-cta">
@@ -125,7 +143,7 @@ export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressS
         {plan && (
           <p className="ov-plan">
             {plan.days > 0
-              ? <><b>{plan.days} day{plan.days === 1 ? '' : 's'} to your deadline.</b> {plan.total > 0 ? `About ${plan.perDay} minutes a day covers the ${plan.unreadMin} min of unread lessons and ${plan.unseen} untried item${plan.unseen === 1 ? '' : 's'}.` : 'Everything is read and tried, so spend the time on weak spots and mock interviews.'}</>
+              ? <><b>{plan.days} day{plan.days === 1 ? '' : 's'} to your deadline.</b> {plan.total > 0 ? `About ${plan.perDay} minutes a day covers the ${plan.unreadMin} min of unread lessons and ${plan.unseen} untried item${plan.unseen === 1 ? '' : 's'}.` : `Everything is read and tried, so spend the time on weak spots${canInterview ? ' and mock interviews' : ''}.`}</>
               : <><b>Your deadline ({plan.date.toLocaleDateString()}) has passed.</b> {plan.total > 0 ? `${plan.total} min of material is still new to you.` : 'You have covered everything.'}</>}
           </p>
         )}
@@ -139,8 +157,8 @@ export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressS
         />
       ) : (
         <section aria-label="Modules" className="ov-modules">
-          {modules.length === 0 && <EmptyState compact title="No modules yet" description="Modules group lessons and items. Add one in the editor." />}
-          {modules.map((mod) => {
+          {modules.length === 0 && pages.length === 0 && <EmptyState compact title="No modules yet" description="Modules group lessons and items. Add one in the editor." />}
+          {shownModules.map((mod) => {
             const r = summary.modules.find((x) => x.moduleId === mod.id)
             const lessonsTotal = r?.lessonsTotal ?? 0
             const lessonsRead = r?.lessonsRead ?? 0
@@ -152,11 +170,18 @@ export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressS
                   <h2>{firstUnread ? <a href={link(paths.pack(m.id, 'learn', firstUnread.id))}>{mod.title}</a> : mod.title}</h2>
                   {mod.summary && <p>{mod.summary}</p>}
                 </div>
-                <Kolam done={lessonsRead} total={lessonsTotal} size={14} label={`${mod.title}: ${lessonsRead} of ${lessonsTotal} lessons read`} />
-                <Button size="sm" variant="ghost" disabled={itemsTotal === 0} title={itemsTotal ? `${r?.itemsSeen ?? 0} of ${itemsTotal} items tried` : 'No practice items in this module'} onClick={() => navigate(paths.pack(m.id, 'practise') + `?module=${encodeURIComponent(mod.id)}`)}>Practise</Button>
+                {lessonsTotal > 0 ? <Kolam done={lessonsRead} total={lessonsTotal} size={14} label={`${mod.title}: ${lessonsRead} of ${lessonsTotal} lessons read`} /> : <span />}
+                {itemsTotal > 0 && canPractise ? <Button size="sm" variant="ghost" title={`${r?.itemsSeen ?? 0} of ${itemsTotal} items tried`} onClick={() => navigate(paths.pack(m.id, 'practise') + `?module=${encodeURIComponent(mod.id)}`)}>Practise</Button> : <span />}
               </div>
             )
           })}
+          {pages.map((t) => (
+            <div className="ov-mod" key={t.id}>
+              <div className="ov-mod-main"><h2><a href={link(pagePath(t.id))}>{t.label}</a></h2></div>
+              <span />
+              <Button size="sm" variant="ghost" onClick={() => navigate(pagePath(t.id))}>Open</Button>
+            </div>
+          ))}
         </section>
       )}
 
@@ -182,7 +207,7 @@ export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressS
         </details>
       )}
 
-      {!empty && (
+      {pack.lessons.length > 0 && (
         <details className="ov-more">
           <summary>Sources and trust <span>{trust.verified} of {pack.lessons.length} lessons checked by you</span></summary>
           <p>

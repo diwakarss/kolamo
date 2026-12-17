@@ -21,6 +21,10 @@ describe('parseRoute', () => {
     expect(parseRoute('#/pack/ai')).toMatchObject({ tab: 'overview', query: {} })
     expect(parseRoute('#/nowhere?x=1').name).toBe('notfound')
   })
+  it('a page of the pack is its own tab with the page id after it', () => {
+    expect(parseRoute('#/pack/bread/page/recipes')).toMatchObject({ name: 'pack', packId: 'bread', tab: 'page', rest: ['recipes'], subId: 'recipes' })
+    expect(paths.pack('bread', 'page', 'recipes')).toBe('/pack/bread/page/recipes')
+  })
   it('a query never turns the tab into an unknown tab', () => {
     expect(parseRoute('#/pack/x/practise?module=y').tab).toBe('practise')
     expect(parseRoute('#/pack/x/review?foo').tab).toBe('review')

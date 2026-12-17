@@ -50,6 +50,7 @@ const study: StudyApi = {
   saveItem: sc('saveItem'),
   deleteItem: sc('deleteItem'),
   saveCheatsheet: sc('saveCheatsheet'),
+  saveTabs: sc('saveTabs'),
   createEmptyPack: sc('createEmptyPack'),
   savePracticePhoto: sc('savePracticePhoto'),
   getPracticePhoto: sc('getPracticePhoto'),

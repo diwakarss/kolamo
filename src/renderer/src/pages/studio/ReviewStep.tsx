@@ -5,7 +5,7 @@ import { errMsg } from '../../lib/format'
 import { link } from '../../lib/router'
 import { usePack } from '../../lib/study'
 import { Badge, Button, Card, EmptyState, Skeleton } from '../../ui'
-import { ITEM_TYPES, issueTarget } from './common'
+import { ITEM_TYPES, issueTarget, plural } from './common'
 
 export function ReviewStep(props: { packId: string; brief: PackBrief; onOpen: () => void; onFix: () => void; onAnother: () => void }): JSX.Element {
   const { packId, brief } = props
@@ -45,6 +45,11 @@ export function ReviewStep(props: { packId: string; brief: PackBrief; onOpen: ()
   const lessonSources = new Map<string, boolean | null>()
   for (const l of p.lessons) for (const s of l.sources) lessonSources.set(s.url, s.reachable)
   const itemsTotal = p.items.length
+  const pages = p.pages ?? []
+  const hasLessons = p.lessons.length > 0
+  const typeCols = ITEM_TYPES.filter((t) => p.items.some((i) => i.type === t.type))
+  const hasTools = p.items.some((i) => i.type === 'instrument')
+  const made = [hasLessons && plural(p.lessons.length, 'lesson'), itemsTotal > 0 && `${plural(itemsTotal, 'practice item')}`, pages.length > 0 && plural(pages.length, 'page'), p.cheatsheet.length > 0 && `${plural(p.cheatsheet.length, 'reference entry', 'reference entries')}`].filter(Boolean) as string[]
 
   return (
     <div className="u-stack-lg">
@@ -52,7 +57,7 @@ export function ReviewStep(props: { packId: string; brief: PackBrief; onOpen: ()
           <div className="st-done-text">
             <div className="t-eyebrow" style={{ color: 'var(--ok)' }}>Pack created</div>
             <h2 className="st-done-title">{p.manifest.title}</h2>
-            <p className="t-muted">{p.lessons.length} lessons and {itemsTotal} practice items across {p.manifest.modules.length} modules. Read the notes below before you rely on it.</p>
+            <p className="t-muted">{made.length ? `${made.join(', ')}` : 'Nothing was written'} across {plural(p.manifest.modules.length, 'module')}. Read the notes below before you rely on it.</p>
             <div className="u-row" style={{ marginTop: 'var(--s-4)' }}>
               <Button variant="primary" size="lg" icon={<ArrowRight size={16} />} onClick={props.onOpen}>Open the pack</Button>
               <Button size="lg" icon={<PenLine size={15} />} onClick={props.onFix}>Fix issues in the editor</Button>
@@ -68,16 +73,16 @@ export function ReviewStep(props: { packId: string; brief: PackBrief; onOpen: ()
             <div className="st-table-wrap">
               <table className="st-table">
                 <thead>
-                  <tr><th>Module</th><th className="num">Lessons</th>{ITEM_TYPES.map((t) => <th key={t.type} className="num">{t.label}</th>)}{perModule.some((x) => (x.byType.instrument ?? 0) > 0) && <th className="num">Tool items</th>}<th className="num">Items</th></tr>
+                  <tr><th>Module</th>{hasLessons && <th className="num">Lessons</th>}{typeCols.map((t) => <th key={t.type} className="num">{t.label}</th>)}{hasTools && <th className="num">Tool items</th>}{itemsTotal > 0 && <th className="num">Items</th>}</tr>
                 </thead>
                 <tbody>
                   {perModule.map(({ m, lessons, byType, items }) => (
                     <tr key={m.id}>
-                      <td className="st-td-title">{m.title}{(lessons === 0 || items === 0) && <Badge tone="warn" style={{ marginLeft: 8 }}>{lessons === 0 ? 'no lessons' : 'no items'}</Badge>}</td>
-                      <td className="num">{lessons}</td>
-                      {ITEM_TYPES.map((t) => <td key={t.type} className="num">{byType[t.type] ?? 0}</td>)}
-                      {perModule.some((x) => (x.byType.instrument ?? 0) > 0) && <td className="num">{byType.instrument ?? 0}</td>}
-                      <td className="num"><b>{items}</b></td>
+                      <td className="st-td-title">{m.title}{((hasLessons && lessons === 0) || (itemsTotal > 0 && items === 0)) && <Badge tone="warn" style={{ marginLeft: 8 }}>{hasLessons && lessons === 0 ? 'no lessons' : 'no items'}</Badge>}</td>
+                      {hasLessons && <td className="num">{lessons}</td>}
+                      {typeCols.map((t) => <td key={t.type} className="num">{byType[t.type] ?? 0}</td>)}
+                      {hasTools && <td className="num">{byType.instrument ?? 0}</td>}
+                      {itemsTotal > 0 && <td className="num"><b>{items}</b></td>}
                     </tr>
                   ))}
                 </tbody>
@@ -86,13 +91,24 @@ export function ReviewStep(props: { packId: string; brief: PackBrief; onOpen: ()
           )}
         </Card>
 
-        <Card padding="lg" className="st-trust" title="How far to trust it" actions={unverified > 0 ? <Badge tone="warn">{unverified} unverified</Badge> : <Badge tone="ok">All verified</Badge>}>
+        {pages.length > 0 && (
+          <Card padding="lg" title="Pages" className="st-span2">
+            <ul className="st-srclist">
+              {pages.map((pg) => {
+                const words = pg.bodyMd.trim() ? pg.bodyMd.trim().split(/\s+/).length : 0
+                return <li key={pg.id}>{words ? <CheckCircle2 size={15} className="st-ico-ok" /> : <XCircle size={15} className="st-ico-bad" />}<span className="st-src-main"><span className="st-src-title">{pg.title}</span><span className="st-src-sub">{words ? `${words} words` : 'Nothing was written. The tab will not show until you add text in the editor (Tabs).'}</span></span></li>
+              })}
+            </ul>
+          </Card>
+        )}
+
+        <Card padding="lg" className="st-trust" title="How far to trust it" actions={!hasLessons ? undefined : unverified > 0 ? <Badge tone="warn">{unverified} unverified</Badge> : <Badge tone="ok">All verified</Badge>}>
           <div className="u-stack">
-            <p>
+            {hasLessons ? <p>
               <b>{unverified} of {p.lessons.length} lessons are unverified.</b> The AI wrote them and nobody has checked them against their sources yet, so they can contain mistakes or out-of-date details. Open a lesson, read the pages it cites, and mark it verified when you are satisfied.
-            </p>
+            </p> : <p>The AI wrote this pack and nobody has checked it against sources yet, so it can contain mistakes or out-of-date details. Read it before you rely on it.</p>}
             {unsourced > 0 && <p className="t-muted">{unsourced} lesson{unsourced === 1 ? ' has' : 's have'} no sources at all. Those are labelled "Unsourced" in the lesson, treat them as the AI's general knowledge.</p>}
-            <p className="t-muted">Practice items are graded against the lessons' content, so check a lesson before you rely on its questions.</p>
+            {hasLessons && itemsTotal > 0 && <p className="t-muted">Practice items are graded against the lessons' content, so check a lesson before you rely on its questions.</p>}
           </div>
         </Card>
 

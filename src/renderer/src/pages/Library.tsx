@@ -1,9 +1,10 @@
 import { AlertTriangle, Download, Layers, Loader2, Plus, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { Pack, PackSummary, StudioJob } from '../../../shared/pack'
+import { hasTab, packTabs } from '../../../shared/tabs'
 import { errMsg } from '../lib/format'
 import { PackIcon } from '../lib/icons'
-import { packPlace, placeTime, studyPlace } from '../lib/place'
+import { packPlace, placeTime, studyPlace, tabKey } from '../lib/place'
 import { link, navigate, parseRoute, paths } from '../lib/router'
 import { invalidate, useJobs, usePack, usePacks, useStats } from '../lib/study'
 import { Bar, Button, EmptyState, Kolam, PageHeader, Skeleton, useToast } from '../ui'
@@ -20,15 +21,29 @@ function latest(packs: PackSummary[]): PackSummary | null {
 
 /** Where to go on, and what to call it: the open lesson or item, else the next unread lesson. */
 function resume(p: PackSummary, pack: Pack | null): { to: string; title: string } {
-  const to = studyPlace(p.manifest.id)
+  const id = p.manifest.id
+  const to = studyPlace(id)
   const r = parseRoute(to)
-  const name = r.tab === 'learn' ? pack?.lessons.find((l) => l.id === r.subId)?.title : r.tab === 'practise' ? pack?.items.find((i) => i.id === r.subId)?.title : undefined
+  const learn = pack ? hasTab(pack, 'learn') : p.counts.lessons > 0 && !p.manifest.tabs?.some((t) => t.id === 'learn' && t.hidden)
+  const key = tabKey(r)
+  const label = (k: string, dflt: string | undefined): string | undefined => p.manifest.tabs?.find((t) => t.id === k)?.label || dflt
+  // Never land on a tab this pack does not have. A lesson, item or page opened by its id is fine while it exists.
+  const missing = r.tab !== 'overview' && r.tab !== 'edit' && !!r.tab && (pack ? !packTabs(pack).some((t) => t.id === key) : p.manifest.tabs?.some((t) => t.id === key && t.hidden) || (!r.subId && ((r.tab === 'learn' && !learn) || (r.tab === 'practise' && p.counts.items === 0))))
+  const lost = r.tab === 'page' && !!pack && !pack.pages?.some((x) => x.id === r.subId)
+  if (missing || lost) {
+    const page = pack ? packTabs(pack).find((t) => t.id.startsWith('page:')) : undefined
+    if (learn) return { to: paths.pack(id, 'learn'), title: label('learn', TAB_LABEL.learn) as string }
+    if (pack ? hasTab(pack, 'practise') : p.counts.items > 0) return { to: paths.pack(id, 'practise'), title: label('practise', TAB_LABEL.practise) as string }
+    if (page) return { to: paths.pack(id, 'page', page.id.slice(5)), title: page.label }
+    return { to: paths.pack(id), title: p.manifest.title }
+  }
+  const name = r.tab === 'learn' ? pack?.lessons.find((l) => l.id === r.subId)?.title : r.tab === 'practise' ? pack?.items.find((i) => i.id === r.subId)?.title : r.tab === 'page' ? pack?.pages?.find((x) => x.id === r.subId)?.title : undefined
   if (name) return { to, title: name }
   if (r.tab === 'learn') {
     const first = pack && p.progress.lessonsRead === 0 ? orderedLessons(pack)[0] : undefined
-    return first ? { to: paths.pack(p.manifest.id, 'learn', first.id), title: first.title } : { to: paths.pack(p.manifest.id, 'learn'), title: TAB_LABEL.learn }
+    return first ? { to: paths.pack(id, 'learn', first.id), title: first.title } : { to: paths.pack(id, 'learn'), title: label('learn', TAB_LABEL.learn) as string }
   }
-  return { to, title: TAB_LABEL[r.tab ?? 'learn'] ?? p.manifest.title }
+  return { to, title: label(key, TAB_LABEL[r.tab ?? 'learn']) ?? p.manifest.title }
 }
 
 function Continue({ p }: { p: PackSummary }): JSX.Element {
@@ -40,7 +55,7 @@ function Continue({ p }: { p: PackSummary }): JSX.Element {
     <section className="resume" aria-label="Continue" style={{ ['--pack-accent' as string]: m.accent }}>
       <p className="resume-pack">{m.title}</p>
       <h2 className="resume-title">{pack.data ? r.title : <Skeleton width={320} height={32} />}</h2>
-      <Kolam done={pr.lessonsRead} total={pr.lessonsTotal} size={16} label={`${pr.lessonsRead} of ${pr.lessonsTotal} lessons read`} />
+      {pr.lessonsTotal > 0 && <Kolam done={pr.lessonsRead} total={pr.lessonsTotal} size={16} label={`${pr.lessonsRead} of ${pr.lessonsTotal} lessons read`} />}
       <div className="resume-actions">
         <Button variant="primary" size="lg" onClick={() => navigate(r.to)}>Continue</Button>
         {pr.dueNow > 0 && <Button size="lg" variant="ghost" onClick={() => navigate(paths.pack(m.id, 'review'))}>Review {pr.dueNow} due</Button>}
@@ -66,10 +81,10 @@ function PackRow({ p, job }: { p: PackSummary; job?: StudioJob }): JSX.Element {
         </span>
       ) : (
         <span className="pack-row-progress">
-          <Kolam done={pr.lessonsRead} total={p.counts.lessons} size={9} label={`${pr.lessonsRead} of ${p.counts.lessons} lessons read`} />
+          {p.counts.lessons > 0 && <Kolam done={pr.lessonsRead} total={p.counts.lessons} size={9} label={`${pr.lessonsRead} of ${p.counts.lessons} lessons read`} />}
           <span className="pack-row-counts">
-            <span>{p.counts.lessons} {p.counts.lessons === 1 ? 'lesson' : 'lessons'}</span>
-            <span>{p.counts.items} {p.counts.items === 1 ? 'item' : 'items'}</span>
+            {p.counts.lessons > 0 && <span>{p.counts.lessons} {p.counts.lessons === 1 ? 'lesson' : 'lessons'}</span>}
+            {p.counts.items > 0 && <span>{p.counts.items} {p.counts.items === 1 ? 'item' : 'items'}</span>}
             {pr.dueNow > 0 && <span className="is-due">{pr.dueNow} due</span>}
           </span>
         </span>

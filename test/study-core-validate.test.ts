@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dedupeId, slugify, validateCheatsheet, validateItems, validateLessons, validateOutline, validatePackData } from '../src/main/study/validate'
+import { dedupeId, slugify, validateCheatsheet, validateItems, validateLessons, validateOutline, validatePackData, validatePages } from '../src/main/study/validate'
 import { lesson, makePack, recall } from './fixtures/core/factory'
 import type { Pack, PackItem } from '../src/shared/pack'
 
@@ -171,5 +171,121 @@ describe('fragment validators', () => {
     expect(validateOutline({ title: 'T', modules: [] }).ok).toBeNull()
     expect(validateOutline(null).ok).toBeNull()
     expect(validateOutline({ modules: [{ title: 'x' }] }).ok).toBeNull()
+  })
+})
+
+
+describe('validatePackData: pages, tabs and bare packs', () => {
+  const page = (over: object = {}): never => ({ id: 'recipes', title: 'Recipes', bodyMd: 'Body', ...over }) as never
+  const all = (p: Pack): string[] => validatePackData(p).map((i) => `${i.severity}:${i.where}:${i.message}`)
+  it('a well formed page and tab list are clean', () => {
+    const p = makePack()
+    p.pages = [page()]
+    p.manifest.tabs = [{ id: 'page:recipes' }, { id: 'learn', label: 'Method' }]
+    expect(all(p).filter((x) => /page|tab/.test(x))).toEqual([])
+  })
+  it('page errors: non-slug id, duplicate id, empty title; empty body is a warning', () => {
+    const p = makePack()
+    p.pages = [page({ id: 'Bad Id' }), page({ id: 'a' }), page({ id: 'a' }), page({ id: 'b', title: '  ' }), page({ id: 'c', bodyMd: '  ' })]
+    const e = errors(p).join('|')
+    expect(e).toMatch(/page id must be a slug/)
+    expect(e).toMatch(/duplicate page id/)
+    expect(e).toMatch(/page title is empty/)
+    expect(warnings(p)).toContain('page is empty')
+  })
+  it('pages or tabs that are not lists are errors, not crashes', () => {
+    const p = makePack()
+    p.pages = 'x' as never
+    p.manifest.tabs = 'y' as never
+    expect(errors(p)).toEqual(expect.arrayContaining(['pages must be a list', 'tabs must be a list']))
+  })
+  it('a tab that points at nothing is a warning only', () => {
+    const p = makePack()
+    p.manifest.tabs = [{ id: 'page:ghost' }, { id: 'nope' as never }, { id: 'learn' }, null as never]
+    expect(warnings(p).filter((w) => /ignored/.test(w))).toHaveLength(3)
+    expect(errors(p)).toEqual([])
+  })
+  it('a pack with lessons but no practice (or practice but no lessons) is not told it is missing the other', () => {
+    const lessonsOnly = makePack({ items: [] })
+    expect(warnings(lessonsOnly).join()).not.toMatch(/no practice items/)
+    expect(warnings(lessonsOnly).join()).not.toMatch(/module has no lessons/) // m1 and m2 both have one
+    const itemsOnly = makePack({ lessons: [] })
+    expect(warnings(itemsOnly).join()).not.toMatch(/module has no lessons/)
+    const oneGap = makePack({ lessons: [lesson('l1', 'm1')] })
+    expect(warnings(oneGap).join()).toMatch(/module has no lessons/) // m2, while the pack does have lessons
+  })
+  it('a pack with neither lessons nor items (pages only) gets no "module has no ..." warnings', () => {
+    const p = makePack({ lessons: [], items: [] })
+    p.pages = [page()]
+    expect(warnings(p).filter((w) => /module has no/.test(w))).toEqual([])
+  })
+})
+
+describe('validatePages', () => {
+  it('slugs ids, falls back to the title, dedupes, tidies titles, keeps order', () => {
+    const r = validatePages([{ id: 'A B', title: 'x' }, { title: 'A B' }, { title: 'A B' }, { id: '', title: '!!!' }], 'pages')
+    expect(r.ok.map((p) => p.id)).toEqual(['a-b', 'a-b-2', 'a-b-3', 'page-4'])
+    expect(r.issues).toEqual([])
+  })
+  it('drops entries without a title as errors and non-lists wholesale', () => {
+    const r = validatePages([null, 'x', { id: 'a' }, { id: 'b', title: 'B', bodyMd: 5 }], 'pages')
+    expect(r.ok).toEqual([{ id: 'b', title: 'B', bodyMd: '' }])
+    expect(r.issues.map((i) => i.where)).toEqual(['pages[0]', 'pages[1]', 'pages[2]'])
+    expect(r.issues.every((i) => i.severity === 'error')).toBe(true)
+    expect(validatePages(undefined, 'pages').ok).toEqual([])
+    expect(validatePages('x', 'pages').issues).toHaveLength(1)
+  })
+  it('trims the body', () => expect(validatePages([{ title: 'T', bodyMd: '\n  hello \n' }], 'p').ok[0].bodyMd).toBe('hello'))
+})
+
+describe('validateOutline: tabs', () => {
+  const mod = (over: object = {}): object => ({ title: 'M', lessons: [{ title: 'L' }], itemPlan: { recall: 2 }, ...over })
+  const tabsOf = (tabs: unknown, modules: object[] = [mod()]) => validateOutline({ title: 'T', modules, tabs }).ok!.tabs
+  it('absent or not a list: no tabs field at all (the old behaviour)', () => {
+    expect(validateOutline({ title: 'T', modules: [mod()] }).ok!).not.toHaveProperty('tabs')
+    for (const t of ['learn', 5, {}, null]) expect(validateOutline({ title: 'T', modules: [mod()], tabs: t }).ok!).not.toHaveProperty('tabs')
+  })
+  it('sections as plain strings or objects, any case, with default and custom labels', () => {
+    expect(tabsOf(['Learn', { id: 'practise', label: ' Drills ' }, 'interview', { id: 'reference', title: 'Facts' }])).toEqual([
+      { id: 'learn', label: 'Learn' }, { id: 'practise', label: 'Drills' }, { id: 'interview', label: 'Interview' }, { id: 'reference', label: 'Facts' }
+    ])
+  })
+  it('a page becomes page:<slug> with its label and summary; duplicates are numbered', () => {
+    const t = tabsOf([{ id: 'page', label: 'Recipes', summary: 'what to bake' }, { id: 'page', label: 'Recipes' }, { id: 'page:timeline', label: 'Timeline', summary: 'nine' }, { id: 'page', label: '' }])!
+    expect(t.filter((x) => x.id.startsWith('page:'))).toEqual([
+      { id: 'page:recipes', label: 'Recipes', summary: 'what to bake' },
+      { id: 'page:recipes-2', label: 'Recipes', summary: '' },
+      { id: 'page:timeline', label: 'Timeline', summary: 'nine' }
+    ])
+  })
+  it('a page without a label is dropped with a warning; more than MAX_PAGES pages are dropped with a warning', () => {
+    const r = validateOutline({ title: 'T', modules: [mod()], tabs: [{ id: 'page' }, ...Array.from({ length: 8 }, (_, i) => ({ id: 'page', label: `P${i}` }))] })
+    expect(r.ok!.tabs!.filter((x) => x.id.startsWith('page:'))).toHaveLength(6)
+    expect(r.issues.filter((i) => i.severity === 'warning' && i.where === 'outline.tabs')).toHaveLength(3)
+  })
+  it('labels are capped; Review, Notes, Overview are silently ignored; unknown ids warn', () => {
+    const r = validateOutline({ title: 'T', modules: [mod()], tabs: [{ id: 'learn', label: 'q'.repeat(60) }, 'review', 'notes', 'overview', 'sandbox', 'bogus', 42, null] })
+    expect(r.ok!.tabs![0].label).toHaveLength(24)
+    expect(r.issues.map((i) => i.message)).toEqual(['tab "sandbox" ignored', 'tab "bogus" ignored', 'tab "42" ignored'])
+    expect(r.ok!.tabs!.map((t) => t.id)).toEqual(['learn', 'practise'])
+  })
+  it('duplicate sections keep the first', () => {
+    expect(tabsOf([{ id: 'learn', label: 'A' }, { id: 'learn', label: 'B' }])!.find((t) => t.id === 'learn')!.label).toBe('A')
+  })
+  it('planned lessons and practice are never thrown away: learn and practise are added when forgotten', () => {
+    expect(tabsOf(['reference'])!.map((t) => t.id)).toEqual(['learn', 'practise', 'reference'])
+    expect(tabsOf([{ id: 'page', label: 'Notes page' }], [mod({ lessons: [] })])!.map((t) => t.id)).toEqual(['practise', 'page:notes-page'])
+  })
+  it('a pack with no lessons and no practice is allowed: only what was listed', () => {
+    expect(tabsOf([{ id: 'page', label: 'Timeline' }], [mod({ lessons: [], itemPlan: {} })])!.map((t) => t.id)).toEqual(['page:timeline'])
+    expect(tabsOf(['reference'], [mod({ lessons: [], itemPlan: {} })])!.map((t) => t.id)).toEqual(['reference'])
+  })
+  it('an empty list with nothing planned gives no tabs; with planned lessons it still gets learn', () => {
+    expect(tabsOf([], [mod({ lessons: [], itemPlan: {} })])).toBeUndefined()
+    expect(tabsOf([])!.map((t) => t.id)).toEqual(['learn', 'practise'])
+  })
+  it('a module with no lessons and no plan survives the outline (outlineProblems is the editor\'s job)', () => {
+    const r = validateOutline({ title: 'T', modules: [mod({ lessons: [], itemPlan: {} })], tabs: [{ id: 'page', label: 'P' }] })
+    expect(r.ok!.modules).toHaveLength(1)
   })
 })

@@ -1,4 +1,4 @@
-import { CheckCheck, Copy, FileText, ListChecks, Lock, Settings2, Sparkles, Table2 } from 'lucide-react'
+import { CheckCheck, Copy, FileText, LayoutList, ListChecks, Lock, Settings2, Sparkles, Table2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Pack, ValidationIssue } from '../../../../shared/pack'
 import { errMsg } from '../../lib/format'
@@ -12,12 +12,13 @@ import { Details } from './edit/Details'
 import { Items } from './edit/Items'
 import { Lessons } from './edit/Lessons'
 import { Reference } from './edit/Reference'
+import { Tabs as TabsEditor } from './edit/Tabs'
 import '../studio/studio.css'
 
-const SECTIONS = ['details', 'lessons', 'items', 'reference'] as const
+const SECTIONS = ['details', 'lessons', 'items', 'tabs', 'reference'] as const
 type Section = (typeof SECTIONS)[number]
 
-/** Manual pack editor: details and modules, lessons, items, reference sheet. Built-in packs are read-only. */
+/** Manual pack editor: details and modules, lessons, items, tabs, reference sheet. Built-in packs are read-only. */
 export function Edit({ pack, section, subId }: { pack: Pack; section?: string; subId?: string }): JSX.Element {
   const toast = useToast()
   const packId = pack.manifest.id
@@ -94,6 +95,7 @@ export function Edit({ pack, section, subId }: { pack: Pack; section?: string; s
   switch (sec) {
     case 'lessons': body = <Lessons pack={pack} subId={subId} {...sp} />; break
     case 'items': body = <Items pack={pack} subId={subId} {...sp} />; break
+    case 'tabs': body = <TabsEditor pack={pack} {...sp} />; break
     case 'reference': body = <Reference pack={pack} {...sp} />; break
     default: body = <Details pack={pack} {...sp} />
   }
@@ -109,6 +111,7 @@ export function Edit({ pack, section, subId }: { pack: Pack; section?: string; s
             { id: 'details', label: 'Details', icon: <Settings2 size={15} /> },
             { id: 'lessons', label: 'Lessons', icon: <FileText size={15} />, badge: pack.lessons.length },
             { id: 'items', label: 'Items', icon: <ListChecks size={15} />, badge: pack.items.length },
+            { id: 'tabs', label: 'Tabs', icon: <LayoutList size={15} /> },
             { id: 'reference', label: 'Reference', icon: <Table2 size={15} />, badge: pack.cheatsheet.length || undefined }
           ]}
         />

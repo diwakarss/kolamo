@@ -186,6 +186,9 @@ const SYSTEM = (role: string): string =>
 
 // ───────────────────────── outline ─────────────────────────
 
+/** The two types a goal favours, in words: numbers here were copied into every module whatever the subject. */
+const leaning = (plan: Record<GenItemType, number>): string => [...GEN_ITEM_TYPES].sort((a, b) => plan[b] - plan[a]).slice(0, 2).join(' and ')
+
 export function outlinePrompt(brief: PackBrief, sources: SourceText[], instruments: InstrumentInfo[] = []): Prompt {
   const t = DEPTH_TARGETS[brief.depth]
   const perModuleItems = Math.round(t.items / t.modules)
@@ -194,17 +197,28 @@ export function outlinePrompt(brief: PackBrief, sources: SourceText[], instrumen
 
 ${briefBlock(brief)}
 
-SIZE for depth "${brief.depth}": about ${t.modules} modules, ${t.lessons} lessons in total (3-5 per module), ${t.items} practice items in total (about ${perModuleItems} per module).
-Item mix for this goal, per module (adapt per module, keep the totals close): ${GEN_ITEM_TYPES.map((k) => `${k} ${plan[k]}`).join(', ')}.
+SIZE for depth "${brief.depth}": about ${t.modules} modules, ${t.lessons} lessons in total, and at most ${t.items} practice items. This is a guide, not a quota: plan what this subject needs, and count what is worth testing before you set any number. Modules need not be equal; a module may be all reading or all practice, and a pack may have no lessons or no practice at all when that suits the subject.
+Item mix: choose for each module the 1 to 4 types that test it best and set the others to 0. Other things equal, this goal leans towards ${leaning(plan)}.
+Item types: recall = a fact to remember; mcq = pick the right option; explain = say why or how in your own words; diagnose = work out the cause from a described symptom or failure (0 for history or theory); sequence = put steps or events in order.
+If the subject has fewer distinct things worth testing, plan fewer items rather than near-duplicates.
 Order modules so each builds on the previous. Lesson titles must be specific (not "Introduction"), and together cover the topic and the learner's material. If the learner pasted a job posting or syllabus, cover every skill it names.
 
 ${sourcesBlock(sources, `${brief.topic} ${brief.emphasis}`, 14000, brief.material.slice(0, 12000))}
 ${instrumentsSection(instruments)}
+TABS (the pack's sections, in the order the learner sees them; Overview, Review and Notes come by themselves, do not list them). Choose from:
+- {"id":"learn"}: the lessons (list it when any module has lessons)
+- {"id":"practise"}: the practice items (list it when any module plans items)
+- {"id":"interview"}: mock interviews with spoken questions and follow-ups, only when that suits the learner's goal; it needs explain or diagnose items
+- {"id":"reference"}: a quick-reference sheet, only when there are things to look up (commands, terms, rules, values)
+- 0 to 4 pages of the pack's own, {"id":"page","label":"Recipes","summary":"what the page holds"}, for material that is neither a lesson nor an exercise (recipes, a timeline, a formulary, checklists, case files). A page is plain text: it cannot tick steps, run timers or log attempts; leave that to an instrument, and do not plan a page that repeats one
+A "label" may rename a section in the subject's own words (at most 2 words, sentence case, such as "Bake plan"), only when that is clearer; otherwise leave it out and the default name is used. Leave out any tab that would be padding.
+
 RETURN this JSON:
 {"title": string, "subtitle": string, "description": "2-3 sentences", "icon": "one of: ${PACK_ICON_NAMES.join(', ')}", "accent": "#rrggbb, a calm mid-tone colour",${instruments.length ? '\n "instruments":[{"id":"one id from the INSTRUMENTS list","purpose":"one line: what the learner does with it in this pack"}],\n "customSpecs":[{"id":"short-slug","title":string,"spec":"what the tool does, what the learner does with it, and how it is checked","grading":"computed|judged|self"}],' : ''}
+ "tabs":[{"id":"learn|practise|interview|reference|page","label":"optional","summary":"pages only"}],
  "modules":[{"id":"short-slug","title":string,"summary":"1-2 sentences","lessons":[{"title":string,"summary":"what it teaches","minutes":number}],
    "itemPlan":{"recall":number,"mcq":number,"explain":number,"diagnose":number,"sequence":number${instruments.length ? ',"instrument:<id>":number' : ''}}}]}`
-  return { system: SYSTEM('You design the structure of a pack: modules, lessons and how much practice each module needs.'), user }
+  return { system: SYSTEM('You design the structure of a pack: its tabs, modules, lessons and how much practice each module needs.'), user }
 }
 
 /** The INSTRUMENTS block of the outline prompt. Empty when there is nothing to choose from. */
@@ -221,9 +235,12 @@ In a module's "itemPlan", add "instrument:<id>": count (for example "instrument:
 }
 
 export function extendOutlinePrompt(
-  brief: PackBrief, request: string, existing: { title: string; lessons: string[] }[], sources: SourceText[], tools: { id: string; title: string; purpose: string }[] = []
+  brief: PackBrief, request: string, existing: { title: string; lessons: string[] }[], sources: SourceText[], tools: { id: string; title: string; purpose: string }[] = [],
+  has: { lessons: boolean; practice: boolean; reference: boolean } = { lessons: true, practice: true, reference: true }
 ): Prompt {
   const plan = defaultItemPlan(brief.goal, Math.round(DEPTH_TARGETS[brief.depth].items / DEPTH_TARGETS[brief.depth].modules))
+  const shape = `THE PACK HAS: ${has.lessons ? 'lessons' : 'no lessons'}, ${has.practice ? 'practice items' : 'no practice items'}, ${has.reference ? 'a reference sheet' : 'no reference sheet'}. Match it: ${
+    has.lessons ? 'design one module of 3-5 lessons' : 'the new module has no lessons either ("lessons": [])'}${has.practice ? '' : ', and every itemPlan count is 0'}.`
   const user = `Add ONE new module to an existing study pack.
 
 ${briefBlock(brief)}
@@ -236,7 +253,7 @@ ${existing.map((m) => `- ${m.title}: ${m.lessons.join('; ')}`).join('\n')}
 
 ${sourcesBlock(sources, request, 8000)}
 
-${tools.length ? `TOOLS THIS PACK ALREADY HAS (the learner works with them; add "instrument:<id>": count to itemPlan, with the id exactly as listed, where the new module's practice should use one; instrument items count toward the practice total):\n${tools.map((t) => `- ${t.id}: ${t.title}. ${t.purpose}`).join('\n')}\n\n` : ''}Design one module of 3-5 lessons. Item mix suggestion: ${GEN_ITEM_TYPES.map((k) => `${k} ${plan[k]}`).join(', ')}.
+${tools.length ? `TOOLS THIS PACK ALREADY HAS (the learner works with them; add "instrument:<id>": count to itemPlan, with the id exactly as listed, where the new module's practice should use one; instrument items count toward the practice total):\n${tools.map((t) => `- ${t.id}: ${t.title}. ${t.purpose}`).join('\n')}\n\n` : ''}${shape}${has.practice ? `\nItem mix suggestion: ${GEN_ITEM_TYPES.map((k) => `${k} ${plan[k]}`).join(', ')}.` : ''}
 RETURN this JSON:
 {"module":{"id":"short-slug","title":string,"summary":"1-2 sentences","lessons":[{"title":string,"summary":string,"minutes":number}],"itemPlan":{"recall":number,"mcq":number,"explain":number,"diagnose":number,"sequence":number${tools.length ? ',"instrument:<id>":number' : ''}}}}`
   return { system: SYSTEM('You extend an existing pack with one coherent new module.'), user }
@@ -372,18 +389,48 @@ RETURN: {"items":[ ...${count} item objects... ]}`
 
 // ───────────────────────── cheat sheet ─────────────────────────
 
-export function cheatsheetPrompt(ctx: ModuleContext, lessons: LessonRef[], sources: SourceText[]): Prompt {
+/** `itemTitles` stand in for the lessons when the module has none. */
+export function cheatsheetPrompt(ctx: ModuleContext, lessons: LessonRef[], sources: SourceText[], itemTitles: string[] = []): Prompt {
+  const covered = lessons.length
+    ? `LESSONS: ${lessons.map((l) => `${l.title} :: ${l.keyPoints.slice(0, 4).join(' / ')}`).join('\n')}`
+    : `The module has no lessons. PRACTICE IN IT: ${itemTitles.slice(0, 40).join(' | ') || 'none yet'}`
   const user = `Write the quick-reference (cheat sheet) entries for one module of the pack "${ctx.packTitle}".
 
 MODULE: ${ctx.module.title} - ${ctx.module.summary}
-LESSONS: ${lessons.map((l) => `${l.title} :: ${l.keyPoints.slice(0, 4).join(' / ')}`).join('\n')}
+${covered}
 
 Write 6-14 entries: the commands, settings, terms, error messages and rules of thumb someone would look up in a hurry. Each is precise and self-contained. Group with "section".
 
-${sourcesBlock(sources, `${ctx.module.title} ${lessons.map((l) => l.title).join(' ')}`, 5000)}
+${sourcesBlock(sources, `${ctx.module.title} ${ctx.module.summary} ${lessons.length ? lessons.map((l) => l.title).join(' ') : itemTitles.join(' ')}`, 5000)}
 
 RETURN this JSON shape: ${CHEAT_SHAPE}`
   return { system: SYSTEM('You write a compact reference sheet.'), user }
+}
+
+// ───────────────────────── pages ─────────────────────────
+
+export interface PageContext { packTitle: string; brief: PackBrief; modules: { title: string; lessons: string[] }[] }
+
+/** One of the pack's own pages (recipes, a timeline, checklists...). The model returns {"bodyMd": string}. */
+export function pagePrompt(ctx: PageContext, page: { title: string; summary: string }, sources: SourceText[]): Prompt {
+  const user = `Write the page "${page.title}" of the pack "${ctx.packTitle}".
+
+${briefBlock(ctx.brief)}
+
+WHAT THE PAGE HOLDS: ${page.summary || page.title}
+The page has its own tab beside the lessons and practice. It is material the learner keeps coming back to, not a lesson: do not repeat the lessons, point to them by title where that helps.
+
+THE PACK'S MODULES AND LESSONS:
+${ctx.modules.map((m) => `- ${m.title}${m.lessons.length ? `: ${m.lessons.join('; ')}` : ''}`).join('\n')}
+
+Write GitHub-flavoured markdown starting at "##" level headings (no top-level "#"). Use the shape that suits the page: lists, tables, numbered steps, short sections. Complete and concrete, ${DEPTH_TARGETS[ctx.brief.depth].words} words or more if the page needs it.
+
+${sourcesBlock(sources, `${page.title} ${page.summary}`, 8000, ctx.brief.material.slice(0, 6000))}
+
+The app shows the page title above your text: do not repeat it as a heading.
+
+RETURN: {"bodyMd": string}`
+  return { system: SYSTEM('You write one page of reference material for a pack.'), user }
 }
 
 // ───────────────────────── repair ─────────────────────────

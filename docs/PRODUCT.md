@@ -30,13 +30,14 @@ Library (home)
  ├─ New pack  → Pack Studio wizard
  └─ Import
 
-Pack
+Pack (the tab bar is per pack: a tab shows only when the pack has something for it, `manifest.tabs` can reorder, rename or hide tabs, see src/shared/tabs.ts)
  ├─ Overview   readiness by module, what to do next, sources health, recent activity, pack actions
  ├─ Learn      module list → lesson reader (key points, sources, verified toggle, "practise this lesson")
  ├─ Practise   item board: filter by module / type / status / difficulty; open an item to answer it
  ├─ Review     spaced-review session over due items (and unseen items when nothing is due)
  ├─ Interview  mock interview: configure → one question at a time, soft timer → report and history
  ├─ Reference  searchable cheat sheet
+ ├─ Pages      the pack's own pages (recipes, a timeline, a checklist), one tab each, route #/pack/<id>/page/<pageId>
  ├─ Notes      private notes + "my stories" (situation / action / result)
  ├─ Sandbox    only when the pack has the "sql" capability (existing Playground)
  └─ Edit       pack editor: manifest, modules, lessons, items, cheat sheet (not for built-in packs)
@@ -79,9 +80,9 @@ Configure persona (recruiter, technical, hiring manager), modules, question coun
 ## Pack Studio generation pipeline (main process)
 
 1. **Fetch sources.** For each URL in the brief: HTTP GET with a 15 s timeout and 2 MB cap, strip HTML to text, keep title and up to 20,000 characters. Failures are reported, not fatal.
-2. **Outline.** One engine call with the brief and source excerpts → `PackOutline` JSON. Depth sets size: quick ≈ 3 modules / 8 lessons / 40 items; standard ≈ 6 / 24 / 150; deep ≈ 10 / 45 / 300.
+2. **Outline.** One engine call with the brief and source excerpts → `PackOutline` JSON. Depth sets a guide for size, not a quota: quick ≈ 3 modules / 8 lessons / 40 items; standard ≈ 6 / 24 / 150; deep ≈ 10 / 45 / 300. The outline may carry `tabs`: the sections to write (`learn`, `practise`, `interview`, `reference`, in order, with optional names) and up to 6 pages of the pack's own (`{ "id": "page", "label", "summary" }`, which becomes `page:<slug>`). Review and Notes are never planned. With `tabs` present only those sections and pages are written and a pack may have no lessons, no practice or no reference sheet; without `tabs` the pipeline is the old one.
 3. **Generate.** After the learner approves the outline, create the pack on disk immediately (manifest + empty modules) so it appears in the library as "generating". Then per module: one call for its lessons, one call for its items, one for its cheat-sheet entries. Each call returns JSON; parse leniently (strip code fences, find the outermost JSON); validate against the contract; on failure make one repair call with the validation errors; on second failure record the step as failed and continue with the next module.
-4. **Ground and mark.** Lessons carry `sources` drawn only from the fetched URLs and from URLs the model is told it may cite (the brief's URLs). The prompt forbids inventing URLs. All generated lessons start `verified: false`.
+4. **Ground and mark.** Lessons carry `sources` drawn only from the fetched URLs and from URLs the model is told it may cite (the brief's URLs). The prompt forbids inventing URLs. All generated lessons start `verified: false`. With outline tabs, the steps follow the plan (a lessons step only for modules that plan lessons, an items step only for modules that plan items, a reference step only when `reference` is listed) and each page is one more step, `Page: <title>`, after the modules; a failed page is a failed step and the job carries on. `manifest.tabs` is written from the outline (`tabsFromOutline`): a section the outline left out is stored as hidden.
 5. **Validate.** Run the pack validator; show issues on the Review step.
 
 Jobs run one at a time from a queue, publish progress on `study:job`, can be cancelled between calls, and their state survives a renderer reload (held in main; finished jobs are kept for the session).
@@ -95,6 +96,7 @@ packs/<packId>/pack.json        manifest
 packs/<packId>/lessons.json     PackLesson[]
 packs/<packId>/items.json       PackItem[]
 packs/<packId>/cheatsheet.json  CheatEntry[]
+packs/<packId>/pages.json       PackPage[]          (only when the pack has pages)
 progress/<packId>.json          PackProgress
 interviews/<packId>.json        InterviewSession[]
 private/<packId>.json           PrivateNotes        (never exported)

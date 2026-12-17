@@ -78,9 +78,12 @@ export function fakeComplete(system: string, user: string): string {
     const tools = /^- numeric: /m.test(u) || two
     // a topic with [fake:tool] (or [fake:tool-scan-fail], [fake:tool-always-fail] ...) plans one custom tool, see studio/fakeTool.ts
     const toolMark = /\[fake:tool(?:-([a-z-]+))?\]/.exec(topic)
+    // [fake:tabs] plans its own tabs: Learn renamed "Method", Practise and a "Recipes" page; no interview, no reference
+    const tabs = /\[fake:tabs\]/.test(topic) ? [{ id: 'learn', label: 'Method' }, { id: 'practise' }, { id: 'page', label: 'Recipes', summary: 'The recipes the pack uses, with amounts and steps.' }] : null
     const custom = toolMark ? [{ id: 'fretboard', title: 'Fretboard note finder', spec: `Show a marked position on a guitar fretboard; the learner names the note.${toolMark[1] ? ` [fake:${toolMark[1]}]` : ''}`, grading: 'computed' }] : []
     return JSON.stringify({
       ...(tools || custom.length ? { instruments: tools ? [{ id: 'numeric', purpose: 'Check the arithmetic in the exercises.' }, ...(two ? [{ id: 'canvas', purpose: 'Draw the shape the exercise describes.' }] : [])] : [], customSpecs: custom } : {}),
+      ...(tabs ? { tabs } : {}),
       title: topic.replace(/\s*\[fake:[a-z-]+\]/g, '').slice(0, 48), subtitle: 'Drafted by the fake engine', description: 'A small pack for testing.', icon: 'BookOpen', accent: '#7c3aed',
       modules: [
         { id: 'basics', title: 'Basics', summary: 'The first ideas.', lessons: [{ title: 'First idea', summary: 'x', minutes: 5 }, { title: 'Second idea', summary: 'y', minutes: 5 }], itemPlan: { recall: 2, mcq: 1, explain: 1 } },
@@ -110,6 +113,9 @@ export function fakeComplete(system: string, user: string): string {
     const items: Record<string, unknown>[] = []
     for (const [, type, c] of counts) for (let i = 0; i < Number(c); i++) items.push(item(type, lessonIds[i % Math.max(1, lessonIds.length)]))
     return JSON.stringify({ items })
+  }
+  if (u.includes('Write the page "')) {
+    return JSON.stringify({ bodyMd: `## Amounts\n\n| Item | Amount |\n| --- | --- |\n| Flour | 500 g |\n| Water | 350 g |\n\n## Steps\n\n1. Mix the flour and water until no dry flour is left.\n2. Rest the dough for 30 minutes, covered.\n3. Shape, prove and bake until the crust is deep brown.\n\nKeep notes of what you change each time.` })
   }
   if (u.includes('quick-reference')) return JSON.stringify({ entries: [{ section: 'Terms', term: `Term ${++n}`, meaningMd: 'A fake definition.' }] })
   return 'This is the fake tutor. Re-read the lesson, then try the exercise again.'

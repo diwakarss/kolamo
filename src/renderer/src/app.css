@@ -51,6 +51,10 @@
 .appbar { container-type: inline-size; display: flex; align-items: center; gap: var(--s-1); height: var(--topbar-h); flex-shrink: 0; padding: 0 var(--s-4) 0 var(--s-5); border-bottom: 1px solid var(--border); }
 .appbar-pack-title { flex: 0 1 auto; min-width: 0; max-width: 260px; margin-right: var(--s-4); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .appbar .ui-tabs { align-self: stretch; flex: 0 1 auto; min-width: 0; border-bottom: 0; }
+.appbar .ui-tabs[data-fade] { --fade: 28px; }
+.appbar .ui-tabs[data-fade='end'] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent); }
+.appbar .ui-tabs[data-fade='start'] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--fade)), transparent); mask-image: linear-gradient(to left, #000 calc(100% - var(--fade)), transparent); }
+.appbar .ui-tabs[data-fade='both'] { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }
 .appbar .ui-tab { height: 100%; font-weight: 480; }
 .appbar .ui-tab.is-active { font-weight: 600; }
 .appbar .ui-tab.is-active::after { bottom: 0; background: var(--accent-fill); }

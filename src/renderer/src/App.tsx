@@ -1,6 +1,7 @@
 import { Compass, Home, Moon, PanelRight, RotateCcw, Settings as SettingsIcon, Sparkles, Sun } from 'lucide-react'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { APP_NAME } from '../../shared/pack'
+import { isPageTab, packTabs } from '../../shared/tabs'
 import { AppBar } from './components/AppBar'
 import { CommandPalette } from './components/CommandPalette'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -80,7 +81,11 @@ function Shell(): JSX.Element {
       return !c
     })
 
-  const reviewPackId = currentPackId ?? lastPackId ?? packs.data?.[0]?.manifest.id ?? null
+  const pickedPackId = currentPackId ?? lastPackId ?? packs.data?.[0]?.manifest.id ?? null
+  // `g r` needs a pack with something to review.
+  const reviewable = (p: { counts: { items: number }; manifest: { tabs?: { id: string; hidden?: boolean }[] } }): boolean => p.counts.items > 0 && !p.manifest.tabs?.some((t) => t.id === 'review' && t.hidden)
+  const picked = packs.data?.find((p) => p.manifest.id === pickedPackId)
+  const reviewPackId = picked && reviewable(picked) ? pickedPackId : null
 
   // Global shortcuts: ctrl+k palette, ctrl+/ tutor, g l / g r chords.
   const chord = useRef<number>(0)
@@ -121,7 +126,7 @@ function Shell(): JSX.Element {
       { id: 'act:theme', title: theme.dark ? 'Switch to light theme' : 'Switch to dark theme', group: 'Actions', icon: theme.dark ? <Sun size={15} /> : <Moon size={15} />, run: () => { const m = theme.dark ? 'light' : 'dark'; setThemeMode(m); void saveSettings({ theme: m }) } },
       ...(packs.data ?? []).flatMap((p) => [
         { id: `pack:${p.manifest.id}`, title: p.manifest.title, subtitle: 'Open pack', group: 'Packs', icon: <PackIcon name={p.manifest.icon} size={15} />, run: () => navigate(packPlace(p.manifest.id)) },
-        { id: `review:${p.manifest.id}`, title: `Review: ${p.manifest.title}`, subtitle: `${p.progress.dueNow} due`, group: 'Actions', icon: <RotateCcw size={15} />, keywords: 'spaced review due', run: () => navigate(paths.pack(p.manifest.id, 'review')) }
+        ...(reviewable(p) ? [{ id: `review:${p.manifest.id}`, title: `Review: ${p.manifest.title}`, subtitle: `${p.progress.dueNow} due`, group: 'Actions', icon: <RotateCcw size={15} />, keywords: 'spaced review due', run: () => navigate(paths.pack(p.manifest.id, 'review')) }] : [])
       ])
     ],
     [packs.data, theme.dark]
@@ -131,7 +136,7 @@ function Shell(): JSX.Element {
     () =>
       cp
         ? [
-            ...(['overview', 'learn', 'practise', 'review', 'interview', 'reference', 'notes'] as const).map((t) => ({ id: `tab:${t}`, title: `${cp.manifest.title}: ${t[0].toUpperCase() + t.slice(1)}`, group: 'Navigate', run: () => navigate(paths.pack(cp.manifest.id, t)) })),
+            ...[{ id: 'overview', label: 'Overview' }, ...packTabs(cp).filter((t) => t.id !== 'sandbox')].map((t) => ({ id: `tab:${t.id}`, title: `${cp.manifest.title}: ${t.label}`, group: 'Navigate', run: () => navigate(isPageTab(t.id) ? paths.pack(cp.manifest.id, 'page', t.id.slice(5)) : paths.pack(cp.manifest.id, t.id as 'overview')) })),
             ...cp.lessons.map((l) => ({ id: `lesson:${l.id}`, title: l.title, subtitle: 'Lesson', group: 'Lessons', run: () => navigate(paths.pack(cp.manifest.id, 'learn', l.id)) })),
             ...cp.items.map((i) => ({ id: `item:${i.id}`, title: i.title, subtitle: i.type, group: 'Practice items', run: () => navigate(paths.pack(cp.manifest.id, 'practise', i.id)) })),
             { id: 'act:tutor', title: 'Toggle tutor panel', group: 'Actions', icon: <PanelRight size={15} />, shortcut: 'Ctrl /', run: toggleTutor }

@@ -94,6 +94,16 @@ describe('summarize and readiness', () => {
     expect(s.modules[0]).toMatchObject({ moduleId: 'getting-started', lessonsRead: 1, lessonsTotal: 2, itemsSeen: 2, itemsTotal: 4 })
     expect(s.modules[0].mastery).toBeCloseTo(0.375, 6)
   })
+  it('a pack with only lessons is judged on reading, one with only items on mastery', () => {
+    const mod = { manifest: { modules: [] } as never, cheatsheet: [] }
+    const l = (id: string) => ({ id }) as never
+    const it = (id: string) => ({ id, moduleId: 'm' }) as never
+    const pr = (read: string[], items: Record<string, number>) => ({ packId: 'x', lessonsRead: read, lastStudiedAt: null, items: Object.fromEntries(Object.entries(items).map(([k, v]) => [k, { attempts: 1, bestScore: v }])) as never })
+    expect(summarize({ ...mod, lessons: [l('a'), l('b')], items: [] }, pr(['a', 'b'], {})).readiness).toBe(1)
+    expect(summarize({ ...mod, lessons: [l('a'), l('b')], items: [] }, pr(['a'], {})).readiness).toBeCloseTo(0.5, 6)
+    expect(summarize({ ...mod, lessons: [], items: [it('i'), it('j')] }, pr([], { i: 1, j: 0.5 })).readiness).toBeCloseTo(0.75, 6)
+    expect(summarize({ ...mod, lessons: [l('a')], items: [it('i')] }, pr(['a'], { i: 1 })).readiness).toBeCloseTo(1, 6)
+  })
   it('an unstudied pack has zero readiness', () => {
     expect(summarize({ manifest: { modules: [] } as never, lessons: [], items: [], cheatsheet: [] }, { packId: 'x', lessonsRead: [], items: {}, lastStudiedAt: null }).readiness).toBe(0)
   })

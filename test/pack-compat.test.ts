@@ -10,6 +10,8 @@ import { configureStore } from '../src/main/services/store'
 import { configureStudyPaths } from '../src/main/study/paths'
 import { answer } from '../src/main/study/grading'
 import { getPack, importPackText, serializePack, loadPack } from '../src/main/study/packStore'
+import { allTabs, packTabs } from '../src/shared/tabs'
+import { validateOutline } from '../src/main/study/validate'
 
 let dir: string
 beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'packcompat-')); configureStudyPaths({ dataDir: dir, builtinDir: mkdtempSync(join(tmpdir(), 'packcompat-b-')) }); configureStore({ dir }) })
@@ -57,5 +59,34 @@ describe('older pack exports import cleanly', () => {
     const back = JSON.parse(serializePack(loadPack(id)))
     expect(back.customInstruments[0].id).toBe('custom:counter')
     expect(back.customInstruments[0].history).toBeUndefined()
+  })
+})
+
+
+describe('packs without tabs or pages (everything written before them)', () => {
+  it.each(['phase3-export.studypack.json', 'phase4a-export.studypack.json'])('%s: no tabs, no pages, the usual tab bar, and the export stays free of both', async (name) => {
+    expect(JSON.parse(fixture(name)).pages).toBeUndefined()
+    expect(JSON.parse(fixture(name)).manifest.tabs).toBeUndefined()
+    const r = importPackText(fixture(name))
+    expect(r.issues.filter((i) => i.severity === 'error')).toEqual([])
+    const p = await getPack(r.summary.manifest.id)
+    expect(p.pages).toBeUndefined()
+    expect(p.manifest.tabs).toBeUndefined()
+    const shown = packTabs(p).map((t) => t.id)
+    expect(shown.slice(0, 3)).toEqual(['learn', 'practise', 'review'])
+    expect(shown[shown.length - 1]).toBe('notes')
+    expect(shown.includes('interview')).toBe(p.manifest.goal === 'interview' && p.items.some((i) => i.type === 'explain' || i.type === 'diagnose')) // the old rule
+    expect(allTabs(p).map((t) => t.id)).toEqual(['learn', 'practise', 'review', 'interview', 'reference', 'notes', 'sandbox'])
+    const out = JSON.parse(serializePack(loadPack(p.manifest.id)))
+    expect(Object.keys(out)).not.toContain('pages')
+    expect(out.manifest.tabs).toBeUndefined()
+    expect(r.issues.filter((i) => /page|tab/i.test(i.where))).toEqual([])
+  })
+
+  it('an outline written before tabs validates exactly as before: no tabs field', () => {
+    const r = validateOutline({ title: 'T', modules: [{ title: 'A', lessons: [{ title: 'L' }], itemPlan: { recall: 3 } }], instruments: [], customSpecs: [] })
+    expect(r.ok).not.toBeNull()
+    expect(Object.keys(r.ok!)).not.toContain('tabs')
+    expect(r.issues).toEqual([])
   })
 })

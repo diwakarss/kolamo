@@ -159,6 +159,7 @@ export function Brief(props: { brief: PackBrief; onChange: (p: Partial<PackBrief
             </button>
           ))}
         </div>
+        <div className="t-small t-muted" style={{ marginTop: 6 }}>Numbers are a guide. The plan may use fewer lessons or items, or add pages of its own, when the subject needs it.</div>
 
         <div className="st-grid2" style={{ marginTop: 'var(--s-5)' }}>
           <Field label="Deadline" optional hint="An interview or exam date. It does not change the pack; it is kept with the brief.">

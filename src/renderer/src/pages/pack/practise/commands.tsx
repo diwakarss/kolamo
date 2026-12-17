@@ -1,5 +1,6 @@
 import { ClipboardList, Mic, RotateCcw, Zap } from 'lucide-react'
 import type { Pack } from '../../../../../shared/pack'
+import { hasTab } from '../../../../../shared/tabs'
 import { useCommands } from '../../../lib/commands'
 import { navigate, paths } from '../../../lib/router'
 
@@ -25,11 +26,13 @@ export function requestPractiseStart(kind: 'quick' | 'weak' | 'open'): void {
  */
 export function usePackPractiseCommands(pack: Pack | undefined): void {
   const id = pack?.manifest.id ?? ''
-  const hasItems = !!pack && pack.items.length > 0
+  const hasItems = !!pack && hasTab(pack, 'practise')
+  const hasReview = !!pack && hasTab(pack, 'review')
+  const hasInterview = !!pack && hasTab(pack, 'interview')
   const title = pack?.manifest.title ?? ''
   useCommands(
     () => !pack ? [] : [
-      {
+      ...(hasReview ? [{
         id: `pp:review:${id}`, title: 'Start spaced review', subtitle: pack.manifest.title, group: 'Actions', icon: <RotateCcw size={15} />, shortcut: 'g r', keywords: 'due flashcards session',
         run: () => {
           try {
@@ -40,8 +43,8 @@ export function usePackPractiseCommands(pack: Pack | undefined): void {
           navigate(paths.pack(id, 'review'))
           window.dispatchEvent(new CustomEvent(START_EVENT))
         }
-      },
-      { id: `pp:interview:${id}`, title: 'Start a mock interview', subtitle: pack.manifest.title, group: 'Actions', icon: <Mic size={15} />, keywords: 'practice persona questions', run: () => navigate(paths.pack(id, 'interview')) },
+      }] : []),
+      ...(hasInterview ? [{ id: `pp:interview:${id}`, title: 'Start a mock interview', subtitle: pack.manifest.title, group: 'Actions', icon: <Mic size={15} />, keywords: 'practice persona questions', run: () => navigate(paths.pack(id, 'interview')) }] : []),
       ...(hasItems
         ? [
             { id: `pp:quick:${id}`, title: '10 quick questions', subtitle: pack.manifest.title, group: 'Actions', icon: <Zap size={15} />, keywords: 'practise quick set', run: () => { requestPractiseStart('quick'); navigate(paths.pack(id, 'practise')) } },
@@ -49,6 +52,6 @@ export function usePackPractiseCommands(pack: Pack | undefined): void {
           ]
         : [])
     ],
-    [id, hasItems, title]
+    [id, hasItems, hasReview, hasInterview, title]
   )
 }

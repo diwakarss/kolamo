@@ -5,9 +5,10 @@ import { existsSync, readdirSync, rmSync, readFileSync, statSync, writeFileSync 
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import type {
-  CheatEntry, CustomInstrument, InstrumentId, InstrumentUse, Pack, PackGoal, PackItem, PackLesson, PackManifest, PackModule, PackSummary, ItemType, ValidationIssue
+  CheatEntry, CustomInstrument, InstrumentId, InstrumentUse, Pack, PackGoal, PackItem, PackLesson, PackManifest, PackModule, PackPage, PackSummary, PackTabDef, ItemType, ValidationIssue
 } from '../../shared/pack'
 import { isCustomInstrumentId, isInstrumentId } from '../../shared/instruments'
+import { cleanTabs } from '../../shared/tabs'
 import { capHistory, versionOf } from '../../shared/customTools'
 import { PACK_SCHEMA_VERSION } from '../../shared/pack'
 import {
@@ -15,7 +16,7 @@ import {
   scratchFile, verifiedFile, writeJsonAtomic
 } from './paths'
 import { buildLegacySqlPack, LEGACY_PACK_ID } from './legacySqlPack'
-import { instrumentUsage, slugify, validateCheatsheet, validateCustomInstrument, validateItems, validateLessons, validatePackData } from './validate'
+import { instrumentUsage, slugify, validateCheatsheet, validateCustomInstrument, validateItems, validateLessons, validatePackData, validatePages } from './validate'
 import { loadProgress, summarize } from './progress'
 
 export const READONLY_MESSAGE = 'Built-in packs are read-only. Duplicate the pack to edit it.'
@@ -33,12 +34,14 @@ function readPackDir(dir: string): Pack | null {
   if (!Array.isArray(manifest.capabilities)) manifest.capabilities = []
   // Packs written before instruments existed have neither field: load them with defaults.
   if (!Array.isArray(manifest.instruments)) manifest.instruments = []
+  const pages = arr<PackPage>('pages.json')
   return {
     manifest,
     lessons: arr<PackLesson>('lessons.json'),
     items: arr<PackItem>('items.json'),
     cheatsheet: arr<CheatEntry>('cheatsheet.json'),
-    customInstruments: arr<CustomInstrument>('widgets.json')
+    customInstruments: arr<CustomInstrument>('widgets.json'),
+    ...(pages.length ? { pages } : {})
   }
 }
 
@@ -153,6 +156,7 @@ export function writePack(pack: Pack): Pack {
   writeJsonAtomic(join(dir, 'items.json'), next.items)
   writeJsonAtomic(join(dir, 'cheatsheet.json'), next.cheatsheet)
   if (next.customInstruments.length > 0 || existsSync(join(dir, 'widgets.json'))) writeJsonAtomic(join(dir, 'widgets.json'), next.customInstruments)
+  if (next.pages?.length || existsSync(join(dir, 'pages.json'))) writeJsonAtomic(join(dir, 'pages.json'), next.pages ?? [])
   writeJsonAtomic(join(dir, 'pack.json'), next.manifest)
   return next
 }
@@ -235,6 +239,7 @@ export async function validatePack(packId: string): Promise<ValidationIssue[]> {
 export function serializePack(pack: Pack): string {
   const out: Record<string, unknown> = { manifest: pack.manifest, lessons: pack.lessons, items: pack.items, cheatsheet: pack.cheatsheet }
   if (pack.customInstruments?.length) out.customInstruments = pack.customInstruments
+  if (pack.pages?.length) out.pages = pack.pages
   return JSON.stringify(out, null, 2)
 }
 
@@ -302,7 +307,9 @@ export function parseImportedPack(text: string): { pack: Pack; issues: Validatio
   const lessonIds = l.ok.map((x) => x.id)
   const it = validateItems(r.items ?? [], moduleIds, lessonIds, 'items', { allowSql: capabilities.includes('sql'), customIds: seenCustom })
   const c = validateCheatsheet(r.cheatsheet ?? [], 'cheatsheet')
-  issues.push(...l.issues, ...it.issues, ...c.issues)
+  const pg = validatePages((r as { pages?: unknown }).pages ?? [], 'pages')
+  const tabs = cleanTabs(m.tabs, pg.ok.map((p) => p.id))
+  issues.push(...l.issues, ...it.issues, ...c.issues, ...pg.issues)
 
   const now = new Date().toISOString()
   const pack: Pack = {
@@ -322,12 +329,14 @@ export function parseImportedPack(text: string): { pack: Pack; issues: Validatio
       updatedAt: typeof m.updatedAt === 'string' ? m.updatedAt : now,
       version: typeof m.version === 'number' ? m.version : 1,
       ...(m.brief ? { brief: m.brief } : {}),
-      modules
+      modules,
+      ...(tabs ? { tabs } : {})
     },
     lessons: l.ok,
     items: it.ok,
     cheatsheet: c.ok,
-    customInstruments
+    customInstruments,
+    ...(pg.ok.length ? { pages: pg.ok } : {})
   }
   for (const id of ensureInstrumentsListed(pack)) issues.push({ severity: 'warning', where: 'manifest.instruments', message: `The pack uses the "${id}" instrument without listing it; it was added.` })
   issues.push(...validatePackData(pack).filter((i) => i.severity === 'warning'))
@@ -338,7 +347,7 @@ export function parseImportedPack(text: string): { pack: Pack; issues: Validatio
 function importBlockers(pack: Pack, issues: ValidationIssue[]): string[] {
   const out = issues.filter((i) => i.severity === 'error' && i.where === 'manifest').map((i) => i.message)
   if (pack.manifest.modules.length === 0) out.push('the pack has no modules')
-  else if (pack.lessons.length === 0 && pack.items.length === 0) out.push('the pack has no lessons or practice items')
+  else if (pack.lessons.length === 0 && pack.items.length === 0 && !pack.pages?.length) out.push('the pack has no lessons or practice items')
   return [...new Set(out)]
 }
 
@@ -539,6 +548,18 @@ export async function saveCheatsheet(packId: string, entries: CheatEntry[]): Pro
     const { ok, issues } = validateCheatsheet(entries, 'cheatsheet')
     failOn(issues)
     pack.cheatsheet = ok
+  })
+}
+
+export async function saveTabs(packId: string, tabs: PackTabDef[], pages: PackPage[]): Promise<Pack> {
+  return editable(packId, (pack) => {
+    const { ok, issues } = validatePages(pages, 'pages')
+    failOn(issues)
+    if (ok.length) pack.pages = ok
+    else delete pack.pages
+    const clean = cleanTabs(tabs, ok.map((p) => p.id))
+    if (clean) pack.manifest.tabs = clean
+    else delete pack.manifest.tabs
   })
 }
 

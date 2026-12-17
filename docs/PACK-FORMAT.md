@@ -10,7 +10,8 @@ The TypeScript source of truth is [`src/shared/pack.ts`](../src/shared/pack.ts);
   "lessons":  [ /* PackLesson[] */ ],
   "items":    [ /* PackItem[] */ ],
   "cheatsheet": [ /* CheatEntry[] */ ],
-  "customInstruments": [ /* CustomInstrument[], optional */ ]
+  "customInstruments": [ /* CustomInstrument[], optional */ ],
+  "pages": [ /* PackPage[], optional */ ]
 }
 ```
 
@@ -40,6 +41,7 @@ A pack file never contains progress, private notes, stories, interview history, 
 | `version` | number | Bumped by the app on every edit. |
 | `brief` | object, optional | The Pack Studio brief the pack was generated from. |
 | `modules` | `{ id, title, summary, order }[]` | Ordered, `order` strictly ascending. Every lesson and item points at one. |
+| `tabs` | `{ id, label?, hidden? }[]` | Optional. Order, names and visibility of the pack's tabs. See "tabs and pages". Absent = the usual order. |
 
 ## lessons
 
@@ -115,9 +117,31 @@ Optional. A pack can carry its own tools: `{ "id": "custom:my-tool", "title", "d
 ```
 `example` is optional. Entries are grouped by `section` and searchable.
 
+## tabs and pages
+
+Every pack has its own tab bar. A tab shows only when the pack has something for it and the pack has not hidden it. After **Overview** (always first) the usual order is Learn, Practise, Review, Interview, Reference, the pack's pages, Notes, Sandbox; Edit appears last while the editor is open.
+
+| Tab | Shows when |
+|---|---|
+| `learn` | the pack has lessons |
+| `practise`, `review` | the pack has items |
+| `interview` | the pack has `explain` or `diagnose` items and either `goal` is `interview` or the pack lists `interview` in `manifest.tabs` |
+| `reference` | the cheat sheet has entries, or the pack has the `sql` capability |
+| `sandbox` | the pack has the `sql` capability |
+| `notes` | always |
+| `page:<id>` | the pack has a page with that id |
+
+`manifest.tabs` is optional. Each entry is `{ "id": "learn", "label": "Method", "hidden": true }`: `id` is one of `learn`, `practise`, `review`, `interview`, `reference`, `notes`, `sandbox` or `page:<pageId>`; `label` renames a section (at most 24 characters; ignored for pages, which are named by their title); `hidden` switches the tab off. Listed tabs come first, in the order listed; a tab that is not listed sits after its usual neighbour. Duplicates (the first wins), unknown ids and `page:` ids with no page are dropped on import and on save. A pack that lists a section can still not show it when it has nothing for it.
+
+`pages` is optional: `{ "id": "recipes", "title": "Recipes", "bodyMd": "..." }`. A page is Markdown that is neither a lesson nor an exercise (recipes, a timeline, a formulary, a checklist). `id` is a slug unique in the pack, `title` is the tab's name (at most 24 characters), `bodyMd` is Markdown (mermaid fences work). A page opens at `#/pack/<packId>/page/<id>`. A pack may have no lessons, no items or no cheat sheet; one made only of pages imports. On disk pages are `pages.json` (written only when the pack has pages); older packs have neither field and keep working.
+
+```json
+"tabs": [{ "id": "page:recipes" }, { "id": "learn", "label": "Method" }, { "id": "review", "hidden": true }]
+```
+
 ## What the app checks on import
 
-Errors stop the import: broken JSON, missing manifest, a newer `schema`, an invalid id, a lesson or item pointing at a module or lesson that does not exist, duplicate ids, an `mcq` with no valid correct answer, fewer than 3 `sequence` steps, a `sql` item without the `sql` capability. Warnings do not stop it: empty description, very short lessons, lessons without sources, modules with no lessons or items, two items with the same prompt. You can re-run the check any time from **Edit, Validate pack**.
+Errors stop the import: broken JSON, missing manifest, a newer `schema`, an invalid id, a lesson or item pointing at a module or lesson that does not exist, duplicate ids, an `mcq` with no valid correct answer, fewer than 3 `sequence` steps, a `sql` item without the `sql` capability. A page without a title is dropped with an error message (the rest of the pack still imports). Warnings do not stop it: empty description, very short lessons, lessons without sources, modules with no lessons or items (only when the pack has some lessons or items elsewhere), empty pages, tabs that point at nothing, two items with the same prompt. You can re-run the check any time from **Edit, Validate pack**.
 
 ## A minimal valid pack
 
@@ -144,6 +168,6 @@ It imports cleanly (a short lesson body only produces a warning).
 
 ## Built-in packs and where they come from
 
-- `resources/packs/ai-devtools-support/` ships with the app (same four files: `pack.json`, `lessons.json`, `items.json`, `cheatsheet.json`). It is generated from `content-build/` by `node scripts/merge-content.mjs`; edit the sources there, not the merged files.
+- `resources/packs/ai-devtools-support/` ships with the app (same four files: `pack.json`, `lessons.json`, `items.json`, `cheatsheet.json`; `pages.json` and `widgets.json` when the pack has pages or tools). It is generated from `content-build/` by `node scripts/merge-content.mjs`; edit the sources there, not the merged files.
 - The `sql-server` pack is built in code from the original SQL corpus (`src/main/corpus/`) by `src/main/study/legacySqlPack.ts`.
 - Built-in packs are read-only. **Duplicate** one to get an editable copy.

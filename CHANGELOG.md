@@ -2,6 +2,13 @@
 
 The project was built in four phases. Dates are not recorded per phase; the order is. `git log --oneline` has the detail.
 
+## Every pack has its own tabs
+
+- The tab bar is no longer fixed: a tab shows only when the pack has something for it (lessons, practice, a reference sheet, spoken questions), and a pack can reorder, rename or hide tabs and add pages of its own (recipes, a timeline, a checklist), each with its own tab and route (`#/pack/<id>/page/<pageId>`). `src/shared/tabs.ts` decides; `manifest.tabs` and `pages.json` store it; `saveTabs` is the new `StudyApi` method. Older packs, exports and outlines without the fields behave as before.
+- Pack Studio: the outline may choose its tabs and pages, so a pack can have no lessons, no practice or no reference sheet; size and item mix are a guide, not a quota. Without outline `tabs` the pipeline is unchanged.
+- Import and export carry `pages` and `manifest.tabs`; junk is cleaned. A pack made only of pages imports.
+- Tests: `test/tabs.test.ts`, plus cases in the pack store, validation, compatibility and contract parity tests. Docs: PACK-FORMAT, PRODUCT, CONTRACTS.
+
 ## Calmer design, and the app remembers where you left off
 
 - **Where you left off** (`lib/place.ts`, localStorage): every pack and every tab reopens on its last screen at the same scroll position, also after a restart. Practise keeps its filters, sort and search; a running set or review continues at the same question; answers typed but not submitted are kept as drafts; Reference and Notes keep their view. Clicking the tab you are on goes to its front page.
@@ -11,6 +18,7 @@ The project was built in four phases. Dates are not recorded per phase; the orde
 - New colours: slate and chalk with turmeric as the only accent; boxes, badges, icon tiles and capitals removed where they carried nothing. `--accent` is for text and lines, `--accent-fill` with `--on-accent` for filled controls.
 - Minutes studied today are whole numbers.
 - The pack preview in Pack Studio and the editor has its own styles.
+- Reference in SQL packs has its drawings back (table schema, joins, query order, window functions) and the interview talk-track.
 - README pictures come from `scripts/screenshots-readme.cjs`.
 - `test/place.test.ts`, `scripts/verify-left-off.cjs` (real app, including a restart).
 

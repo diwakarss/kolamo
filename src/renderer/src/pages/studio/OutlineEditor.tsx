@@ -1,14 +1,15 @@
-import { Plus, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, FilePlus2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import type { InstrumentInfo, InstrumentUse, OutlineCustomSpec, OutlineModule, PackOutline } from '../../../../shared/pack'
+import type { InstrumentInfo, InstrumentUse, OutlineCustomSpec, OutlineModule, OutlineTab, PackBrief, PackOutline, PackSectionId } from '../../../../shared/pack'
 import { INSTRUMENT_INFO, isCustomInstrumentId, isNativeInstrumentId } from '../../../../shared/instruments'
+import { MAX_PAGES, MAX_TAB_LABEL, SECTION_LABEL, isPageTab } from '../../../../shared/tabs'
 import { CatalogModal } from '../../instruments/CatalogModal'
 import { instrumentIconName, instrumentTitle } from '../../instruments/meta'
 import '../../instruments/index'
 import { PackIcon } from '../../lib/icons'
 import { Badge, Button, Card, Field, IconButton, Input, Select, Textarea, Tree, cx, type TreeNode } from '../../ui'
 import { ToolIdeaChips, ToolLimitsNote, type ToolIdea } from './ToolIdeas'
-import { ACCENTS, ICON_CHOICES, ITEM_TYPES, MIN_PER_ITEM, estimateCalls, estimateTime, NumberStepper, PackCardPreview, fmtHours, uid, type GenItemType } from './common'
+import { ACCENTS, ICON_CHOICES, ITEM_TYPES, MIN_PER_ITEM, estimateCalls, estimateTime, NumberStepper, PackCardPreview, fmtHours, plural, uid, uniqueId, type GenItemType } from './common'
 
 type Plan = OutlineModule['itemPlan']
 type NData = { kind: 'module'; summary: string; plan: Plan } | { kind: 'lesson'; summary: string; minutes: number }
@@ -40,6 +41,40 @@ function toModules(nodes: N[]): OutlineModule[] {
   })
 }
 
+const withLessons = (mods: OutlineModule[]): boolean => mods.some((m) => m.lessons.length > 0)
+const withItems = (mods: OutlineModule[]): boolean => mods.some((m) => planTotal(m.itemPlan) > 0)
+const withOpenQuestions = (mods: OutlineModule[]): boolean => mods.some((m) => (m.itemPlan.explain ?? 0) + (m.itemPlan.diagnose ?? 0) > 0)
+
+/** The tabs an outline without a tab list stands for. */
+export function defaultOutlineTabs(mods: OutlineModule[], goal: PackBrief['goal']): OutlineTab[] {
+  const sec = (id: PackSectionId): OutlineTab => ({ id, label: SECTION_LABEL[id] })
+  return [...(withLessons(mods) ? [sec('learn')] : []), ...(withItems(mods) ? [sec('practise')] : []), ...(goal === 'interview' && withOpenQuestions(mods) ? [sec('interview')] : []), sec('reference')]
+}
+
+/** Keeps Learn and Practise in step with the modules: they are there when there are lessons or practice, and not otherwise. */
+function syncTabs(tabs: OutlineTab[] | undefined, mods: OutlineModule[]): OutlineTab[] | undefined {
+  if (!tabs) return tabs
+  let out = tabs.filter((t) => (t.id !== 'learn' || withLessons(mods)) && (t.id !== 'practise' || withItems(mods)))
+  if (withLessons(mods) && !out.some((t) => t.id === 'learn')) out = [{ id: 'learn', label: SECTION_LABEL.learn }, ...out]
+  if (withItems(mods) && !out.some((t) => t.id === 'practise')) {
+    const at = out.findIndex((t) => t.id === 'learn') + 1
+    out = [...out.slice(0, at), { id: 'practise', label: SECTION_LABEL.practise }, ...out.slice(at)]
+  }
+  return out
+}
+
+/** Gives each page of an outline an id from its name, unless the model already gave it a real one. Called as the outline is handed to generate. */
+export function finalizeOutline(o: PackOutline): PackOutline {
+  if (!o.tabs) return o
+  const taken = new Set(o.tabs.filter((t) => isPageTab(t.id) && !/^page:page(-\d+)?$/.test(t.id)).map((t) => t.id.slice(5)))
+  return { ...o, tabs: o.tabs.map((t) => {
+    if (!isPageTab(t.id) || !/^page:page(-\d+)?$/.test(t.id)) return t
+    const id = uniqueId(t.label.trim() || 'page', taken)
+    taken.add(id)
+    return { ...t, id: `page:${id}` }
+  }) }
+}
+
 export interface OutlineTotals { modules: number; lessons: number; items: number; byType: Record<GenItemType, number>; byInstrument: Record<string, number>; hours: number }
 export function outlineTotals(modules: OutlineModule[]): OutlineTotals {
   const byType: Record<GenItemType, number> = { recall: 0, mcq: 0, explain: 0, diagnose: 0, sequence: 0 }
@@ -62,23 +97,27 @@ export function outlineProblems(o: PackOutline): string[] {
   if (o.modules.length === 0) out.push('Add at least one module.')
   for (const c of o.customSpecs ?? []) if (!c.title.trim() || !c.spec.trim()) out.push('Every custom tool needs a name and a description of what it does.')
   for (const m of o.modules) {
-    if (m.lessons.length === 0) out.push(`Module "${m.title}" has no lessons.`)
+    if (m.lessons.length === 0 && planTotal(m.itemPlan) === 0) out.push(`Module "${m.title}" has no lessons and no practice.`)
     if (m.lessons.some((l) => !l.title.trim())) out.push(`A lesson in "${m.title}" has no title.`)
   }
+  for (const t of o.tabs ?? []) if (isPageTab(t.id) && (!t.label.trim() || !t.summary?.trim())) { out.push('Every page needs a name and a description of what it holds.'); break }
   return out
 }
 
-export function OutlineEditor(props: { outline: PackOutline; onChange: (o: PackOutline) => void }): JSX.Element {
-  const { outline, onChange } = props
+export function OutlineEditor(props: { outline: PackOutline; goal?: PackBrief['goal']; onChange: (o: PackOutline) => void }): JSX.Element {
+  const { goal = 'general', onChange } = props
+  const outline = props.outline
   const [tree, setTree] = useState<N[]>(() => toTree(outline))
   const [sel, setSel] = useState<string | null>(() => outline.modules[0]?.id ?? null)
 
   const emit = (next: N[]): void => {
     setTree(next)
-    onChange({ ...outline, modules: toModules(next) })
+    const modules = toModules(next)
+    onChange({ ...outline, modules, ...(outline.tabs ? { tabs: syncTabs(outline.tabs, modules) } : {}) })
   }
   const totals = useMemo(() => outlineTotals(toModules(tree)), [tree])
-  const est = useMemo(() => estimateTime(estimateCalls(toModules(tree).map((m) => ({ lessons: m.lessons.length, items: Object.values(m.itemPlan).reduce<number>((a, b) => a + (b ?? 0), 0) })))), [tree])
+  const tabs = outline.tabs ?? defaultOutlineTabs(toModules(tree), goal)
+  const est = useMemo(() => estimateTime(estimateCalls(toModules(tree).map((m) => ({ lessons: m.lessons.length, items: Object.values(m.itemPlan).reduce<number>((a, b) => a + (b ?? 0), 0) })), false, { reference: tabs.some((t) => t.id === 'reference'), pages: tabs.filter((t) => isPageTab(t.id)).length })), [tree, outline.tabs]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const find = (nodes: N[], id: string | null): { node: N; parent: N | null } | null => {
     if (!id) return null
@@ -95,6 +134,12 @@ export function OutlineEditor(props: { outline: PackOutline; onChange: (o: PackO
   const patchData = (id: string, p: Partial<Extract<NData, { kind: 'module' }>> | Partial<Extract<NData, { kind: 'lesson' }>>): void =>
     emit(mapNode(tree, id, (n) => ({ ...n, data: { ...(n.data as NData), ...p } as NData })))
 
+  const setTabs = (next: OutlineTab[]): void => onChange({ ...outline, modules: toModules(tree), tabs: next })
+  const moveTab = (i: number, d: number): void => {
+    const n = [...tabs]
+    ;[n[i], n[i + d]] = [n[i + d], n[i]]
+    setTabs(n)
+  }
   const modCount = tree.length
   const setMeta = (p: Partial<PackOutline>): void => onChange({ ...outline, ...p, modules: toModules(tree) })
 
@@ -113,7 +158,8 @@ export function OutlineEditor(props: { outline: PackOutline; onChange: (o: PackO
         })
       : tree
     if (nextTree !== tree) setTree(nextTree)
-    onChange({ ...outline, modules: toModules(nextTree), instruments: nextInst, customSpecs: nextSpecs })
+    const modules = toModules(nextTree)
+    onChange({ ...outline, modules, ...(outline.tabs ? { tabs: syncTabs(outline.tabs, modules) } : {}), instruments: nextInst, customSpecs: nextSpecs })
   }
   const addNative = (info: InstrumentInfo): void => {
     if (instruments.some((u) => u.id === info.id)) return
@@ -164,7 +210,7 @@ export function OutlineEditor(props: { outline: PackOutline; onChange: (o: PackO
             renderMeta={(n) => {
               const d = n.data
               if (!d) return null
-              if (d.kind === 'module') return <span className="st-meta">{n.children?.length ?? 0} lessons · {planTotal(d.plan)} items</span>
+              if (d.kind === 'module') return <span className="st-meta">{plural(n.children?.length ?? 0, 'lesson')} · {plural(planTotal(d.plan), 'item')}</span>
               return <span className="st-meta">{d.minutes} min</span>
             }}
             emptyLabel="No modules yet."
@@ -183,6 +229,38 @@ export function OutlineEditor(props: { outline: PackOutline; onChange: (o: PackO
           </Card>
         </div>
       </div>
+
+      <section className="st-section" style={{ marginTop: 'var(--s-6)' }} aria-label="Tabs">
+        <header className="st-section-head">
+          <h2 className="t-h2">Tabs</h2>
+          <p className="t-muted">What learners see along the top, in this order. Review and Notes come by themselves.</p>
+        </header>
+        <Card padding="md">
+          <div className="ed-list">
+            {tabs.map((t, i) => {
+              const page = isPageTab(t.id)
+              const fixed = t.id === 'learn' || t.id === 'practise'
+              const set = (p: Partial<OutlineTab>): void => setTabs(tabs.map((x) => (x.id === t.id ? { ...x, ...p } : x)))
+              return (
+                <div key={t.id} className="ed-tabrow is-outline">
+                  <Input aria-label={page ? `Page ${i + 1} name` : `Name of ${SECTION_LABEL[t.id as PackSectionId]}`} maxLength={MAX_TAB_LABEL} value={t.label} invalid={page && !t.label.trim()} placeholder={page ? 'Page name' : SECTION_LABEL[t.id as PackSectionId]} onChange={(e) => set({ label: e.target.value })} />
+                  {page ? <Input aria-label={`What page ${i + 1} holds`} value={t.summary ?? ''} invalid={!(t.summary ?? '').trim()} placeholder="What it holds" onChange={(e) => set({ summary: e.target.value })} /> : <span />}
+                  <div className="ed-slots">
+                    <IconButton icon={<ArrowUp size={14} />} label="Move up" size="sm" disabled={i === 0} onClick={() => moveTab(i, -1)} />
+                    <IconButton icon={<ArrowDown size={14} />} label="Move down" size="sm" disabled={i === tabs.length - 1} onClick={() => moveTab(i, 1)} />
+                    {!fixed ? <IconButton icon={<Trash2 size={14} />} label={`Remove ${t.label || 'tab'}`} size="sm" onClick={() => setTabs(tabs.filter((x) => x.id !== t.id))} /> : <span />}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <div className="u-row" style={{ marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
+            {!tabs.some((t) => t.id === 'interview') && <Button size="sm" icon={<Plus size={14} />} disabled={!withOpenQuestions(toModules(tree))} title={withOpenQuestions(toModules(tree)) ? undefined : 'Needs explain or diagnose questions'} onClick={() => setTabs([...tabs, { id: 'interview', label: SECTION_LABEL.interview }])}>Add interview</Button>}
+            {!tabs.some((t) => t.id === 'reference') && <Button size="sm" icon={<Plus size={14} />} onClick={() => setTabs([...tabs, { id: 'reference', label: SECTION_LABEL.reference }])}>Add reference</Button>}
+            <Button size="sm" icon={<FilePlus2 size={14} />} disabled={tabs.filter((t) => isPageTab(t.id)).length >= MAX_PAGES} onClick={() => setTabs([...tabs, { id: `page:${uniqueId('page', tabs.map((t) => t.id.slice(5)))}`, label: '', summary: '' }])}>Add a page</Button>
+          </div>
+        </Card>
+      </section>
 
       <section className="st-section" style={{ marginTop: 'var(--s-6)' }} aria-label="Tools">
         <header className="st-section-head">

@@ -41,9 +41,10 @@ export const SECONDS_PER_CALL = { low: 40, high: 90 }
 const LESSONS_PER_CALL = 4 // keep in step with MAX_LESSONS_PER_CALL in src/main/studio/prompts.ts
 const ITEMS_PER_CALL = 15 // and MAX_ITEMS_PER_CALL
 
-/** AI calls to write a pack: per module ceil(lessons/4) + ceil(items/15) + 1 (reference sheet); +1 for the outline. */
-export function estimateCalls(modules: { lessons: number; items: number }[], includeOutline = false): number {
-  return (includeOutline ? 1 : 0) + modules.reduce((a, m) => a + Math.ceil(m.lessons / LESSONS_PER_CALL) + Math.ceil(m.items / ITEMS_PER_CALL) + 1, 0)
+/** AI calls to write a pack: per module ceil(lessons/4) + ceil(items/15), +1 for the reference sheet when planned (default), +1 per page, +1 for the outline. */
+export function estimateCalls(modules: { lessons: number; items: number }[], includeOutline = false, plan: { reference?: boolean; pages?: number } = {}): number {
+  const ref = plan.reference ?? true ? 1 : 0
+  return (includeOutline ? 1 : 0) + (plan.pages ?? 0) + modules.reduce((a, m) => a + Math.ceil(m.lessons / LESSONS_PER_CALL) + Math.ceil(m.items / ITEMS_PER_CALL) + ref, 0)
 }
 
 export interface TimeEstimate { calls: number; lowMin: number; highMin: number; label: string }
@@ -128,6 +129,7 @@ export function issueTarget(packId: string, where: string): string {
   if (kind === 'item') return paths.pack(packId, 'edit', 'items', id ?? '')
   if (kind === 'items') return paths.pack(packId, 'edit', 'items')
   if (kind === 'lessons') return paths.pack(packId, 'edit', 'lessons')
+  if (kind === 'page' || kind === 'pages' || kind === 'tabs') return paths.pack(packId, 'edit', 'tabs')
   if (kind === 'cheatsheet' || kind === 'reference') return paths.pack(packId, 'edit', 'reference')
   return paths.pack(packId, 'edit', 'details')
 }
@@ -204,6 +206,7 @@ export function StepIcon({ state }: { state: StudioStep['state'] }): JSX.Element
 
 /** What a failed step means in plain words. */
 export function failedMeaning(label: string): string {
+  if (/^Page:/i.test(label)) return 'This page could not be written, so its tab will not show. You can write the page yourself in the editor (Tabs).'
   if (/^Tool:/i.test(label)) return 'The tool could not be written, so it is not in the pack. The practice for its modules uses standard question types instead; you can add a tool later from the pack with Studio ("Add a tool").'
   if (/item|practice/i.test(label)) return 'This module will be missing its practice items. You can generate them later from the pack (Studio, "More practice").'
   if (/lesson/i.test(label)) return 'This module will have no lessons. You can ask for them later from the pack (Studio, "Add a module on...") or write them in the editor.'

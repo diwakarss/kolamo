@@ -41,6 +41,23 @@ describe('places', () => {
     place.rememberPlace('a', 'overview', '/pack/a')
     expect(place.studyPlace('a')).toBe('/pack/a/learn/l2')
   })
+  it('remembers each page of a pack on its own', () => {
+    place.rememberPlace('a', 'page:recipes', '/pack/a/page/recipes')
+    place.rememberPlace('a', 'page:timeline', '/pack/a/page/timeline')
+    expect(place.tabPlace('a', 'page:recipes')).toBe('/pack/a/page/recipes')
+    expect(place.tabPlace('a', 'page:timeline')).toBe('/pack/a/page/timeline')
+    expect(place.tabPlace('a', 'page:other')).toBe('/pack/a/page/other')
+    expect(place.packPlace('a')).toBe('/pack/a/page/timeline')
+    expect(place.studyPlace('a')).toBe('/pack/a/page/timeline')
+    place.forgetTab('a', 'page:timeline')
+    expect(place.packPlace('a')).toBe('/pack/a')
+    expect(place.tabPlace('a', 'page:recipes')).toBe('/pack/a/page/recipes')
+  })
+  it('names the tab-bar key of a route', () => {
+    expect(place.tabKey({ tab: 'page', subId: 'recipes' })).toBe('page:recipes')
+    expect(place.tabKey({ tab: 'learn', subId: 'l1' })).toBe('learn')
+    expect(place.tabKey({})).toBe('overview')
+  })
   it('survives damaged storage', () => {
     localStorage.setItem('payirchi.places', '{not json')
     expect(place.packPlace('a')).toBe('/pack/a')

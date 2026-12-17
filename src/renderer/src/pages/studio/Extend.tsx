@@ -86,7 +86,7 @@ export function Extend({ packId }: { packId: string }): JSX.Element {
         <span className="pack-row-icon" style={{ ['--pack-accent' as string]: m.accent }}><PackIcon name={m.icon} size={20} /></span>
         <div className="st-packbar-text">
           <div className="st-packbar-title">{m.title}</div>
-          <div className="t-small t-muted">{plural(p.lessons.length, 'lesson')} · {plural(p.items.length, 'item')} · {plural(m.modules.length, 'module')}</div>
+          <div className="t-small t-muted">{[p.lessons.length > 0 && plural(p.lessons.length, 'lesson'), p.items.length > 0 && plural(p.items.length, 'item'), plural(m.modules.length, 'module')].filter(Boolean).join(' · ')}</div>
         </div>
         <a className="st-packbar-link" href={link(paths.pack(packId))}>Open pack <ArrowRight size={13} /></a>
       </Card>
