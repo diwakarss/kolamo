@@ -5,7 +5,7 @@
 const { chromium } = require('playwright-core')
 const fs = require('fs'), path = require('path')
 
-const OUT = process.argv[2] || '/tmp/payirchi-canvas-shots'
+const OUT = process.argv[2] || '/tmp/kolamo-canvas-shots'
 const FILTER = process.argv[3] && !process.argv[3].startsWith('--') ? process.argv[3] : ''
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1] || d
 const [W, H] = arg('size', '1440x900').split('x').map(Number)

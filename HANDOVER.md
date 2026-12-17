@@ -1,4 +1,4 @@
-# HANDOVER: Payirchi on a Windows laptop
+# HANDOVER: Kolamo on a Windows laptop
 
 > **Update 2026-12-16 (Windows 11, SQL Server 2022 Express, SQL login on `localhost:1433`).** `main` is merged into
 > `packs`. Checked on Windows: typecheck, unit tests, build, all 43 steps of `scripts/smoke-electron.cjs` (it uses a fake
@@ -12,7 +12,7 @@ What the product is now: packs (lessons, reference, graded practice) **and tools
 
 ## 1. Update your existing clone and run it (Windows, PowerShell)
 
-You already have a clone of the `sql-server-guide` repository. From inside it:
+You already have a clone of the repository (now `kolamo` on GitHub, `sql-server-guide` before; the old address redirects). From inside it:
 
 ```powershell
 git status                      # commit or stash anything you changed locally first
@@ -30,12 +30,12 @@ Do not use a different folder or a fresh clone to "start clean": your progress i
 
 To try the app without touching your real data, point it at a throwaway profile first:
 ```powershell
-$env:SSG_USERDATA="C:\temp\payirchi-test"; npm run dev
+$env:SSG_USERDATA="C:\temp\kolamo-test"; npm run dev
 ```
 
 Build an installer (unsigned, per-user, no admin prompt):
 ```powershell
-npm run build:win               # -> dist-installers\Payirchi-0.1.0-win-x64.exe
+npm run build:win               # -> dist-installers\Kolamo-0.1.0-win-x64.exe
 ```
 Windows SmartScreen will say "Windows protected your PC": More info, then Run anyway. If you still have the old "SQL Server Guide" installed, uninstall it first or you will have two apps pointing at the same data folder.
 
@@ -62,7 +62,7 @@ Everything is stored in `%APPDATA%\sql-server-guide`: `settings.json`, `progress
 
 **How the old progress carries over.** The first time the `sql-server` pack's progress is read, the app imports the old `progress.json`: every completed exercise becomes an attempted, passed item (full score, scheduled for review tomorrow) and every read lesson is marked read. Ids that no longer exist are ignored. The old file is never modified or deleted. After that the pack uses its own `progress\sql-server.json`; "Reset progress" on the pack clears that file and does not re-import. This is covered by `test/study-userdata.test.ts`. Your PGlite database and AI settings (engine choice, API key, Claude binary path) are untouched; the new settings are stored under a `study` key in the same `settings.json`.
 
-**The folder name is pinned.** Electron derives the data folder from the app name. The package name is `sql-server-guide` and `productName` in `electron-builder.yml` is `Payirchi`; in a packaged build the runtime app name is still `sql-server-guide` (verified on a Linux package), so dev, packaged and old builds all use the same folder. To make that independent of any future change, `src/main/index.ts` sets `userData` explicitly to `<appData>\sql-server-guide` (`src/main/userData.ts`). I did not rename `name`, add `productName` to `package.json`, or change `appId`.
+**The folder name is pinned.** Electron derives the data folder from the app name. The package name is `sql-server-guide` and `productName` in `electron-builder.yml` is `Kolamo`; in a packaged build the runtime app name is still `sql-server-guide` (verified on a Linux package), so dev, packaged and old builds all use the same folder. To make that independent of any future change, `src/main/index.ts` sets `userData` explicitly to `<appData>\sql-server-guide` (`src/main/userData.ts`). I did not rename `name`, add `productName` to `package.json`, or change `appId`.
 
 **If you ever rename the product's identifiers** (`package.json` name, `appId`, the pinned folder), you must migrate first, otherwise the learner appears to lose everything: (1) quit the app; (2) rename or copy `%APPDATA%\sql-server-guide` to the new folder, including `pgdata\`; (3) change `USER_DATA_FOLDER` in `src/main/userData.ts` to the new name; (4) update `test/study-userdata.test.ts`; (5) note that a changed `appId` makes Windows treat the installer as a different app (uninstall the old one). A rename of only the display name (`APP_NAME`, `productName`) moves nothing.
 
@@ -145,7 +145,7 @@ Lesson examples that create `dbo.GetOpenOrders` / `dbo.OrdersByStatus` leave tho
 ## 8. Building the Windows installer
 
 ```powershell
-npm run build:win      # electron-vite build + electron-builder --win --x64 -> dist-installers\Payirchi-0.1.0-win-x64.exe
+npm run build:win      # electron-vite build + electron-builder --win --x64 -> dist-installers\Kolamo-0.1.0-win-x64.exe
 ```
 Config: `electron-builder.yml` (appId `com.diwakar.sql-server-guide`, NSIS one-click per-user, `asar: false`, no publish or auto-update). Verified on Linux with `electron-builder --linux dir`: the package contains `out/main`, `out/preload`, `out/renderer`, `resources/packs/ai-devtools-support`, and does NOT contain `content-build/` or the `out/web` preview. Known pitfalls:
 - **asar is off on purpose**: PGlite reads its WASM/data files from `node_modules` at runtime and `mssql`/`tedious` are loaded from `node_modules`. Do not turn asar on without `asarUnpack` for `@electric-sql/pglite`.

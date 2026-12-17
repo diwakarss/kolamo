@@ -8,7 +8,7 @@ import { navigate, paths } from '../../../lib/router'
 export const START_KEY = 'practise:start' // 'quick' | 'weak' | 'open'
 export const DRILL_KEY = 'practise:drill' // JSON string[] of item ids
 export const REVIEW_AUTOSTART_KEY = 'review:autostart'
-export const START_EVENT = 'payirchi:practise-start'
+export const START_EVENT = 'kolamo:practise-start'
 
 export function requestPractiseStart(kind: 'quick' | 'weak' | 'open'): void {
   try {

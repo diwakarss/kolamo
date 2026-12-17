@@ -3,7 +3,7 @@
 // The legacy SQL sandbox contract stays in ./ipc.ts (window.ssg) and is used only by packs
 // that declare the "sql" capability.
 
-export const APP_NAME = 'Payirchi' // working product name (Tamil: practice / training). Single place to rename.
+export const APP_NAME = 'Kolamo' // product name (from kolam, the dot-and-line pattern in the logo). Single place to rename.
 export const PACK_SCHEMA_VERSION = 1
 
 // ───────────────────────── Pack content ─────────────────────────

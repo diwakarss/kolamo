@@ -1,6 +1,6 @@
-# Payirchi: product specification
+# Kolamo: product specification
 
-Working name **Payirchi** (Tamil: practice, training). One constant, `APP_NAME` in `src/shared/pack.ts`, renames it.
+The name **Kolamo** comes from the kolam, a dot-and-line pattern (earlier working name: Payirchi). One constant, `APP_NAME` in `src/shared/pack.ts`, renames it.
 
 ## What it is
 

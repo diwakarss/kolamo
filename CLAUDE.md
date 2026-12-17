@@ -1,9 +1,9 @@
-# Payirchi: project guide for Claude Code
+# Kolamo: project guide for Claude Code
 
 ## Purpose
 Local-first desktop study app. Everything you learn is a **pack** (modules, lessons, a reference sheet, graded practice items). Packs are built in, imported, written by hand in the editor, or drafted by an AI engine in **Pack Studio**. The learner reads, practises, reviews on a spaced schedule and rehearses with mock interviews. The product spec is `docs/PRODUCT.md`; the pack file format is `docs/PACK-FORMAT.md`.
 
-The repository, `package.json` name and data folder are still `sql-server-guide` because the app began as a T-SQL trainer. That trainer is now the built-in `sql-server` pack (it keeps the PGlite / SQL Server sandbox and the 76 graded SQL items). The display name is `APP_NAME` in `src/shared/pack.ts`.
+The repository is `kolamo`; the `package.json` name, the installer `appId` and the data folder are still `sql-server-guide` because the app began as a T-SQL trainer. That trainer is now the built-in `sql-server` pack (it keeps the PGlite / SQL Server sandbox and the 76 graded SQL items). The display name is `APP_NAME` in `src/shared/pack.ts`. The app was called Payirchi before; the `payirchi.*` localStorage keys keep that prefix on purpose, because changing them would lose where the learner left off and their drafts.
 
 ## Stack
 Electron 33, electron-vite 2, React 18 + TypeScript (strict), CodeMirror 6, `mssql` 11, `@electric-sql/pglite` 0.2.x, mermaid (lazy), react-markdown, vitest 2. `"type": "module"`; the preload is emitted as CommonJS (`out/preload/index.cjs`).

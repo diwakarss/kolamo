@@ -5,7 +5,7 @@ const { chromium } = require('playwright-core')
 const fs = require('fs')
 const path = require('path')
 const BASE = process.env.BASE || 'http://127.0.0.1:5214/'
-const OUT = process.argv[2] || '/tmp/claude-0/s/702491874858/scratchpad/payirchi-shots/custom-tools'
+const OUT = process.argv[2] || '/tmp/claude-0/s/702491874858/scratchpad/kolamo-shots/custom-tools'
 const FILTER = process.argv[3] || ''
 const SECTION = process.env.SECTION || '' // learner,studio,extend,editor (default: all)
 const want = (k) => !SECTION || SECTION.split(',').includes(k)

@@ -3,7 +3,7 @@
 const os = require('os'), fs = require('fs'), path = require('path')
 const { _electron } = require('playwright-core')
 const root = path.join(__dirname, '..')
-const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'payirchi-left-off-'))
+const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'kolamo-left-off-'))
 let failed = 0
 const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : ': ' + extra)) }
 const launch = async () => {

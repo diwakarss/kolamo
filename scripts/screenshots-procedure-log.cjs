@@ -7,7 +7,7 @@
 const { chromium } = require('playwright-core')
 const fs = require('fs'), path = require('path')
 
-const OUT = process.argv[2] || '/tmp/payirchi-procedure-log-shots'
+const OUT = process.argv[2] || '/tmp/kolamo-procedure-log-shots'
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1] || d
 const [W, H] = arg('size', '1440x900').split('x').map(Number)
 const THEMES = arg('themes', 'light,dark').split(',')

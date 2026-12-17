@@ -3,7 +3,7 @@
 //   node scripts/screenshots-code.cjs <out-dir> [filter] [--themes=light,dark] [--sizes=1440x900,1100x700]
 const { chromium } = require('playwright-core')
 const fs = require('fs'), path = require('path')
-const OUT = process.argv[2] || '/tmp/payirchi-code-shots'
+const OUT = process.argv[2] || '/tmp/kolamo-code-shots'
 const FILTER = process.argv[3] && !process.argv[3].startsWith('--') ? process.argv[3] : ''
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1] || d
 const SIZES = arg('sizes', '1440x900,1100x700').split(',').map((s) => s.split('x').map(Number))

@@ -1,7 +1,7 @@
 {
   "name": "sql-server-guide",
   "version": "0.1.0",
-  "description": "Payirchi: a local-first study app. Learn from packs (lessons, reference, graded practice), generate new packs with AI, drill with spaced review and mock interviews.",
+  "description": "Kolamo: a local-first study app. Learn from packs (lessons, reference, graded practice), generate new packs with AI, drill with spaced review and mock interviews.",
   "main": "./out/main/index.js",
   "author": "Diwakar",
   "license": "MIT",

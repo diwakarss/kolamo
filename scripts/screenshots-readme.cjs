@@ -3,7 +3,7 @@
 const os = require('os'), fs = require('fs'), path = require('path')
 const { _electron } = require('playwright-core')
 const root = path.join(__dirname, '..'), out = path.join(root, 'docs', 'screenshots')
-const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'payirchi-readme-'))
+const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'kolamo-readme-'))
 ;(async () => {
   fs.mkdirSync(out, { recursive: true })
   const app = await _electron.launch({ args: ['.'], cwd: root, env: { ...process.env, SSG_USERDATA: prof, STUDY_FAKE_LLM: '1' }, timeout: 60000 })

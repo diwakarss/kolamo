@@ -149,7 +149,7 @@ if (!gotLock) {
     }
   })
   void app.whenReady().then(() => {
-    if (process.platform === 'win32') app.setAppUserModelId('com.payirchi.app')
+    if (process.platform === 'win32') app.setAppUserModelId('com.kolamo.app')
     // Deny every browser permission except the few the top-level app page needs; a tool's sealed frame gets none.
     session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => callback(permissionAllowed(permission, details.isMainFrame)))
     session.defaultSession.setPermissionCheckHandler((_wc, permission, _origin, details) => permissionAllowed(permission, details.isMainFrame))

@@ -1,10 +1,10 @@
-# Payirchi
+# Kolamo
 
 A local-first desktop study app. Everything you want to learn is a **pack**: lessons to read, a reference sheet, and practice items that are graded. A pack can also carry its own **tools**: a drawing board for dot-grid patterns, a code editor that runs Python and JavaScript offline, a recipe with a scaler and timers, a photo practice log, a number box with tolerance, or a small tool an AI wrote for that pack alone. You can write packs by hand, import one someone shared, or describe what you want to learn and let **Pack Studio** draft one with an AI engine (tools included). Then you learn, practise, review on a spaced schedule and rehearse with mock interviews.
 
-"Payirchi" is Tamil for practice or training. The name lives in one constant (`APP_NAME` in `src/shared/pack.ts`).
+Kolamo takes its name from the kolam, the dot-and-line pattern drawn at South Indian doorsteps: the logo and the progress lines are built from the same dots. The app was called Payirchi before. The name lives in one constant (`APP_NAME` in `src/shared/pack.ts`).
 
-The repository and the on-disk data folder are still called `sql-server-guide`: the app began as a T-SQL trainer and that trainer is now the built-in **SQL Server for support engineers** pack. See "Your data" below before renaming anything.
+The on-disk data folder is still called `sql-server-guide`: the app began as a T-SQL trainer and that trainer is now the built-in **SQL Server for support engineers** pack. See "Your data" below before renaming anything.
 
 ![The Library: continue the last lesson, then one line per pack](docs/screenshots/library.png)
 

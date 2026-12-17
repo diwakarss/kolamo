@@ -19,7 +19,7 @@ async function init(base: string): Promise<void> {
   send({ t: 'progress', stage: 'Preparing the test runner', frac: 0.9 })
   // Offline guard: no package can be installed and nothing is fetched after start-up.
   pyodide.runPython(PY_HARNESS)
-  const fn = pyodide.globals.get('__payirchi_run')
+  const fn = pyodide.globals.get('__kolamo_run')
   runCase = (json: string) => String(fn(json))
   send({ t: 'ready', ms: Math.round(performance.now() - t0) })
 }

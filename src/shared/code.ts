@@ -4,7 +4,7 @@
 // TRUST MODEL (read this before changing anything): the learner's code runs in the RENDERER (a Web Worker for JavaScript,
 // Pyodide in a Web Worker for Python), never in the main process and never with Node access. The renderer then sends
 // `{ source, results }` and main computes the score. Main cannot re-run the code, so it trusts the pass/fail flags the
-// renderer reports. That is acceptable here: Payirchi is a local, single-user study app, the only person who could forge a
+// renderer reports. That is acceptable here: Kolamo is a local, single-user study app, the only person who could forge a
 // result is the learner on their own machine, and the only thing they would cheat is their own progress record. What main
 // DOES enforce: the score is passed / (all tests in the item config), a missing result counts as failed, result names
 // must match the config exactly, and malformed or oversized submissions are rejected. Do not use this instrument for

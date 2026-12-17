@@ -1,4 +1,4 @@
-/* Payirchi UI components. All classes are prefixed ui- (components) or u-/page (layout utilities). */
+/* Kolamo UI components. All classes are prefixed ui- (components) or u-/page (layout utilities). */
 
 /* ───────── layout + text utilities ───────── */
 .page { width: 100%; max-width: var(--read-w); margin: 0 auto; padding: var(--s-7) var(--s-6) var(--s-8); }

@@ -16,6 +16,7 @@ export const tabKey = (r: { tab?: PackTab; subId?: string }): TabKey => (r.tab =
 interface PackPlace { last?: string; at?: number; tabs: Partial<Record<TabKey, string>> }
 type Places = Record<string, PackPlace>
 
+// These keys keep the app's earlier name: changing the prefix would lose the learner's saved places and drafts.
 const PLACES = 'payirchi.places'
 const SCROLL = 'payirchi.scroll'
 const SCROLL_MAX = 300

@@ -2,6 +2,11 @@
 
 The project was built in four phases. Dates are not recorded per phase; the order is. `git log --oneline` has the detail.
 
+## The app is now called Kolamo
+
+- Payirchi is renamed Kolamo in the app, the installers and the docs, and the GitHub repository is `kolamo`. `v1` keeps the original SQL Server Guide.
+- Unchanged on purpose: the data folder, the installer `appId`, the `package.json` name and the `payirchi.*` localStorage keys, so progress, packs, drafts and saved places carry over and a new installer replaces the old app.
+
 ## Every pack has its own tabs
 
 - The tab bar is no longer fixed: a tab shows only when the pack has something for it (lessons, practice, a reference sheet, spoken questions), and a pack can reorder, rename or hide tabs and add pages of its own (recipes, a timeline, a checklist), each with its own tab and route (`#/pack/<id>/page/<pageId>`). `src/shared/tabs.ts` decides; `manifest.tabs` and `pages.json` store it; `saveTabs` is the new `StudyApi` method. Older packs, exports and outlines without the fields behave as before.

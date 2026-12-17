@@ -1,6 +1,6 @@
 # Security: what can go wrong and what stops it
 
-Payirchi is a local app for one person. It reads packs (files) that other people or an AI wrote, and it runs two kinds of programs that come with them: **custom tools** (small web pages inside a pack) and **code exercises** (Python or JavaScript the learner types and runs). This page says, in plain language, what a malicious pack or a badly behaved AI-written tool could and could not do, how that was checked, and what to know before importing a pack from someone you do not know.
+Kolamo is a local app for one person. It reads packs (files) that other people or an AI wrote, and it runs two kinds of programs that come with them: **custom tools** (small web pages inside a pack) and **code exercises** (Python or JavaScript the learner types and runs). This page says, in plain language, what a malicious pack or a badly behaved AI-written tool could and could not do, how that was checked, and what to know before importing a pack from someone you do not know.
 
 Last re-checked after the phase 4 integration (the real Electron app under Xvfb, the web preview in a real Chrome). The checks are scripts you can re-run, listed at the end.
 

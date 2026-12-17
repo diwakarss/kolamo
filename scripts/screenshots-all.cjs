@@ -1,12 +1,12 @@
 // Every screen and state of the whole product, from the web preview, in one run: the phase-3 screens plus every instrument,
 // the practice log, the tool trust panel, Studio's tool steps and the editor's Tools section.
 //   npm i --no-save playwright-core ; npm run build:web
-//   node scripts/screenshots-all.cjs <out-dir>            (default out-dir: /tmp/payirchi-shots-all)
+//   node scripts/screenshots-all.cjs <out-dir>            (default out-dir: /tmp/kolamo-shots-all)
 // Output: <out-dir>/<1440x900|1100x700>/<group>/<theme>-<state>.png   at 1440x900 light + dark and 1100x700 light.
 const { spawnSync } = require('child_process')
 const fs = require('fs'), path = require('path')
 const root = path.resolve(__dirname, '..')
-const OUT = process.argv[2] || '/tmp/payirchi-shots-all'
+const OUT = process.argv[2] || '/tmp/kolamo-shots-all'
 const PORT = 5399
 // serve out/web with python's static server (missing files must be 404, not the index page: the font loader waits on them)
 const { spawn } = require('child_process')

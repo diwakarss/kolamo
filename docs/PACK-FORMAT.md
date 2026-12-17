@@ -1,6 +1,6 @@
 # Pack format (`.studypack.json`)
 
-A pack is the unit of study in Payirchi: lessons, a reference sheet and graded practice items. Packs you export from the app, and packs you write by hand or have a tool generate, are one JSON file with this shape. Import it with **Library, Import**. The app validates it first and tells you what is wrong in plain words.
+A pack is the unit of study in Kolamo: lessons, a reference sheet and graded practice items. Packs you export from the app, and packs you write by hand or have a tool generate, are one JSON file with this shape. Import it with **Library, Import**. The app validates it first and tells you what is wrong in plain words.
 
 The TypeScript source of truth is [`src/shared/pack.ts`](../src/shared/pack.ts); the strict checks are in [`src/main/study/validate.ts`](../src/main/study/validate.ts). This page is the human version.
 

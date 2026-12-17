@@ -14,7 +14,7 @@
 const { _electron } = require('playwright-core')
 const os = require('os'), path = require('path'), fs = require('fs')
 
-const SHOTS = process.argv[2] || path.join(os.tmpdir(), 'payirchi-electron-shots')
+const SHOTS = process.argv[2] || path.join(os.tmpdir(), 'kolamo-electron-shots')
 fs.mkdirSync(SHOTS, { recursive: true })
 for (const f of fs.readdirSync(SHOTS)) if (/\.png$/.test(f)) fs.rmSync(path.join(SHOTS, f))
 const ONLY = process.env.SMOKE_ONLY ? new RegExp(process.env.SMOKE_ONLY, 'i') : null
@@ -25,7 +25,7 @@ const perf = {}
 let smokePack = ''
 
 ;(async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'payirchi-smoke-'))
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kolamo-smoke-'))
   const exe = process.env.SMOKE_EXECUTABLE // a packaged build (electron-builder --dir) instead of the sources
   const t0 = Date.now()
   const app = await _electron.launch({ ...(exe ? { executablePath: exe } : {}), args: exe ? ['--no-sandbox', '--disable-gpu'] : ['.', '--no-sandbox', '--disable-gpu'], cwd: root, env: { ...process.env, SSG_USERDATA: tmp, STUDY_FAKE_LLM: '1' }, timeout: 60000 })
@@ -79,7 +79,7 @@ let smokePack = ''
 
   // ═════════════════════ first run, library, every built-in pack ═════════════════════
   await step('first launch shows onboarding that mentions tools', async () => {
-    await expectText('Welcome to Payirchi')
+    await expectText('Welcome to Kolamo')
     const t = await text()
     if (!/tools/i.test(t)) throw new Error('onboarding does not mention that packs can have their own tools')
     const t1 = Date.now()

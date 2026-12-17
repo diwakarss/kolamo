@@ -4,13 +4,13 @@
 //   xvfb-run -a node scripts/smoke-code-electron.cjs [shots-dir]
 const { _electron } = require('playwright-core')
 const os = require('os'), path = require('path'), fs = require('fs')
-const SHOTS = process.argv[2] || path.join(os.tmpdir(), 'payirchi-code-electron')
+const SHOTS = process.argv[2] || path.join(os.tmpdir(), 'kolamo-code-electron')
 fs.mkdirSync(SHOTS, { recursive: true })
 const root = path.resolve(__dirname, '..')
 const results = []
 
 ;(async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'payirchi-code-smoke-'))
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kolamo-code-smoke-'))
   const app = await _electron.launch({ args: ['.', '--no-sandbox', '--disable-gpu'], cwd: root, env: { ...process.env, SSG_USERDATA: tmp, STUDY_FAKE_LLM: '1' }, timeout: 60000 })
   const win = await app.firstWindow()
   const errors = []

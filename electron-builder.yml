@@ -1,7 +1,7 @@
 # Unsigned installers for personal use. No publish / auto-update section on purpose.
-# appId and the package.json name stay as they were: they decide the install identity and the userData folder (see HANDOVER.md).
+# Kolamo (earlier Payirchi, SQL Server Guide). appId and the package.json name stay as they were: they decide the install identity and the userData folder (see HANDOVER.md).
 appId: com.diwakar.sql-server-guide
-productName: Payirchi
+productName: Kolamo
 directories:
   output: dist-installers
   buildResources: build
@@ -29,13 +29,13 @@ mac:
   target:
     - target: dmg
       arch: [arm64]
-  artifactName: Payirchi-${version}-mac-${arch}.${ext}
+  artifactName: Kolamo-${version}-mac-${arch}.${ext}
 
 win:
   target:
     - target: nsis
       arch: [x64]
-  artifactName: Payirchi-${version}-win-${arch}.${ext}
+  artifactName: Kolamo-${version}-win-${arch}.${ext}
 
 nsis:
   oneClick: true

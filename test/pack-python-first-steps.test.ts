@@ -27,7 +27,7 @@ beforeAll(async () => {
   const { loadPyodide } = await import('pyodide')
   const py = await loadPyodide({ indexURL: resolve(__dirname, '..', 'node_modules', 'pyodide') + '/' })
   py.runPython(PY_HARNESS)
-  const fn = py.globals.get('__payirchi_run') as (s: string) => string
+  const fn = py.globals.get('__kolamo_run') as (s: string) => string
   run = (j) => String(fn(j))
 }, 120_000)
 

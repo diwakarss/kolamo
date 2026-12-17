@@ -1,4 +1,4 @@
-/* Payirchi design tokens. Light and dark via :root[data-theme]; with no data-theme the OS preference applies.
+/* Kolamo design tokens. Light and dark via :root[data-theme]; with no data-theme the OS preference applies.
    Legacy aliases (--panel, --muted, --err ...) at the bottom keep the SQL sandbox styles working. */
 :root {
   /* type */

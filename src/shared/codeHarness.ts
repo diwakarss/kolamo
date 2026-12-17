@@ -1,12 +1,12 @@
 // The Python side of the test protocol, as source text. Used by the Pyodide worker in the app AND by the pack test
 // (Pyodide in Node), so the solutions in a built-in pack are verified by exactly the code the learner's run uses.
-// `__payirchi_run(request_json)` runs one test case and returns a JSON string:
+// `__kolamo_run(request_json)` runs one test case and returns a JSON string:
 //   { stdout, stderr, error: string | null, hasReturn: bool, returned: json }
 // Request: { source, entry: string | null, args: [...], stdin: string, maxOut: number }.
 export const PY_HARNESS = String.raw`
 import sys, io, json, math, traceback, contextlib
 
-def __payirchi_jsonable(v, depth=0):
+def __kolamo_jsonable(v, depth=0):
     if depth > 40:
         return "<too deeply nested>"
     if v is None or isinstance(v, (bool, str)):
@@ -20,11 +20,11 @@ def __payirchi_jsonable(v, depth=0):
             return "inf" if v > 0 else "-inf"
         return v
     if isinstance(v, (list, tuple)):
-        return [__payirchi_jsonable(x, depth + 1) for x in v]
+        return [__kolamo_jsonable(x, depth + 1) for x in v]
     if isinstance(v, dict):
-        return {str(k): __payirchi_jsonable(x, depth + 1) for k, x in v.items()}
+        return {str(k): __kolamo_jsonable(x, depth + 1) for k, x in v.items()}
     if isinstance(v, (set, frozenset)):
-        items = [__payirchi_jsonable(x, depth + 1) for x in v]
+        items = [__kolamo_jsonable(x, depth + 1) for x in v]
         try:
             items.sort()
         except TypeError:
@@ -32,7 +32,7 @@ def __payirchi_jsonable(v, depth=0):
         return items
     return repr(v)
 
-def __payirchi_describe(e, fname):
+def __kolamo_describe(e, fname):
     line = None
     if isinstance(e, SyntaxError) and e.filename == fname:
         line = e.lineno
@@ -49,7 +49,7 @@ def __payirchi_describe(e, fname):
         msg = type(e).__name__ + (": " + text if text else "")
     return msg + (" (line %d)" % line if line else "")
 
-def __payirchi_run(request_json):
+def __kolamo_run(request_json):
     req = json.loads(request_json)
     fname = "<your code>"
     out, err = io.StringIO(), io.StringIO()
@@ -60,7 +60,7 @@ def __payirchi_run(request_json):
         try:
             code = compile(req["source"], fname, "exec")
         except BaseException as e:
-            res["error"] = __payirchi_describe(e, fname)
+            res["error"] = __kolamo_describe(e, fname)
             return json.dumps(res)
         ns = {"__name__": "__submission__" if entry else "__main__", "__builtins__": __builtins__}
         sys.stdin = io.StringIO(req.get("stdin") or "")
@@ -74,11 +74,11 @@ def __payirchi_run(request_json):
                     else:
                         value = fn(*req.get("args", []))
                         res["hasReturn"] = True
-                        res["returned"] = __payirchi_jsonable(value)
+                        res["returned"] = __kolamo_jsonable(value)
         except SystemExit:
             pass
         except BaseException as e:
-            res["error"] = __payirchi_describe(e, fname)
+            res["error"] = __kolamo_describe(e, fname)
     finally:
         sys.stdin = old_stdin
         mx = int(req.get("maxOut", 20000))

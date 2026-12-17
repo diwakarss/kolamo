@@ -19,7 +19,7 @@ export function pyodideDir(): string {
 export function pyodideAssets(): Plugin {
   const dir = pyodideDir()
   return {
-    name: 'payirchi-pyodide-assets',
+    name: 'kolamo-pyodide-assets',
     configureServer(server) {
       server.middlewares.use('/pyodide/', (req, res, next) => {
         const name = decodeURIComponent((req.url ?? '').split('?')[0]).replace(/^\/+/, '')

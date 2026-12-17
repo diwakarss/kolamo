@@ -8,7 +8,7 @@ const { chromium } = require('playwright-core')
 const fs = require('fs'), path = require('path'), os = require('os')
 
 const BASE = process.env.BASE || 'http://127.0.0.1:5212/'
-const SHOTS = process.argv[2] || path.join(os.tmpdir(), 'payirchi-code-verify')
+const SHOTS = process.argv[2] || path.join(os.tmpdir(), 'kolamo-code-verify')
 const CHROME = process.env.CHROME || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined)
 fs.mkdirSync(SHOTS, { recursive: true })
 const results = []
