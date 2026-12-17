@@ -28,6 +28,7 @@
   font-size: var(--fs-base); font-weight: 560; line-height: 1; white-space: nowrap; cursor: pointer;
   transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
+.ui-btn-label { display: inline-flex; align-items: center; gap: inherit; min-width: 0; }
 .ui-btn-sm { height: 28px; padding: 0 10px; font-size: var(--fs-sm); border-radius: var(--r-sm); gap: 6px; }
 .ui-btn-lg { height: 42px; padding: 0 20px; font-size: var(--fs-md); border-radius: var(--r-md); }
 .ui-btn-block { width: 100%; }
@@ -285,16 +286,14 @@
 .ui-md blockquote { margin: 1em 0; padding: 4px 0 4px var(--s-4); border-left: 3px solid var(--pack-accent, var(--accent)); color: var(--text-2); }
 .ui-md hr { border: 0; border-top: 1px solid var(--border); margin: 1.6em 0; }
 .ui-md-inline { font-family: var(--font-mono); font-size: 0.86em; padding: 1px 5px; border-radius: var(--r-xs); background: var(--code-bg); border: 1px solid var(--border); }
-.ui-md table { border-collapse: collapse; margin: 1em 0; font-size: 0.93em; display: block; overflow-x: auto; }
+.ui-md-table { margin: 1em 0; overflow-x: auto; }
+.ui-md table { border-collapse: collapse; width: 100%; font-size: 0.93em; }
 .ui-md th, .ui-md td { padding: 7px 12px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
 .ui-md th { background: var(--surface-2); font-weight: 620; }
 .ui-md img { max-width: 100%; border-radius: var(--r-md); }
-.ui-md.is-prose { font-family: var(--font-serif); font-size: 17px; line-height: var(--lh-prose); }
-.ui-md.is-prose h1, .ui-md.is-prose h2, .ui-md.is-prose h3, .ui-md.is-prose h4 { font-family: var(--font-ui); }
+.ui-md.is-prose { font-size: 16px; line-height: var(--lh-prose); }
 .ui-md.is-prose h2 { font-size: 1.3em; margin-top: 1.7em; }
-.ui-md.is-prose th, .ui-md.is-prose td, .ui-md.is-prose .ui-md-inline { font-family: inherit; }
-.ui-md.is-prose .ui-md-inline { font-family: var(--font-mono); }
-.ui-md.is-prose table { font-family: var(--font-ui); font-size: 14px; }
+.ui-md.is-prose table { font-size: 14px; line-height: 1.5; }
 .ui-mermaid { display: flex; justify-content: center; margin: 1.2em 0; padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); overflow-x: auto; }
 .ui-mermaid svg { max-width: 100%; height: auto; }
 .ui-mermaid.is-loading { color: var(--muted); font-size: var(--fs-sm); font-family: var(--font-ui); min-height: 80px; align-items: center; }

@@ -112,7 +112,7 @@ Built-in packs ship in the app bundle (`resources/packs/<id>/` as the same four 
 ## Design language
 
 - Desktop, minimum 1100 × 700. Left rail navigation (64 px icons + labels on hover or expanded 220 px), content column max 860 px for reading, full width for boards.
-- Typography: Inter for UI, a serif (Source Serif 4 or Georgia fallback) for lesson body at 17 px / 1.65, JetBrains Mono for code. System font fallbacks; no network font loading (bundle or fall back).
+- Typography: Inter everywhere, with the lesson body at 16 px / 1.65; JetBrains Mono for code only. System font fallbacks; no network font loading (bundle or fall back).
 - Colour: neutral greys, one app accent (indigo), and each pack's own accent used only for its card, ring and headings. Light and dark themes via CSS variables on `:root[data-theme]`. Contrast AA.
 - Components (in `src/renderer/src/ui/`): Button, IconButton, Card, Badge, Ring (progress), Bar, Tabs, SegmentedControl, Field/Input/Textarea/Select, Checkbox, Modal, Drawer, Toast, EmptyState, Skeleton, Tooltip, Kbd, Tag, Stepper, Tree (outline editor), CodeBlock, MarkdownView (with mermaid), SourceList.
 - States: every screen has loading (skeleton), empty (what to do next), and error (what happened, how to recover) states. AI-dependent actions show an inline "Connect an AI engine" prompt instead of failing.

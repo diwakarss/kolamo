@@ -54,8 +54,9 @@ const CSS = `
 .jd-tab[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--text)}
 .jd-tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .jd-row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-top:12px}
+.jd-sql code{font:inherit}
 .jd-sql{margin:0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:12.5px;line-height:1.5;overflow-x:auto;flex:1 1 280px}
-.jd-res{border-collapse:collapse;font-family:var(--mono);font-size:13px;min-width:220px}
+.jd-res{border-collapse:collapse;font-size:13px;min-width:220px}
 .jd-res th,.jd-res td{border:1px solid var(--border);padding:4px 12px;text-align:left}
 .jd-res th{background:var(--accent-soft);color:var(--text)}
 .jd-res td.jd-null{color:var(--warn);font-style:italic}
@@ -135,7 +136,7 @@ export default function JoinDiagram({ kind = 'join-inner' }: { kind?: JoinKind }
         width="100%"
         role="img"
         aria-label={`${info.label} join: sample Customers and Orders rows with matching lines`}
-        style={{ display: 'block', maxWidth: '100%', height: 'auto', fontFamily: 'var(--mono)' }}
+        style={{ display: 'block', maxWidth: '100%', height: 'auto' }}
       >
         <title>{`${info.label} join on sample Customers and Orders rows`}</title>
         {/* Customers */}

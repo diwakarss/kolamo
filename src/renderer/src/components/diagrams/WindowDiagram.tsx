@@ -129,7 +129,6 @@ export default function WindowDiagram() {
       y={y}
       textAnchor="middle"
       fontSize="13"
-      fontFamily="var(--mono)"
       fontWeight={emphasis ? 700 : 400}
       fill={v === null ? 'var(--warn)' : emphasis ? 'var(--accent)' : 'var(--text)'}
     >
@@ -145,6 +144,7 @@ export default function WindowDiagram() {
 .wd-tab[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
 .wd-tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wd-row:focus-visible rect.wd-hit{stroke:var(--accent);stroke-width:2.5}
+.wd-sql code{font:inherit}
 .wd-sql{margin:10px 0 0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:12.5px;line-height:1.5;overflow-x:auto}
 `}</style>
       <div className="wd-tabs" role="group" aria-label="Choose a window function">

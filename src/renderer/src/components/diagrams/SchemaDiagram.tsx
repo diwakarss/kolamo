@@ -222,7 +222,7 @@ export default function SchemaDiagram({ onPickTable }: { onPickTable?: (name: st
         width="100%"
         role="group"
         aria-label="Entity-relationship diagram of the seven practice tables"
-        style={{ display: 'block', maxWidth: '100%', height: 'auto', fontFamily: 'var(--mono)' }}
+        style={{ display: 'block', maxWidth: '100%', height: 'auto' }}
       >
         <title>Practice schema: seven tables and their relationships</title>
 

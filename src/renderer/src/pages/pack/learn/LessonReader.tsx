@@ -28,7 +28,7 @@ export function LessonReader({ pack, lesson, prev, next, isRead, readKnown, item
   const toast = useToast()
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
-  const [prog, setProg] = useState(0)
+  const bar = useRef<HTMLDivElement>(null)
   const [busyVerify, setBusyVerify] = useState(false)
   const reachedEnd = useRef(false)
   const elapsed = useRef(0)
@@ -43,7 +43,11 @@ export function LessonReader({ pack, lesson, prev, next, isRead, readKnown, item
     if (!el) return
     const max = el.scrollHeight - el.clientHeight
     const p = max <= 4 ? 1 : Math.min(1, el.scrollTop / max)
-    setProg((old) => (Math.abs(old - p) > 0.004 ? p : old))
+    // Written straight to the DOM: scrolling must not re-render the lesson.
+    if (bar.current) {
+      bar.current.style.setProperty('--p', String(p))
+      bar.current.setAttribute('aria-valuenow', String(Math.round(p * 100)))
+    }
     if (p >= 0.97) reachedEnd.current = true
   }, [])
 
@@ -53,7 +57,7 @@ export function LessonReader({ pack, lesson, prev, next, isRead, readKnown, item
     reachedEnd.current = false
     elapsed.current = 0
     autoDone.current = false
-    setProg(0)
+    measure()
     const t = window.setTimeout(measure, 60)
     return () => window.clearTimeout(t)
   }, [lesson.id, measure])
@@ -116,8 +120,8 @@ export function LessonReader({ pack, lesson, prev, next, isRead, readKnown, item
 
   return (
     <div className="lc-reader" ref={scroller} onScroll={measure} tabIndex={-1}>
-      <div className="lc-readbar" role="progressbar" aria-label="Reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(prog * 100)}>
-        <i style={{ transform: `scaleX(${prog})` }} />
+      <div className="lc-readbar" ref={bar} role="progressbar" aria-label="Reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
+        <i />
       </div>
       <article className="lc-article" ref={content}>
         <p className="lc-crumb">{moduleTitle}</p>

@@ -122,7 +122,7 @@ function Activity(): JSX.Element | null {
     <Card padding="md" className="activity">
       <div className="activity-head">
         <h2 className="t-h2">Last 30 days</h2>
-        <span className="t-muted t-small">{total} minutes over {active} study days</span>
+        <span className="t-muted t-small">{total} {total === 1 ? 'minute' : 'minutes'} over {active} study {active === 1 ? 'day' : 'days'}</span>
       </div>
       <div className="activity-bars" role="img" aria-label="Minutes studied per day for the last 30 days">
         {days.map((d, i) => (

@@ -536,6 +536,25 @@ button.pill:hover {
 .editor-box .cm-editor.cm-focused {
   outline: none;
 }
+/* CodeMirror's own themes bring a grey background and the browser's default monospace; use the app's. */
+.editor-box .cm-editor,
+.ct-cm .cm-editor {
+  background: var(--code-bg);
+}
+.editor-box .cm-scroller,
+.ct-cm .cm-scroller {
+  font-family: var(--font-mono);
+}
+.editor-box .cm-gutters,
+.ct-cm .cm-gutters {
+  background: transparent;
+  border-right: 1px solid var(--border);
+  color: var(--faint);
+}
+.editor-box .cm-activeLineGutter,
+.ct-cm .cm-activeLineGutter {
+  background: transparent;
+}
 .toolbar {
   display: flex;
   align-items: center;
@@ -643,7 +662,6 @@ table.grid th {
 table.grid td {
   padding: 4px 12px;
   border-bottom: 1px solid var(--border);
-  font-family: var(--mono);
   font-size: 12.5px;
   white-space: nowrap;
   max-width: 420px;
@@ -728,7 +746,6 @@ table.grid tr:nth-child(even) td {
   margin-bottom: 4px;
 }
 .ticket-id {
-  font-family: var(--mono);
   color: var(--text);
   font-weight: 600;
 }
@@ -750,7 +767,6 @@ table.grid tr:nth-child(even) td {
   gap: 2px;
 }
 .tbl-name {
-  font-family: var(--mono);
   font-size: 13px;
 }
 .col-list {
@@ -764,9 +780,6 @@ table.grid tr:nth-child(even) td {
   justify-content: space-between;
   gap: 8px;
   padding: 1px 0;
-}
-.col-list .col-name {
-  font-family: var(--mono);
 }
 .col-list .col-type {
   color: var(--muted);

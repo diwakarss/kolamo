@@ -2,7 +2,7 @@
 
 Import everything from the barrel: `import { Button, Card, useToast } from '../../ui'` (path relative to your file).
 The barrel also loads `tokens.css` and `ui.css`. Browser preview of every component: `npm run dev:web`, open `#/_kit`.
-All colours, spacing and radii are CSS variables from `tokens.css` (light and dark via `:root[data-theme]`): use `var(--surface)`, `var(--text)`, `var(--muted)`, `var(--accent)`, `var(--border)`, `var(--ok|warn|danger|info)`, spacing `--s-1..--s-9` (4px base), radii `--r-sm|md|lg|xl`, `--font-ui|serif|mono`. A pack page sets `--pack-accent` on its wrapper (PackLayout does it): use `var(--pack-accent)` for pack-coloured bits.
+All colours, spacing and radii are CSS variables from `tokens.css` (light and dark via `:root[data-theme]`): use `var(--surface)`, `var(--text)`, `var(--muted)`, `var(--accent)`, `var(--border)`, `var(--ok|warn|danger|info)`, spacing `--s-1..--s-9` (4px base), radii `--r-sm|md|lg|xl`, `--font-ui|mono` (one typeface throughout; mono is for code only). A pack page sets `--pack-accent` on its wrapper (PackLayout does it): use `var(--pack-accent)` for pack-coloured bits.
 Never use the legacy classes (`.card`, `.btn`, `.pill`, `.md`, `.row` ...) in new code.
 
 ## Layout and text utility classes
@@ -37,7 +37,7 @@ All props are typed; every component accepts `className` unless noted.
 - **Stepper** `steps: {id,label,hint?}[]`, `current` (0-based), `onSelect?(i)` (earlier steps only).
 - **Tree<T>** generic editable tree. `nodes: TreeNode<T>[]` where `TreeNode = {id,label,data?: T,meta?: ReactNode,children?: TreeNode<T>[]}` (a defined `children` array = can hold children), `onChange(newNodes)` (whole tree), `selectedId?`, `onSelect?(id,node)`, `canRename|canReorder|canAdd|canDelete?` (all true), `createNode?(parent|null, depth) => TreeNode` (needed for Add buttons), `addLabel?(parent, depth)`, `renderMeta?(node, depth)`, `emptyLabel?`. Rename by double click / pencil.
 - **CodeBlock** `code`, `language?`, `title?`, `maxHeight?`, `wrap?`, `copyable?=true`. `<CodeBlock language="sql" code={q}/>`
-- **MarkdownView** `source` (GFM), `prose?` (serif 17px/1.65 for lesson bodies). Fenced code uses CodeBlock; ```` ```mermaid ```` renders a diagram (lazy, theme-aware); http(s) links open through `window.study.openExternal`. `<MarkdownView prose source={lesson.bodyMd}/>`
+- **MarkdownView** `source` (GFM), `prose?` (16px/1.65 for lesson bodies). Fenced code uses CodeBlock; ```` ```mermaid ```` renders a diagram (lazy, theme-aware); http(s) links open through `window.study.openExternal`. `<MarkdownView prose source={lesson.bodyMd}/>`
 - **SourceList** `sources: SourceRef[]`, `quietWhenEmpty?`. Empty list shows an "Unsourced" warning. Reachable state icons; click opens externally.
 
 ## Hooks and libs outside ui/
