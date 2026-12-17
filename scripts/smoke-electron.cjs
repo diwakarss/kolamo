@@ -106,19 +106,19 @@ let smokePack = ''
   })
   await step('answer an mcq item (auto graded)', async () => {
     await go('#/pack/ai-devtools-support/practise?type=mcq'); await win.waitForTimeout(800)
-    await win.locator('.pr-list-pane button, .pr-list-pane a, .pr-list-pane [role="button"], .pr-list-pane li').first().click()
+    await win.locator('.pr-row').first().click()
     await win.locator('.ir-choice').first().click()
     await btn(/Check answer/)
     await win.locator('.ir-result-card').first().waitFor({ timeout: 8000 })
   })
   await step('answer a recall item (self graded)', async () => {
     await go('#/pack/ai-devtools-support/practise?type=recall'); await win.waitForTimeout(800)
-    await win.locator('.pr-list-pane button, .pr-list-pane a, .pr-list-pane [role="button"], .pr-list-pane li').first().click()
+    await win.locator('.pr-row').first().click()
     await btn(/Show answer/); await win.getByRole('button', { name: /Good/ }).first().click(); await win.waitForTimeout(800)
   })
   await step('answer an explain item graded by the (fake) AI engine', async () => {
     await go('#/pack/ai-devtools-support/practise?type=explain'); await win.waitForTimeout(800)
-    await win.locator('.pr-list-pane button, .pr-list-pane a, .pr-list-pane [role="button"], .pr-list-pane li').first().click()
+    await win.locator('.pr-row').first().click()
     await win.locator('textarea').first().fill('I would reproduce the issue, collect logs and compare against a known good setup.')
     await win.getByRole('button', { name: /Grade|Submit|Check/ }).first().click()
     await expectText('What a stronger answer adds', 10000)

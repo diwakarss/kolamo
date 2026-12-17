@@ -80,7 +80,7 @@ export function Extend({ packId }: { packId: string }): JSX.Element {
   const m = p.manifest
   return (
     <div className="st-wrap" style={{ ['--pack-accent' as string]: m.accent }}>
-      <PageHeader eyebrow="Pack Studio" title="Extend a pack" lead="Add to this pack, improve its practice, or re-check its sources. Each action runs in the background and changes only what you ask for." />
+      <PageHeader title="Extend a pack" lead="Add to this pack, improve its practice, or re-check its sources. Each action runs in the background and changes only what you ask for." />
 
       <Card padding="md" className="st-packbar">
         <span className="pack-card-icon" style={{ ['--pack-accent' as string]: m.accent }}><PackIcon name={m.icon} size={20} /></span>

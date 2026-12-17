@@ -228,7 +228,7 @@ export function CreateFlow(): JSX.Element {
 
 function StudioHeader(): JSX.Element {
   return (
-    <PageHeader eyebrow="Pack Studio" title="New pack" lead="Describe what you want to learn. The AI drafts an outline you can edit, then writes the lessons and practice. You stay in control of every step." />
+    <PageHeader title="New pack" lead="Describe what you want to learn. The AI drafts an outline you can edit, then writes the lessons and practice. You stay in control of every step." />
   )
 }
 

@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, BookOpen, Sparkles } from 'lucide-react'
+import { AlertTriangle, BookOpen, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Pack } from '../../../../shared/pack'
 import { errMsg } from '../../lib/format'
@@ -6,7 +6,7 @@ import { navigate, paths } from '../../lib/router'
 import { invalidateProgress, useProgress } from '../../lib/study'
 import { useStudyTimer } from '../../lib/useStudyTimer'
 import { useTutorContext } from '../../lib/tutorContext'
-import { Badge, Button, Card, EmptyState, Skeleton, useToast } from '../../ui'
+import { Button, EmptyState, Skeleton, useToast } from '../../ui'
 import { LessonNav } from './learn/LessonNav'
 import { LessonReader } from './learn/LessonReader'
 import { Inline, orderedLessons, orderedModules, readLastLesson, writeLastLesson } from './learn/util'
@@ -90,7 +90,7 @@ export function Learn({ pack, lessonId }: { pack: Pack; lessonId?: string }): JS
   }
 
   return (
-    <div className="lc lc-learn">
+    <div className={'lc lc-learn' + (lesson ? ' has-lesson' : '')}>
       <LessonNav pack={pack} lessons={lessons} activeId={lesson?.id} read={read} loading={progress.loading && !progress.data} onOpen={go} />
       {lessonId && !lesson ? (
         <div className="lc-pane">
@@ -137,27 +137,21 @@ function Resume({ pack, read, loading, error, retry }: { pack: Pack; read: Set<s
   return (
     <div className="lc-pane">
       <div className="lc-resume">
-        <p className="t-eyebrow">{doneAll ? 'All lessons read' : started ? 'Pick up where you left off' : 'Start here'}</p>
         {loading ? (
           <div className="u-stack-lg"><Skeleton height={30} width="70%" /><Skeleton lines={3} /></div>
         ) : (
-          <Card padding="lg" accent={m.accent} className="lc-resume-card">
-            <div className="lc-crumb">{mods.find((x) => x.id === target.moduleId)?.title}</div>
-            <h2 className="lc-resume-title">{target.title}</h2>
-            <div className="lc-meta">
-              <span className="lc-meta-i">{target.minutes} min</span>
-              <Badge>{target.difficulty}</Badge>
-              {!target.verified && <Badge tone="warn">Unverified</Badge>}
-            </div>
+          <>
+            <p className="lc-crumb">{mods.find((x) => x.id === target.moduleId)?.title}</p>
+            <h1 className="lc-h1">{target.title}</h1>
             {target.keyPoints.length > 0 && <ul className="lc-resume-points">{target.keyPoints.slice(0, 3).map((k, i) => <li key={i}><Inline text={k} /></li>)}</ul>}
-            <div className="u-row">
-              <Button variant="primary" size="lg" icon={<ArrowRight size={16} />} onClick={() => navigate(paths.pack(m.id, 'learn', target.id))}>{started ? 'Continue' : 'Start reading'}</Button>
-              <span className="t-muted t-small">{doneAll ? 'Open any lesson on the left to revisit it.' : `${lessons.length - lessons.filter((l) => read.has(l.id)).length} lessons and about ${remaining} min left`}</span>
+            <div className="ov-cta">
+              <Button variant="primary" size="lg" onClick={() => navigate(paths.pack(m.id, 'learn', target.id))}>{started ? 'Continue' : 'Start reading'}</Button>
+              <span className="ov-cta-hint">{doneAll ? 'You have read every lesson. Open any of them to revisit it.' : `${lessons.length - lessons.filter((l) => read.has(l.id)).length} lessons left, about ${remaining} min`}</span>
             </div>
-          </Card>
+          </>
         )}
         {error && <EmptyState compact tone="error" icon={<AlertTriangle size={18} />} title="Could not load your reading progress" description={error} action={<Button size="sm" onClick={retry}>Try again</Button>} />}
-        <p className="lc-keyhint">Pick any lesson from the list. Inside a lesson, J and K (or the arrow keys) move between lessons and M marks it read.</p>
+        <p className="lc-keyhint">In a lesson, press J or K for the next or previous one, and M to mark it read.</p>
       </div>
     </div>
   )

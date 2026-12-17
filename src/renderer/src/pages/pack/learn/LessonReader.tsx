@@ -1,14 +1,14 @@
-import { ArrowLeft, ArrowRight, Check, ClipboardList, Clock, Database, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Database } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Pack, PackLesson } from '../../../../../shared/pack'
 import { LessonDiagram } from '../../../components/diagrams'
 import { errMsg } from '../../../lib/format'
+import { useScrollMemory } from '../../../lib/place'
 import { invalidatePack } from '../../../lib/study'
 import { navigate, paths } from '../../../lib/router'
-import { Badge, Button, Card, Checkbox, CodeBlock, Kbd, MarkdownView, SourceList, useToast } from '../../../ui'
+import { Button, Checkbox, CodeBlock, MarkdownView, SourceList, useToast } from '../../../ui'
+import { DIFF_LABEL } from '../../../components/items/itemMeta'
 import { Inline, isTypingTarget } from './util'
-
-const DIFF_TONE = { basic: 'ok', intermediate: 'info', advanced: 'warn', expert: 'danger' } as const
 
 export interface ReaderProps {
   pack: Pack
@@ -51,9 +51,11 @@ export function LessonReader({ pack, lesson, prev, next, isRead, readKnown, item
     if (p >= 0.97) reachedEnd.current = true
   }, [])
 
-  // New lesson: reset scroll, timers and the auto-mark state.
+  // A lesson opens where it was left; a new one opens at the top.
+  useScrollMemory(scroller, `${m.id}/learn/${lesson.id}`)
+
+  // New lesson: reset the timers and the auto-mark state.
   useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 })
     reachedEnd.current = false
     elapsed.current = 0
     autoDone.current = false
@@ -124,14 +126,13 @@ export function LessonReader({ pack, lesson, prev, next, isRead, readKnown, item
         <i />
       </div>
       <article className="lc-article" ref={content}>
+        <Button className="lc-all" size="sm" variant="ghost" icon={<ArrowLeft size={14} />} onClick={() => navigate(paths.pack(m.id, 'learn'))}>All lessons</Button>
         <p className="lc-crumb">{moduleTitle}</p>
         <h1 className="lc-h1">{lesson.title}</h1>
         <div className="lc-meta">
-          <span className="lc-meta-i"><Clock size={13} /> {lesson.minutes} min</span>
-          <Badge tone={DIFF_TONE[lesson.difficulty]}>{lesson.difficulty}</Badge>
-          {lesson.verified ? <Badge tone="ok" icon={<ShieldCheck size={11} />}>Verified</Badge> : <Badge tone="warn" icon={<ShieldAlert size={11} />}>Unverified</Badge>}
-          <span className="u-spacer" />
-          <Checkbox checked={lesson.verified} disabled={busyVerify} onChange={(v) => void toggleVerified(v)} label="I've checked this" />
+          <span>{lesson.minutes} min</span>
+          <span>{DIFF_LABEL[lesson.difficulty]}</span>
+          {m.origin === 'generated' && !lesson.verified && <span>Written by AI, not checked yet</span>}
         </div>
 
         {lesson.keyPoints.length > 0 && (
@@ -167,26 +168,18 @@ export function LessonReader({ pack, lesson, prev, next, isRead, readKnown, item
         <section className="lc-sources">
           <h2 className="lc-h2">Sources</h2>
           <SourceList sources={lesson.sources} />
+          <Checkbox checked={lesson.verified} disabled={busyVerify} onChange={(v) => void toggleVerified(v)} label="I've checked this" hint="The lesson agrees with its sources." />
         </section>
 
         <footer className="lc-foot">
-          <Card padding="md" className="lc-foot-card">
-            <div className="lc-foot-row">
-              <div className="lc-foot-text">
-                <b>{itemCount > 0 ? 'Now practise it' : 'No practice items linked yet'}</b>
-                <span className="t-muted t-small">{itemCount > 0 ? `${itemCount} item${itemCount === 1 ? '' : 's'} test this lesson. Reading alone barely moves readiness.` : 'Items that belong to this lesson will appear here.'}</span>
-              </div>
-              <Button variant="primary" icon={<ClipboardList size={15} />} disabled={itemCount === 0} onClick={() => navigate(`${paths.pack(m.id, 'practise')}?lesson=${encodeURIComponent(lesson.id)}`)}>
-                Practise this lesson{itemCount > 0 ? ` (${itemCount})` : ''}
-              </Button>
-            </div>
-          </Card>
-          <div className="lc-foot-nav">
-            <Button variant="ghost" icon={<ArrowLeft size={15} />} disabled={!prev} onClick={() => prev && onGo(prev.id)} title={prev?.title}>Previous</Button>
-            <Button variant={isRead ? 'secondary' : 'primary'} icon={<Check size={15} />} disabled={!readKnown} onClick={() => onSetRead(!isRead)}>{isRead ? 'Read. Mark unread' : 'Mark as read'}</Button>
-            <Button variant="ghost" disabled={!next} onClick={() => next && onGo(next.id)} title={next?.title}>Next<ArrowRight size={15} /></Button>
+          <div className="lc-foot-main">
+            <Button variant={isRead ? 'secondary' : 'primary'} icon={<Check size={15} />} disabled={!readKnown} onClick={() => onSetRead(!isRead)} title="M">{isRead ? 'Read. Mark unread' : 'Mark as read'}</Button>
+            {itemCount > 0 && <Button variant={isRead ? 'primary' : 'secondary'} onClick={() => navigate(`${paths.pack(m.id, 'practise')}?lesson=${encodeURIComponent(lesson.id)}`)}>Practise this lesson ({itemCount})</Button>}
           </div>
-          <p className="lc-keyhint"><Kbd keys="K" /> / <Kbd keys="J" /> or <Kbd keys="←" /> <Kbd keys="→" /> change lesson · <Kbd keys="M" /> toggles read</p>
+          <nav className="lc-foot-nav" aria-label="Lessons before and after">
+            {prev ? <button type="button" onClick={() => onGo(prev.id)} title="K"><ArrowLeft size={15} /><span>{prev.title}</span></button> : <span />}
+            {next ? <button type="button" onClick={() => onGo(next.id)} title="J"><span>{next.title}</span><ArrowRight size={15} /></button> : <span />}
+          </nav>
         </footer>
       </article>
     </div>

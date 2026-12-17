@@ -1,7 +1,8 @@
 import { AlertTriangle, Check, Eye, Loader2, Lock, NotebookPen, PenLine } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { packInstruments } from '../../../../shared/instruments'
 import type { Pack } from '../../../../shared/pack'
+import { useStored } from '../../lib/place'
 import { useRoute } from '../../lib/router'
 import { useStudyTimer } from '../../lib/useStudyTimer'
 import { Button, EmptyState, MarkdownView, PageHeader, SegmentedControl, Skeleton, Textarea } from '../../ui'
@@ -25,19 +26,20 @@ export function Notes({ pack }: { pack: Pack }): JSX.Element {
   const n = useNotes(m.id)
   const hasLog = packInstruments(pack).some((i) => i === 'procedure' || i === 'practice-log')
   const route = useRoute()
-  const [tab, setTab] = useState<'notes' | 'stories' | 'log'>(hasLog && route.query.view === 'log' ? 'log' : 'notes')
-  useEffect(() => { if (hasLog && route.query.view === 'log') setTab('log') }, [hasLog, route.query.view])
-  const [view, setView] = useState<'split' | 'edit' | 'preview'>('split')
+  const [savedTab, setTab] = useStored<'notes' | 'stories' | 'log'>(`${m.id}/notes-tab`, 'notes')
+  const tab = savedTab === 'log' && !hasLog ? 'notes' : savedTab
+  useEffect(() => { if (hasLog && route.query.view === 'log') setTab('log') }, [hasLog, route.query.view, setTab])
+  const [view, setView] = useStored<'split' | 'edit' | 'preview'>('notes-view', 'split')
   useStudyTimer(m.id)
   usePackCommands(m.id, m.title)
 
   return (
     <div className="lc lc-notes">
       <div className="nt-wrap">
-        <PageHeader className="nt-head" eyebrow="Private workspace" title="Notes and stories" actions={<SegmentedControl value={tab} onChange={setTab} ariaLabel="Notes sections" options={[{ value: 'notes', label: 'Notes' }, { value: 'stories', label: `My stories${n.doc && n.doc.stories.length ? ` (${n.doc.stories.length})` : ''}` }, ...(hasLog ? [{ value: 'log' as const, label: 'Practice log' }] : [])]} />} />
+        <PageHeader className="nt-head" title="Notes and stories" actions={<SegmentedControl value={tab} onChange={setTab} ariaLabel="Notes sections" options={[{ value: 'notes', label: 'Notes' }, { value: 'stories', label: `My stories${n.doc && n.doc.stories.length ? ` (${n.doc.stories.length})` : ''}` }, ...(hasLog ? [{ value: 'log' as const, label: 'Practice log' }] : [])]} />} />
         <div className="nt-privacy" role="note">
           <Lock size={15} />
-          <p><b>This stays on this computer.</b> Your notes{tab === 'log' ? ', photos' : ''} and stories are stored outside the pack, are never sent anywhere{tab === 'log' ? ' except to an AI engine you ask to assess a photo' : ''}, and are not included when you export or share it.</p>
+          <p>Private to this computer. Never exported with the pack{tab === 'log' ? ', and photos go to an AI engine only when you ask it to assess one' : ''}.</p>
         </div>
 
         {tab === 'log' ? (

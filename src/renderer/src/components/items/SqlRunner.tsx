@@ -3,14 +3,16 @@ import { useEffect, useRef, useState } from 'react'
 import type { Dialect } from '../../../../shared/ipc'
 import type { AnswerPayload, GradeOutcome, SqlItem } from '../../../../shared/pack'
 import { errMsg } from '../../lib/format'
+import { readDraft, writeDraft } from '../../lib/place'
 import { useRunner } from '../../lib/useRunner'
 import { Button, CodeBlock, Kbd, MarkdownView } from '../../ui'
 import { QueryEditor, type QueryEditorHandle } from '../QueryEditor'
 import { ResultGrid } from '../ResultGrid'
 import { ScoreRing } from './shared'
 
-export function SqlRunner({ item, submit }: { item: SqlItem; submit: (p: AnswerPayload) => Promise<GradeOutcome> }): JSX.Element {
-  const [sql, setSql] = useState('')
+export function SqlRunner({ item, draftKey, submit }: { item: SqlItem; draftKey: string; submit: (p: AnswerPayload) => Promise<GradeOutcome> }): JSX.Element {
+  const [sql, setSqlState] = useState(() => readDraft(draftKey))
+  const setSql = (v: string): void => { setSqlState(v); writeDraft(draftKey, v) }
   const [dialect, setDialect] = useState<Dialect>('pglite')
   const [hint, setHint] = useState(false)
   const [outcome, setOutcome] = useState<GradeOutcome | null>(null)

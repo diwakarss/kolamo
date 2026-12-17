@@ -2,12 +2,13 @@ import { Copy, Download, MoreHorizontal, PenLine, RotateCcw, Sparkles, Trash2 } 
 import { useState } from 'react'
 import type { Pack } from '../../../../../shared/pack'
 import { errMsg } from '../../../lib/format'
+import { forgetPack } from '../../../lib/place'
 import { navigate, paths } from '../../../lib/router'
 import { invalidate, invalidatePack, invalidateProgress } from '../../../lib/study'
 import { Button, Field, IconButton, Input, Menu, Modal, useToast } from '../../../ui'
 
 /** Export / duplicate / extend / edit / reset / delete for one pack, with confirm modals for the destructive ones. */
-export function PackActions({ pack }: { pack: Pack }): JSX.Element {
+export function PackActions({ pack }: { pack: Pick<Pack, 'manifest'> }): JSX.Element {
   const m = pack.manifest
   const builtin = m.origin === 'builtin'
   const toast = useToast()
@@ -50,6 +51,7 @@ export function PackActions({ pack }: { pack: Pack }): JSX.Element {
     setBusy(true)
     try {
       await window.study.deletePack(m.id)
+      forgetPack(m.id)
       invalidatePack(m.id)
       toast.success('Pack deleted', m.title)
       navigate(paths.library())
@@ -70,7 +72,7 @@ export function PackActions({ pack }: { pack: Pack }): JSX.Element {
         label="Pack actions"
         trigger={({ toggle, open, ref }) => (
           <span ref={ref as never} style={{ display: 'inline-flex' }}>
-            <IconButton icon={<MoreHorizontal size={17} />} label="Pack actions" variant="secondary" active={open} onClick={toggle} aria-haspopup="menu" aria-expanded={open} />
+            <IconButton icon={<MoreHorizontal size={17} />} label="Pack actions" active={open} onClick={toggle} aria-haspopup="menu" aria-expanded={open} />
           </span>
         )}
         items={[

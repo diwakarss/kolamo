@@ -52,7 +52,7 @@ export function InterviewScoreStep(props: { pack: Pack; session: InterviewSessio
 
   return (
     <div className="page pr-interview iv-scorestep">
-      <PageHeader eyebrow="Mock interview" title="Score your answers" lead="No AI engine graded this interview, so you mark yourself against the rubric. Be strict: it is practice for the real thing." />
+      <PageHeader title="Score your answers" lead="No AI engine graded this interview, so you mark yourself against the rubric. Be strict: it is practice for the real thing." />
       <div className="u-row"><span className="t-small t-muted">Answer {i + 1} of {todo.length}</span><div className="u-grow"><Bar value={i / todo.length} height={5} label="Scoring progress" /></div></div>
       <div className="iv-card">
         <div className="t-eyebrow">{t.isFollowUp ? 'Follow-up question' : 'Question'}</div>

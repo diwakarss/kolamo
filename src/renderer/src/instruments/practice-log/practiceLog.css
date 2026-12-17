@@ -45,7 +45,7 @@
 .pv-summary { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--s-5); align-items: stretch; }
 @media (max-width: 900px) { .pv-summary { grid-template-columns: 1fr; } }
 .pv-card { border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); padding: var(--s-4) var(--s-5); }
-.pv-card h4 { margin: 0 0 var(--s-2); font-size: var(--fs-xs); font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.pv-card h4 { margin: 0 0 var(--s-2); font-size: var(--fs-xs); font-weight: 650; color: var(--muted); }
 .pv-stats { display: flex; flex-direction: column; gap: var(--s-3); justify-content: center; }
 .pv-stat b { display: block; font-size: 1.7rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .pv-stat span { font-size: var(--fs-sm); color: var(--muted); }

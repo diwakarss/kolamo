@@ -1,15 +1,14 @@
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, ClipboardList, Clock, FastForward, ListChecks, MessageSquareText, Search, Sparkles, Target, XCircle, Zap } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, ClipboardList, Clock, ListChecks, Search, SlidersHorizontal, Sparkles, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { GradeOutcome, ItemState, ItemType, Pack, PackItem } from '../../../../shared/pack'
 import { ItemRunner } from '../../components/items/ItemRunner'
 import { DIFF_LABEL, DIFF_ORDER, OPEN_TYPES, TYPE_LABEL, isDue, isQuickItem, itemStatus, itemTypeLabel, itemTypeShort, pct, scoreTone, type ItemStatus } from '../../components/items/itemMeta'
-import { instrumentIconName } from '../../instruments/meta'
-import { PackIcon } from '../../lib/icons'
 import { onActivatable, useKeys } from '../../components/items/shared'
+import { clearSession, loadSession, newSession, saveSession, useScrollMemory, useStored } from '../../lib/place'
 import { navigate, paths } from '../../lib/router'
 import { useProgress } from '../../lib/study'
 import { useStudyTimer } from '../../lib/useStudyTimer'
-import { Badge, Button, EmptyState, Input, Kbd, PageHeader, Select, SegmentedControl, Skeleton, Tooltip } from '../../ui'
+import { Button, EmptyState, IconButton, Input, Kbd, Select, Skeleton } from '../../ui'
 import { DRILL_KEY, START_EVENT, START_KEY } from './practise/commands'
 import { SessionRunner } from './practise/SessionRunner'
 import './practise.css'
@@ -19,22 +18,26 @@ type SortKey = 'pack' | 'weak' | 'due'
 interface Filters { q: string; module: string; type: string; status: StatusFilter; difficulty: string; lesson: string }
 const NO_FILTERS: Filters = { q: '', module: '', type: '', status: 'all', difficulty: '', lesson: '' }
 
+const QUERY_FILTERS = ['module', 'type', 'status', 'difficulty', 'lesson'] as const
+const filtersKey = (packId: string): string => `payirchi.ui.${packId}/practise-filters`
+
+/** Filters in the address win and start clean ("Practise this lesson"); otherwise the ones used last time. */
 function initialFilters(packId: string, query: Record<string, string>): Filters {
   const q = { get: (k: string): string | null => query[k] ?? null }
   let saved: Partial<Filters> = {}
   try {
-    saved = JSON.parse(sessionStorage.getItem(`practise:filters:${packId}`) ?? '{}') as Partial<Filters>
+    if (!QUERY_FILTERS.some((k) => query[k])) saved = JSON.parse(localStorage.getItem(filtersKey(packId)) ?? '{}') as Partial<Filters>
   } catch {
     /* ignore */
   }
   const status = (q.get('status') ?? saved.status ?? 'all') as StatusFilter
   return {
-    q: '',
+    q: saved.q ?? '',
     module: q.get('module') ?? saved.module ?? '',
     type: q.get('type') ?? saved.type ?? '',
     status: ['all', 'unseen', 'learning', 'mastered', 'failed', 'due'].includes(status) ? status : 'all',
     difficulty: q.get('difficulty') ?? saved.difficulty ?? '',
-    lesson: q.get('lesson') ?? ''
+    lesson: q.get('lesson') ?? saved.lesson ?? ''
   }
 }
 
@@ -43,7 +46,7 @@ const STATUS_LABEL: Record<StatusFilter, string> = { all: 'All', unseen: 'Unseen
 function StatusMark({ status, due }: { status: ItemStatus; due: boolean }): JSX.Element {
   const label = status === 'unseen' ? 'Not attempted' : status === 'mastered' ? 'Mastered' : status === 'failed' ? 'Last attempt failed' : 'Learning'
   return (
-    <span className={`pr-mark is-${status}`} role="img" aria-label={label + (due ? ', due for review' : '')} title={label + (due ? ' · due for review' : '')}>
+    <span className={`pr-mark is-${status}`} role="img" aria-label={label + (due ? ', due for review' : '')} title={label + (due ? ', due for review' : '')}>
       {status === 'mastered' ? <CheckCircle2 size={16} /> : status === 'failed' ? <XCircle size={16} /> : status === 'learning' ? <CircleDashed size={16} /> : <span className="pr-mark-empty" />}
     </span>
   )
@@ -67,9 +70,12 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
   useStudyTimer(packId)
   const progress = useProgress(packId)
   const [filters, setFilters] = useState<Filters>(() => initialFilters(packId, query))
-  const [sort, setSort] = useState<SortKey>('pack')
+  const [sort, setSort] = useStored<SortKey>(`${packId}/practise-sort`, 'pack')
   const [drill, setDrill] = useState<string[] | null>(null)
-  const [session, setSession] = useState<{ ids: string[]; title: string } | null>(null)
+  const [showFilters, setShowFilters] = useState(false)
+  // A quick set left halfway is still running when the learner comes back to the board.
+  const hasQuery = QUERY_FILTERS.some((k) => query[k])
+  const [session, setSession] = useState<{ ids: string[]; title: string } | null>(() => (itemId || hasQuery ? null : loadSession(packId, 'practise', (id) => pack.items.some((i) => i.id === id))))
   const [answered, setAnswered] = useState<Set<string>>(new Set())
   const [justAnswered, setJustAnswered] = useState<string | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
@@ -77,11 +83,11 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(`practise:filters:${packId}`, JSON.stringify({ module: filters.module, type: filters.type, status: filters.status, difficulty: filters.difficulty }))
+      localStorage.setItem(filtersKey(packId), JSON.stringify(filters))
     } catch {
       /* ignore */
     }
-  }, [packId, filters.module, filters.type, filters.status, filters.difficulty])
+  }, [packId, filters])
 
   // Drill list handed over by the interview report.
   useEffect(() => {
@@ -185,6 +191,7 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
   }
 
   const open = useCallback((id: string): void => {
+    clearSession(packId, 'practise')
     setSession(null)
     navigate(paths.pack(packId, 'practise', id))
   }, [packId])
@@ -202,6 +209,7 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
     else go(1)
   }
   useEffect(() => setJustAnswered(null), [itemId])
+  useScrollMemory(listRef, progress.data && filtered.length ? `${packId}/practise-list` : null)
   // Keep the open item visible in the list.
   useEffect(() => {
     listRef.current?.querySelector('.pr-row.is-active')?.scrollIntoView({ block: 'nearest' })
@@ -238,10 +246,11 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
       const ids = pools[kind]()
       if (!ids.length) return
       const title = kind === 'quick' ? `${ids.length} quick questions` : kind === 'weak' ? 'Weak spots' : 'Open answers'
+      saveSession(packId, 'practise', newSession(ids, title))
       setSession({ ids, title })
-      if (itemId) navigate(paths.pack(packId, 'practise'))
+      if (itemId || hasQuery) navigate(paths.pack(packId, 'practise'))
     },
-    [pools, itemId, packId]
+    [pools, itemId, hasQuery, packId]
   )
   // One-shot start requests from the palette.
   const startRef = useRef(start)
@@ -318,45 +327,40 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
   const diffOptions = [{ value: '', label: 'Any difficulty' }, ...(Object.keys(DIFF_LABEL) as (keyof typeof DIFF_LABEL)[]).filter((d) => pack.items.some((i) => i.difficulty === d)).map((d) => ({ value: d, label: `${DIFF_LABEL[d]} (${counts.difficulty.get(d) ?? 0})` }))]
   const lessonsWithItems = pack.lessons.filter((l) => pack.items.some((i) => i.lessonId === l.id))
   const lessonOptions = [{ value: '', label: 'All lessons' }, ...lessonsWithItems.map((l) => ({ value: l.id, label: `${l.title} (${counts.lesson.get(l.id) ?? 0})` }))]
-  const lessonTitle = filters.lesson ? pack.lessons.find((l) => l.id === filters.lesson)?.title : undefined
+  const attempted = states ? Object.values(states).filter((s) => s.attempts > 0).length : 0
+  const activeLabels = [
+    filters.status !== 'all' && STATUS_LABEL[filters.status],
+    filters.lesson && pack.lessons.find((l) => l.id === filters.lesson)?.title,
+    filters.module && pack.manifest.modules.find((m) => m.id === filters.module)?.title,
+    filters.type && typeOptions.find((o) => o.value === filters.type)?.label.replace(/ \(\d+\)$/, ''),
+    filters.difficulty && DIFF_LABEL[filters.difficulty as keyof typeof DIFF_LABEL]
+  ].filter(Boolean) as string[]
+  const nFilters = activeLabels.length
 
   return (
     <div className={'pr-board' + (inPane ? ' has-pane' : '')}>
-      <PageHeader
-        className="pr-top"
-        title="Practise"
-        lead={`${total} items · ${states ? Object.values(states).filter((s) => s.attempts > 0).length : 0} attempted`}
-        actions={<div className="pr-quick" role="group" aria-label="Quick start">
-          <Tooltip content="Auto-graded questions, unseen and weak first"><span><Button size="sm" variant="primary" icon={<Zap size={14} />} disabled={!available.quick || loading} onClick={() => start('quick')}>10 quick questions</Button></span></Tooltip>
-          <Tooltip content={available.weak ? 'Your lowest scoring items' : 'Answer a few items first and your weak spots show up here'}><span><Button size="sm" variant="secondary" icon={<Target size={14} />} disabled={!available.weak || loading} onClick={() => start('weak')}>Weak spots</Button></span></Tooltip>
-          <Tooltip content="Explain and diagnose questions"><span><Button size="sm" variant="secondary" icon={<MessageSquareText size={14} />} disabled={!available.open || loading} onClick={() => start('open')}>Open answers</Button></span></Tooltip>
-        </div>}
-      />
-
-      <div className="pr-filters" role="search">
-        <Input className="pr-search" icon={<Search size={14} />} placeholder="Search titles and tags" aria-label="Search items" value={filters.q} onChange={(e) => set({ q: e.target.value })} />
-        <Select size="sm" aria-label="Module" value={filters.module} onChange={(e) => set({ module: e.target.value })} options={moduleOptions} />
-        <Select size="sm" aria-label="Type" value={filters.type} onChange={(e) => set({ type: e.target.value })} options={typeOptions} />
-        <Select size="sm" aria-label="Difficulty" value={filters.difficulty} onChange={(e) => set({ difficulty: e.target.value })} options={diffOptions} />
-        {lessonsWithItems.length > 0 && <Select size="sm" aria-label="Lesson" value={filters.lesson} onChange={(e) => set({ lesson: e.target.value })} options={lessonOptions} />}
-        <Select size="sm" aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} options={[{ value: 'pack', label: 'Sort: pack order' }, { value: 'weak', label: 'Sort: weakest first' }, { value: 'due', label: 'Sort: due first' }]} />
-      </div>
-      <div className="pr-statusrow">
-        <SegmentedControl
-          size="sm"
-          ariaLabel="Status"
-          value={filters.status}
-          onChange={(v) => set({ status: v })}
-          options={(Object.keys(STATUS_LABEL) as StatusFilter[]).map((s) => ({ value: s, label: `${STATUS_LABEL[s]} ${counts.status[s]}` }))}
-        />
-        <span className="u-spacer" />
-        {drill && <Badge tone="accent" dot>Drilling {drill.length} item{drill.length === 1 ? '' : 's'} from your interview</Badge>}
-        {lessonTitle && <Badge tone="info">Lesson: {lessonTitle}</Badge>}
-        {filtersActive && <Button size="sm" variant="ghost" onClick={clearFilters}>Clear filters</Button>}
-      </div>
-
       <div className="pr-split">
         <aside className="pr-list-pane" aria-label="Items">
+          <div className="pr-list-head" role="search">
+            <div className="u-row">
+              <Input className="pr-search" icon={<Search size={14} />} placeholder={`Search ${total} items`} aria-label="Search items" value={filters.q} onChange={(e) => set({ q: e.target.value })} />
+              <IconButton icon={<SlidersHorizontal size={16} />} label="Filter and sort" active={showFilters || nFilters > 0} aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)} />
+            </div>
+            <div className="pr-filters" hidden={!showFilters}>
+              <Select size="sm" aria-label="Status" value={filters.status} onChange={(e) => set({ status: e.target.value as StatusFilter })} options={(Object.keys(STATUS_LABEL) as StatusFilter[]).map((v) => ({ value: v, label: v === 'all' ? 'Any status' : `${STATUS_LABEL[v]} (${counts.status[v]})` }))} />
+              <Select size="sm" aria-label="Module" value={filters.module} onChange={(e) => set({ module: e.target.value })} options={moduleOptions} />
+              {lessonsWithItems.length > 0 && <Select size="sm" aria-label="Lesson" value={filters.lesson} onChange={(e) => set({ lesson: e.target.value })} options={lessonOptions} />}
+              <Select size="sm" aria-label="Type" value={filters.type} onChange={(e) => set({ type: e.target.value })} options={typeOptions} />
+              <Select size="sm" aria-label="Difficulty" value={filters.difficulty} onChange={(e) => set({ difficulty: e.target.value })} options={diffOptions} />
+              <Select size="sm" aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} options={[{ value: 'pack', label: 'In pack order' }, { value: 'weak', label: 'Weakest first' }, { value: 'due', label: 'Due first' }]} />
+            </div>
+            {filtersActive && (
+              <p className="pr-active">
+                <span>{[drill && 'From your interview', ...activeLabels].filter(Boolean).join(', ') || 'Search'}: {filtered.length} of {total}</span>
+                <button type="button" onClick={clearFilters}>Clear</button>
+              </p>
+            )}
+          </div>
           {loading ? (
             <div className="pr-list-skel">{Array.from({ length: 9 }, (_, i) => <Skeleton key={i} height={34} radius={8} />)}</div>
           ) : filtered.length === 0 ? (
@@ -384,38 +388,36 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
                       <StatusMark status={status} due={due} />
                       <span className="pr-row-title" title={it.title}>{it.title}</span>
                       {due && <span className="pr-due" title="Due for review"><Clock size={12} /></span>}
-                      <span className={'pr-row-type' + (it.type === 'instrument' ? ' is-tool' : '')} title={itemTypeLabel(it, pack)}>{it.type === 'instrument' && <PackIcon name={instrumentIconName(it.instrument)} size={12} />}<span>{itemTypeShort(it, pack)}</span></span>
-                      <span className={`pr-row-score${st?.bestScore != null ? ` is-${scoreTone(st.bestScore)}` : ''}`}>{st?.bestScore != null ? pct(st.bestScore) : '–'}</span>
+                      {st?.bestScore != null
+                        ? <span className={`pr-row-score is-${scoreTone(st.bestScore)}`} title="Best score">{pct(st.bestScore)}</span>
+                        : <span className="pr-row-type" title={itemTypeLabel(it, pack)}>{itemTypeShort(it, pack)}</span>}
                     </button>
                   </li>
                 )
               })}
             </ul>
           )}
-          <div className="pr-list-foot t-xs t-muted">{filtered.length} of {total} items</div>
         </aside>
 
         <section className="pr-pane" aria-label="Practice">
           {session ? (
-            <SessionRunner key={session.ids.join()} pack={pack} ids={session.ids} title={session.title} onExit={() => setSession(null)} exitLabel="Back to the board" onAnswered={onAnswered} />
+            <SessionRunner key={session.ids.join()} pack={pack} ids={session.ids} title={session.title} onExit={() => { clearSession(packId, 'practise'); setSession(null) }} exitLabel="Back to all items" slot="practise" onAnswered={onAnswered} />
           ) : item ? (
             <>
               <div className="pr-pane-nav">
                 <Button size="sm" variant="ghost" className="pr-back" icon={<ArrowLeft size={14} />} onClick={() => navigate(paths.pack(packId, 'practise'))}>All items</Button>
-                <span className="t-small t-muted pr-pos">{pos >= 0 ? `${pos + 1} of ${filtered.length}` : 'Outside the current filter'}</span>
                 <span className="u-spacer" />
-                <Button size="sm" variant="ghost" icon={<ChevronLeft size={14} />} disabled={!filtered.length || pos === 0} onClick={() => go(-1)}>Previous</Button>
-                <Button size="sm" variant="ghost" icon={<ChevronRight size={14} />} disabled={!filtered.length || pos === filtered.length - 1} onClick={() => go(1)}>Next</Button>
-                <Button size="sm" variant="secondary" icon={<FastForward size={14} />} onClick={nextUnanswered}>Next unanswered</Button>
+                <Button size="sm" variant="ghost" onClick={nextUnanswered}>Next unanswered</Button>
+                <IconButton icon={<ChevronLeft size={17} />} label="Previous item" disabled={!filtered.length || pos === 0} onClick={() => go(-1)} />
+                <span className="pr-pos">{pos >= 0 ? `${pos + 1} of ${filtered.length}` : 'Not in this filter'}</span>
+                <IconButton icon={<ChevronRight size={17} />} label="Next item" disabled={!filtered.length || pos === filtered.length - 1} onClick={() => go(1)} />
               </div>
               <div className="pr-pane-scroll">
                 <ItemRunner pack={pack} item={item} onDone={onDone} />
               </div>
               {justAnswered === item.id && (
                 <div className="pr-nextbar" role="region" aria-label="Next item">
-                  <span className="t-small t-muted">Saved to your progress.</span>
                   <span className="u-spacer" />
-                  <Button variant="secondary" onClick={nextUnanswered}>Next unanswered</Button>
                   <Button variant="primary" icon={<ArrowRight size={15} />} disabled={pos === filtered.length - 1} onClick={() => go(1)}>Next <Kbd>Enter</Kbd></Button>
                 </div>
               )}
@@ -423,13 +425,15 @@ export function Practise({ pack, itemId: rawItemId, query = {} }: { pack: Pack; 
           ) : itemId ? (
             <EmptyState icon={<AlertTriangle size={22} />} tone="error" title="That item is not in this pack" description="It may have been renamed or removed." action={<Button onClick={() => navigate(paths.pack(packId, 'practise'))}>Back to the board</Button>} />
           ) : (
-            <div className="pr-placeholder">
-              <EmptyState
-                icon={<ClipboardList size={22} />}
-                title="Choose an item to practise"
-                description="Pick one from the list, or start a quick set. Every answer updates your review schedule."
-                action={<Button variant="primary" disabled={!filtered.length} onClick={nextUnanswered}>Start with the next unanswered</Button>}
-              />
+            <div className="pr-front">
+              <h1 className="t-title">Practise</h1>
+              <p className="t-muted">{attempted === 0 ? 'Pick an item from the list, or start a short set.' : `You have tried ${attempted} of ${total} items.`}</p>
+              <div className="pr-sets">
+                <button type="button" disabled={!filtered.length || loading} onClick={nextUnanswered}><b>Next unanswered</b><span>Carry on through the list</span></button>
+                <button type="button" disabled={!available.quick || loading} onClick={() => start('quick')}><b>10 quick questions</b><span>Marked automatically, new and weak items first</span></button>
+                <button type="button" disabled={!available.weak || loading} onClick={() => start('weak')}><b>Weak spots</b><span>{available.weak ? 'The items you scored lowest on' : 'Answer a few items and your lowest scores collect here'}</span></button>
+                <button type="button" disabled={!available.open || loading} onClick={() => start('open')}><b>Open answers</b><span>Five questions to explain in your own words</span></button>
+              </div>
             </div>
           )}
         </section>

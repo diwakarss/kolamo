@@ -54,8 +54,8 @@ function Mermaid({ code }: { code: string }): JSX.Element {
           theme: 'base',
           fontFamily: getComputedStyle(document.body).fontFamily,
           themeVariables: dark
-            ? { background: '#161a23', primaryColor: '#232a3b', primaryTextColor: '#eceef4', primaryBorderColor: '#8d93ff', lineColor: '#9aa3b4', secondaryColor: '#1d222d', tertiaryColor: '#161a23', noteBkgColor: '#232a3b', noteTextColor: '#eceef4' }
-            : { background: '#ffffff', primaryColor: '#eef0ff', primaryTextColor: '#151a24', primaryBorderColor: '#4f46e5', lineColor: '#5d6676', secondaryColor: '#f0f2f6', tertiaryColor: '#ffffff', noteBkgColor: '#fff8e6', noteTextColor: '#151a24' }
+            ? { background: '#212a2d', primaryColor: '#2a3438', primaryTextColor: '#eeefe9', primaryBorderColor: '#7f8c90', lineColor: '#a1adaf', secondaryColor: '#2a3438', tertiaryColor: '#212a2d', noteBkgColor: '#3a3622', noteTextColor: '#eeefe9' }
+            : { background: '#ffffff', primaryColor: '#ebefed', primaryTextColor: '#1b2326', primaryBorderColor: '#7d898d', lineColor: '#58656a', secondaryColor: '#f4f6f5', tertiaryColor: '#ffffff', noteBkgColor: '#f8efd6', noteTextColor: '#1b2326' }
         })
         const out = await mermaid.render(`mmd-${rid}-${dark ? 'd' : 'l'}`, code)
         drawn.set(key, out.svg)

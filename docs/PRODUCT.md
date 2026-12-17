@@ -25,7 +25,7 @@ Someone preparing for a specific event (an interview, an assessment, a new job) 
 
 ```
 Library (home)
- ├─ Today strip: streak, minutes vs goal, total due for review, "Continue <pack>"
+ ├─ Continue: the last lesson or item, "Review N due"; packs as rows; minutes today, streak, 30 days
  ├─ Pack cards (accent colour, icon, readiness ring, due count)
  ├─ New pack  → Pack Studio wizard
  └─ Import

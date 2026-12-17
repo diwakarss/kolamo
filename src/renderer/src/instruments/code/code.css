@@ -1,7 +1,7 @@
 /* Code instrument. Class prefix: in-code-. Colours come from the ui tokens (light and dark). */
 .in-code { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
 .in-code-bar { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
-.in-code-lang { font-size: var(--fs-xs); font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); }
+.in-code-lang { font-size: var(--fs-xs); font-weight: 650; color: var(--muted); padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); }
 .in-code-actions { display: flex; gap: var(--s-2); align-items: center; }
 .in-code-actions .ui-kbd-group { margin-left: 4px; opacity: 0.8; }
 .in-code-tools { margin-left: auto; display: flex; gap: var(--s-1); }
@@ -18,7 +18,7 @@
 
 .in-code-panel { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
 .in-code-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: 7px var(--s-4); background: var(--surface-2); border-bottom: 1px solid var(--border); }
-.in-code-panel-head h3 { margin: 0; font-size: var(--fs-xs); font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.in-code-panel-head h3 { margin: 0; font-size: var(--fs-xs); font-weight: 650; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .in-code-status { font-size: var(--fs-sm); color: var(--muted); min-height: 1.3em; text-align: right; }
 
 .in-code-tests { list-style: none; margin: 0; padding: 0; }
@@ -33,7 +33,7 @@ button.in-code-test-head:focus-visible { outline: 2px solid var(--accent); outli
 .in-code-test.is-fail .in-code-test-icon { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
 .in-code-test-name { font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; max-width: 55%; }
 .in-code-test-short { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--danger); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.in-code-test-tag { font-size: 10.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 1px 7px; }
+.in-code-test-tag { font-size: 10.5px; font-weight: 650; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 1px 7px; }
 .in-code-test-state { margin-left: auto; font-size: var(--fs-sm); color: var(--muted); }
 .in-code-test.is-pass .in-code-test-state { color: var(--ok); }
 .in-code-test.is-fail .in-code-test-state { color: var(--danger); }
@@ -61,7 +61,7 @@ button.in-code-test-head:focus-visible { outline: 2px solid var(--accent); outli
 .in-code-cmp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
 .in-code-cmp > div { min-width: 0; }
 .in-code-cmp .ui-code { margin: 0; }
-.in-code-cmp h4 { margin: 0 0 var(--s-2); font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.in-code-cmp h4 { margin: 0 0 var(--s-2); font-size: var(--fs-xs); font-weight: 650; color: var(--muted); }
 @media (max-width: 760px) { .in-code-cmp { grid-template-columns: minmax(0, 1fr); } }
 .in-code-res { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; background: var(--surface); }
 .in-code-res li { display: flex; align-items: center; gap: var(--s-3); padding: 8px var(--s-4); border-top: 1px solid var(--border); font-size: var(--fs-base); }

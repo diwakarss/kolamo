@@ -4,6 +4,7 @@ import type { InterviewSession, InterviewTurn, Pack } from '../../../../../share
 import { fmtClock, scoreTone, wordCount } from '../../../components/items/itemMeta'
 import { Artifact, ScoreRing, SoftTimer, onCtrlEnter, useCtrlEnter, useElapsed, useKeys } from '../../../components/items/shared'
 import { errMsg } from '../../../lib/format'
+import { readDraft, writeDraft } from '../../../lib/place'
 import { Badge, Button, Kbd, MarkdownView, Modal, Textarea } from '../../../ui'
 import { personaTitle } from './interviewStore'
 
@@ -15,7 +16,9 @@ const oneLine = (md: string): string => {
 
 export function InterviewLive(props: { pack: Pack; session: InterviewSession; onSession: (s: InterviewSession) => void; onFinish: () => void }): JSX.Element {
   const { pack, session, onSession, onFinish } = props
-  const [text, setText] = useState('')
+  const draftKey = `${pack.manifest.id}/interview/${session.id}/${session.current}`
+  const [text, setTextState] = useState(() => readDraft(draftKey))
+  const setText = (v: string): void => { setTextState(v); writeDraft(draftKey, v) }
   const [busy, setBusy] = useState<'submit' | 'skip' | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [verdict, setVerdict] = useState<{ turn: InterviewTurn; next: InterviewTurn | undefined; finished: boolean } | null>(null)
@@ -86,7 +89,7 @@ export function InterviewLive(props: { pack: Pack; session: InterviewSession; on
     <div className="page pr-interview iv-live">
       <header className="iv-live-head">
         <div>
-          <div className="t-eyebrow">{personaTitle(session.config.persona)} · mock interview</div>
+          <div className="t-eyebrow">{personaTitle(session.config.persona)}</div>
           <div className="iv-qno">{shown.isFollowUp ? `Follow-up to question ${qNo(shown)}` : `Question ${qNo(shown)} of ${asked.length}`}</div>
         </div>
         <span className="u-spacer" />

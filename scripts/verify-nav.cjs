@@ -48,7 +48,7 @@ const ok = (name, cond, extra = '') => results.push([cond ? 'PASS' : 'FAIL', nam
   ok('accepting leaves the interview', (await hash()) === '#/' || (await hash()) === '', await hash())
   // after leaving, nothing is guarded any more
   dialogs.length = 0
-  await page.getByRole('link', { name: /Review/ }).first().click(); await page.waitForTimeout(400)
+  await page.getByRole('link', { name: 'Settings' }).first().click(); await page.waitForTimeout(400)
   ok('guard is gone after leaving', dialogs.length === 0)
 
   // 4. editor guard (unsaved details)

@@ -1,40 +1,28 @@
-import { AlertTriangle, ArrowRight, BookOpen, CalendarClock, CheckCircle2, ClipboardList, Clock, History, Mic, RefreshCw, ShieldCheck, Sparkles, Wrench } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import type { InterviewSession, Pack, PackProgressSummary } from '../../../../shared/pack'
+import { AlertTriangle, BookOpen, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import type { Pack, PackProgressSummary } from '../../../../shared/pack'
 import { errMsg } from '../../lib/format'
 import { PackIcon } from '../../lib/icons'
-import { navigate, paths } from '../../lib/router'
+import { link, navigate, paths } from '../../lib/router'
 import { trackJob, useJobs, useProgress } from '../../lib/study'
-import { Badge, Bar, Button, Card, EmptyState, Ring, Skeleton, useToast } from '../../ui'
+import { Button, EmptyState, Kolam, Skeleton, useToast } from '../../ui'
 import { INSTRUMENT_INFO, isNativeInstrumentId, packInstruments } from '../../../../shared/instruments'
 import { instrumentIconName, instrumentTitle } from '../../instruments/meta'
 import '../../instruments/instruments.css'
-import { PackActions } from './learn/PackActions'
-import { orderedLessons, orderedModules, pct, relTime } from './learn/util'
+import { orderedLessons, orderedModules, pct, readLastLesson } from './learn/util'
 import { usePackCommands } from './learn/usePackCommands'
 import './learn.css'
 
-const GOAL_LABEL = { interview: 'Interview prep', skill: 'Build a skill', exam: 'Exam prep', general: 'General learning' } as const
 const MIN_PER_ITEM = 1.5
 
-interface Cta { label: string; hint: string; to: string; icon: JSX.Element }
+interface Cta { label: string; hint: string; to: string }
 
 export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressSummary }): JSX.Element {
   const m = pack.manifest
   const progress = useProgress(m.id)
   const { jobs } = useJobs()
   const toast = useToast()
-  const [interviews, setInterviews] = useState<InterviewSession[] | null>(null)
   const [checking, setChecking] = useState(false)
-
-  useEffect(() => {
-    let alive = true
-    setInterviews(null)
-    window.study.listInterviews(m.id).then((r) => alive && setInterviews(r), () => alive && setInterviews([]))
-    return () => {
-      alive = false
-    }
-  }, [m.id])
 
   const lessons = useMemo(() => orderedLessons(pack), [pack])
   const modules = useMemo(() => orderedModules(pack), [pack])
@@ -50,16 +38,17 @@ export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressS
   const cta: Cta | null = useMemo(() => {
     if (lessons.length === 0 && pack.items.length === 0) return null
     const first = lessons[0]
-    if (summary.lessonsRead === 0 && summary.itemsSeen === 0 && first) return { label: `Start with ${first.title}`, hint: 'First visit: begin at the beginning.', to: paths.pack(m.id, 'learn', first.id), icon: <BookOpen size={17} /> }
-    if (summary.dueNow > 0) return { label: `Review ${summary.dueNow} due`, hint: 'Spaced review keeps what you learned.', to: paths.pack(m.id, 'review'), icon: <ArrowRight size={17} /> }
+    if (summary.lessonsRead === 0 && summary.itemsSeen === 0 && first) return { label: 'Start', hint: first.title, to: paths.pack(m.id, 'learn', first.id) }
+    if (summary.dueNow > 0) return { label: `Review ${summary.dueNow} due`, hint: '', to: paths.pack(m.id, 'review') }
     if (summary.lessonsRead < summary.lessonsTotal && progress.data) {
-      const next = unread[0]
-      if (next) return { label: `Continue: ${next.title}`, hint: `${unread.length} lesson${unread.length === 1 ? '' : 's'} left to read.`, to: paths.pack(m.id, 'learn', next.id), icon: <BookOpen size={17} /> }
+      const open = readLastLesson(m.id)
+      const next = unread.find((l) => l.id === open) ?? unread[0]
+      if (next) return { label: 'Continue', hint: next.title, to: paths.pack(m.id, 'learn', next.id) }
     }
     if (summary.lessonsRead >= summary.lessonsTotal && weakest && weakest.mastery < 0.7)
-      return { label: `Practise ${modTitle(weakest.moduleId)}`, hint: `Your weakest module at ${pct(weakest.mastery)}% mastery.`, to: paths.pack(m.id, 'practise') + `?module=${encodeURIComponent(weakest.moduleId)}`, icon: <ClipboardList size={17} /> }
-    if (summary.lessonsRead < summary.lessonsTotal) return { label: 'Continue learning', hint: '', to: paths.pack(m.id, 'learn'), icon: <BookOpen size={17} /> }
-    return { label: 'Run a mock interview', hint: 'Everything is read and strong. Test it out loud.', to: paths.pack(m.id, 'interview'), icon: <Mic size={17} /> }
+      return { label: `Practise ${modTitle(weakest.moduleId)}`, hint: `Your weakest module at ${pct(weakest.mastery)}% mastery.`, to: paths.pack(m.id, 'practise') + `?module=${encodeURIComponent(weakest.moduleId)}` }
+    if (summary.lessonsRead < summary.lessonsTotal) return { label: 'Continue learning', hint: '', to: paths.pack(m.id, 'learn') }
+    return { label: 'Run a mock interview', hint: '', to: paths.pack(m.id, 'interview') }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [summary, lessons, unread.length, progress.data, weakest, pack.items.length, m.id])
 
@@ -78,7 +67,7 @@ export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressS
     try {
       const job = await window.study.verifySources(m.id)
       trackJob(job)
-      toast.info('Checking sources', 'Progress is in the jobs tray, bottom left.')
+      toast.info('Checking sources', 'Progress is shown at the bottom of the sidebar.')
     } catch (e) {
       toast.error('Could not start the check', errMsg(e))
     } finally {
@@ -102,180 +91,115 @@ export function Overview({ pack, summary }: { pack: Pack; summary: PackProgressS
     return { days, date: end, unreadMin: Math.round(unreadMin), unseen, total, perDay: days > 0 ? Math.max(5, Math.ceil(total / days / 5) * 5) : total }
   }, [m.brief?.deadline, unread, lessons, summary, progress.data])
 
-  const lastInterview = interviews?.find((s) => s.report)
   const empty = lessons.length === 0 && pack.items.length === 0
-  const ready = pct(summary.readiness)
+  const tools = packInstruments(pack)
 
   return (
     <div className="lc lc-ov">
-      <header className="ov-hero">
-        <div className="ov-hero-main">
-          <div className="ov-hero-top">
-            <span className="ov-icon"><PackIcon name={m.icon} size={22} /></span>
-            <div className="ov-badges">
-              <Badge tone="accent">{GOAL_LABEL[m.goal]}</Badge>
-              {m.origin === 'generated' && <Badge icon={<Sparkles size={11} />}>AI-generated</Badge>}
-              {m.origin === 'imported' && <Badge>Imported</Badge>}
-            </div>
-            <span className="u-spacer" />
-            <PackActions pack={pack} />
+      <header className="ov-head">
+        <h1 className="ov-title">{m.title}</h1>
+        <p className="ov-desc">{m.description || m.subtitle}</p>
+        {!empty && (
+          <div className="ov-progress">
+            <Kolam done={summary.lessonsRead} total={summary.lessonsTotal} size={16} label={`${summary.lessonsRead} of ${summary.lessonsTotal} lessons read`} />
+            <p><b title="30% lessons read, 70% mastery of the practice items">{pct(summary.readiness)}% ready</b><span>{summary.lessonsRead} of {summary.lessonsTotal} lessons read</span><span>{summary.itemsSeen} of {summary.itemsTotal} items tried</span></p>
           </div>
-          <h1 className="ov-title">{m.title}</h1>
-          <p className="ov-sub">{m.subtitle}</p>
-          {m.description && m.description !== m.subtitle && <p className="ov-desc">{m.description}</p>}
-          <div className="ov-cta">
-            {empty ? (
+        )}
+        <div className="ov-cta">
+          {empty ? (
+            m.origin !== 'builtin' && (
               <>
-                {m.origin !== 'builtin' && <Button variant="primary" size="lg" icon={<Sparkles size={16} />} onClick={() => navigate(paths.studio(m.id))}>Add content with AI</Button>}
-                {m.origin !== 'builtin' && <Button size="lg" onClick={() => navigate(paths.pack(m.id, 'edit'))}>Write it by hand</Button>}
+                <Button variant="primary" size="lg" icon={<Sparkles size={16} />} onClick={() => navigate(paths.studio(m.id))}>Add content with AI</Button>
+                <Button size="lg" onClick={() => navigate(paths.pack(m.id, 'edit'))}>Write it by hand</Button>
               </>
-            ) : cta ? (
-              <>
-                <Button variant="primary" size="lg" icon={cta.icon} onClick={() => navigate(cta.to)}>{cta.label}</Button>
-                {cta.hint && <span className="ov-cta-hint">{cta.hint}</span>}
-              </>
-            ) : progress.loading ? (
-              <Skeleton width={260} height={40} radius={8} />
-            ) : null}
-          </div>
+            )
+          ) : cta ? (
+            <>
+              <Button variant="primary" size="lg" onClick={() => navigate(cta.to)}>{cta.label}</Button>
+              {cta.hint && <span className="ov-cta-hint">{cta.hint}</span>}
+            </>
+          ) : progress.loading ? (
+            <Skeleton width={160} height={42} radius={8} />
+          ) : null}
         </div>
-        <div className="ov-hero-ring">
-          <Ring value={summary.readiness} size={116} stroke={9} label={`Readiness ${ready} percent`}>
-            <span className="ov-ring-num">{ready}<small>%</small></span>
-          </Ring>
-          <div className="ov-ring-label">Readiness</div>
-          <div className="ov-ring-sub">30% lessons read, 70% mastery</div>
-        </div>
+        {plan && (
+          <p className="ov-plan">
+            {plan.days > 0
+              ? <><b>{plan.days} day{plan.days === 1 ? '' : 's'} to your deadline.</b> {plan.total > 0 ? `About ${plan.perDay} minutes a day covers the ${plan.unreadMin} min of unread lessons and ${plan.unseen} untried item${plan.unseen === 1 ? '' : 's'}.` : 'Everything is read and tried, so spend the time on weak spots and mock interviews.'}</>
+              : <><b>Your deadline ({plan.date.toLocaleDateString()}) has passed.</b> {plan.total > 0 ? `${plan.total} min of material is still new to you.` : 'You have covered everything.'}</>}
+          </p>
+        )}
       </header>
 
       {empty ? (
-        <Card padding="lg">
-          <EmptyState
-            icon={<BookOpen size={22} />}
-            title="This pack has no content yet"
-            description={m.origin === 'builtin' ? 'Built-in packs always ship with content. Try reloading the app.' : 'Let the AI draft lessons and practice items for it, or write them yourself in the editor.'}
-            action={m.origin !== 'builtin' ? <Button variant="primary" icon={<Sparkles size={15} />} onClick={() => navigate(paths.studio(m.id))}>Extend with AI</Button> : undefined}
-          />
-        </Card>
+        <EmptyState
+          icon={<BookOpen size={22} />}
+          title="This pack has no content yet"
+          description={m.origin === 'builtin' ? 'Built-in packs always ship with content. Try reloading the app.' : 'Let the AI draft lessons and practice items for it, or write them yourself in the editor.'}
+        />
       ) : (
-        <div className="ov-grid">
-          <section className="ov-col" aria-label="Modules">
-            <div className="lc-sechead">
-              <h2 className="t-h2">Modules</h2>
-              <span className="t-muted t-small">{summary.lessonsRead} of {summary.lessonsTotal} lessons read · {summary.itemsSeen} of {summary.itemsTotal} items seen</span>
-            </div>
-            <Card padding="none" className="ov-modules">
-              {modules.length === 0 && <EmptyState compact title="No modules yet" description="Modules group lessons and items. Add one in the editor." />}
-              {modules.map((mod) => {
-                const r = summary.modules.find((x) => x.moduleId === mod.id)
-                const lessonsTotal = r?.lessonsTotal ?? 0
-                const lessonsRead = r?.lessonsRead ?? 0
-                const itemsTotal = r?.itemsTotal ?? 0
-                const readiness = (lessonsTotal ? 0.3 * (lessonsRead / lessonsTotal) : 0) + 0.7 * (r?.mastery ?? 0)
-                const firstUnread = lessons.find((l) => l.moduleId === mod.id && !read.has(l.id)) ?? lessons.find((l) => l.moduleId === mod.id)
-                const isWeak = weakest?.moduleId === mod.id && summary.modules.length > 1 && weakest.mastery < 0.7 && itemsTotal > 0
-                return (
-                  <div className="ov-mod" key={mod.id}>
-                    <div className="ov-mod-main">
-                      <div className="ov-mod-title">
-                        <h3>{mod.title}</h3>
-                        {isWeak && <Badge tone="warn" dot>Weakest</Badge>}
-                      </div>
-                      {mod.summary && <p className="ov-mod-sum">{mod.summary}</p>}
-                      <div className="ov-mod-stats">
-                        <span><BookOpen size={12} /> {lessonsRead}/{lessonsTotal} lessons</span>
-                        <span><ClipboardList size={12} /> {r?.itemsSeen ?? 0}/{itemsTotal} items</span>
-                      </div>
-                    </div>
-                    <div className="ov-mod-bar">
-                      <div className="ov-mod-pct">{pct(readiness)}%</div>
-                      <Bar value={readiness} color="var(--pack-accent)" height={6} label={`${mod.title} readiness`} />
-                    </div>
-                    <div className="ov-mod-actions">
-                      <Button size="sm" variant="secondary" disabled={!firstUnread} onClick={() => firstUnread && navigate(paths.pack(m.id, 'learn', firstUnread.id))}>Learn</Button>
-                      <Button size="sm" variant="secondary" disabled={itemsTotal === 0} onClick={() => navigate(paths.pack(m.id, 'practise') + `?module=${encodeURIComponent(mod.id)}`)}>Practise</Button>
-                    </div>
-                  </div>
-                )
-              })}
-            </Card>
-          </section>
+        <section aria-label="Modules" className="ov-modules">
+          {modules.length === 0 && <EmptyState compact title="No modules yet" description="Modules group lessons and items. Add one in the editor." />}
+          {modules.map((mod) => {
+            const r = summary.modules.find((x) => x.moduleId === mod.id)
+            const lessonsTotal = r?.lessonsTotal ?? 0
+            const lessonsRead = r?.lessonsRead ?? 0
+            const itemsTotal = r?.itemsTotal ?? 0
+            const firstUnread = lessons.find((l) => l.moduleId === mod.id && !read.has(l.id)) ?? lessons.find((l) => l.moduleId === mod.id)
+            return (
+              <div className="ov-mod" key={mod.id}>
+                <div className="ov-mod-main">
+                  <h2>{firstUnread ? <a href={link(paths.pack(m.id, 'learn', firstUnread.id))}>{mod.title}</a> : mod.title}</h2>
+                  {mod.summary && <p>{mod.summary}</p>}
+                </div>
+                <Kolam done={lessonsRead} total={lessonsTotal} size={14} label={`${mod.title}: ${lessonsRead} of ${lessonsTotal} lessons read`} />
+                <Button size="sm" variant="ghost" disabled={itemsTotal === 0} title={itemsTotal ? `${r?.itemsSeen ?? 0} of ${itemsTotal} items tried` : 'No practice items in this module'} onClick={() => navigate(paths.pack(m.id, 'practise') + `?module=${encodeURIComponent(mod.id)}`)}>Practise</Button>
+              </div>
+            )
+          })}
+        </section>
+      )}
 
-          <aside className="ov-col ov-side" aria-label="Plan, sources and activity">
-            {plan && (
-              <Card padding="md" title={<span className="lc-cardtitle"><CalendarClock size={15} /> Deadline</span>}>
-                {plan.days > 0 ? (
-                  <>
-                    <div className="ov-plan-big"><b>{plan.days}</b> day{plan.days === 1 ? '' : 's'} left <span className="t-muted">· {plan.date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></div>
-                    {plan.total > 0 ? (
-                      <>
-                        <p className="ov-plan-line">Suggested plan: <b>{plan.perDay} min a day</b></p>
-                        <p className="t-muted t-small">Covers about {plan.unreadMin} min of unread lessons and {plan.unseen} item{plan.unseen === 1 ? '' : 's'} you have not seen yet (about {MIN_PER_ITEM} min each).</p>
-                      </>
-                    ) : (
-                      <p className="t-muted t-small">Everything is read and seen. Spend the time on weak spots and mock interviews.</p>
-                    )}
-                  </>
-                ) : (
-                  <p className="ov-plan-line">The deadline ({plan.date.toLocaleDateString()}) has passed. {plan.total > 0 ? `${plan.total} min of material is still new to you.` : 'You have covered everything.'}</p>
-                )}
-              </Card>
-            )}
+      {progress.error && <EmptyState compact tone="error" icon={<AlertTriangle size={18} />} title="Reading progress unavailable" description={progress.error} action={<Button size="sm" onClick={progress.reload}>Try again</Button>} />}
 
-            {packInstruments(pack).length > 0 && (
-              <Card padding="md" title={<span className="lc-cardtitle"><Wrench size={15} /> Tools</span>} actions={m.origin !== 'builtin' ? <Button size="sm" variant="ghost" onClick={() => navigate(paths.pack(m.id, 'edit', 'details'))}>Manage</Button> : undefined}>
-                <ul className="in-ov-list" aria-label="Tools this pack uses">
-                  {packInstruments(pack).map((id) => {
-                    const n = pack.items.filter((i) => (i.type === 'instrument' ? i.instrument === id : id === 'sql' && i.type === 'sql')).length
-                    const purpose = m.instruments.find((u) => u.id === id)?.purpose || (isNativeInstrumentId(id) ? INSTRUMENT_INFO[id].description : '')
-                    return (
-                      <li key={id}>
-                        <span className="in-tool-icon"><PackIcon name={instrumentIconName(id)} size={15} /></span>
-                        <div><b>{instrumentTitle(id, pack)}</b><span>{purpose}</span></div>
-                        <span className="in-ov-n">{n} item{n === 1 ? '' : 's'}</span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </Card>
-            )}
-
-            <Card padding="md" title={<span className="lc-cardtitle"><ShieldCheck size={15} /> Sources and trust</span>} actions={<Button size="sm" icon={<RefreshCw size={13} />} loading={checking || !!verifyJob} disabled={trust.sources === 0} onClick={() => void checkSources()}>Check sources</Button>}>
-              <dl className="ov-trust">
-                <div><dt>Verified lessons</dt><dd className={trust.verified === pack.lessons.length && pack.lessons.length > 0 ? 'is-ok' : ''}>{trust.verified}<small> / {pack.lessons.length}</small></dd></div>
-                <div><dt>Unverified</dt><dd className={trust.unverified > 0 ? 'is-warn' : ''}>{trust.unverified}</dd></div>
-                <div><dt>Without sources</dt><dd className={trust.unsourced > 0 ? 'is-warn' : ''}>{trust.unsourced}</dd></div>
-                <div><dt>Unreachable links</dt><dd className={trust.unreachable > 0 ? 'is-bad' : ''}>{trust.unreachable}<small> / {trust.sources}</small></dd></div>
-              </dl>
-              {trust.unchecked > 0 && trust.sources > 0 && <p className="t-muted t-small ov-trust-note">{trust.unchecked} link{trust.unchecked === 1 ? ' has' : 's have'} never been checked.</p>}
-              <p className="ov-note">
-                {m.origin === 'generated'
-                  ? 'This pack was written by an AI engine from your brief. It can contain mistakes, so every lesson starts unverified. Read it with its sources open and tick "I\'ve checked this" in the lesson once you trust it.'
-                  : m.origin === 'builtin'
-                    ? 'Built-in content ships with the app. Lessons list where their facts come from, so you can check them yourself.'
-                    : 'Lessons show where their facts come from. Mark a lesson as checked once you have confirmed it against its sources.'}
-              </p>
-            </Card>
-
-            <Card padding="md" title={<span className="lc-cardtitle"><History size={15} /> Recent activity</span>}>
-              <ul className="ov-activity">
-                <li><Clock size={14} /><span>Last studied</span><b>{relTime(summary.lastStudiedAt)}</b></li>
-                <li>
-                  <Mic size={14} /><span>Last interview</span>
-                  {interviews === null ? <Skeleton width={70} height={14} /> : lastInterview?.report ? <b>{pct(lastInterview.report.overall)}% <small>{relTime(lastInterview.endedAt ?? lastInterview.startedAt)}</small></b> : <b className="t-muted">None yet</b>}
+      {tools.length > 0 && (
+        <details className="ov-more">
+          <summary>Tools in this pack <span>{tools.length}</span></summary>
+          <ul className="in-ov-list" aria-label="Tools this pack uses">
+            {tools.map((id) => {
+              const n = pack.items.filter((i) => (i.type === 'instrument' ? i.instrument === id : id === 'sql' && i.type === 'sql')).length
+              const purpose = m.instruments.find((u) => u.id === id)?.purpose || (isNativeInstrumentId(id) ? INSTRUMENT_INFO[id].description : '')
+              return (
+                <li key={id}>
+                  <span className="in-tool-icon"><PackIcon name={instrumentIconName(id)} size={15} /></span>
+                  <div><b>{instrumentTitle(id, pack)}</b><span>{purpose}</span></div>
+                  <span className="in-ov-n">{n} item{n === 1 ? '' : 's'}</span>
                 </li>
-                <li><CheckCircle2 size={14} /><span>Due now</span><b>{summary.dueNow}</b></li>
-              </ul>
-              {interviews && !lastInterview && summary.itemsSeen > 0 && <Button size="sm" variant="ghost" onClick={() => navigate(paths.pack(m.id, 'interview'))}>Try a mock interview</Button>}
-            </Card>
+              )
+            })}
+          </ul>
+          {m.origin !== 'builtin' && <Button size="sm" onClick={() => navigate(paths.pack(m.id, 'edit', 'details'))}>Manage tools</Button>}
+        </details>
+      )}
 
-            {progress.error && (
-              <Card padding="md">
-                <EmptyState compact tone="error" icon={<AlertTriangle size={18} />} title="Reading progress unavailable" description={progress.error} action={<Button size="sm" onClick={progress.reload}>Try again</Button>} />
-              </Card>
-            )}
-          </aside>
-        </div>
+      {!empty && (
+        <details className="ov-more">
+          <summary>Sources and trust <span>{trust.verified} of {pack.lessons.length} lessons checked by you</span></summary>
+          <p>
+            {m.origin === 'generated'
+              ? 'An AI engine wrote this pack from your brief, so it can contain mistakes. Read each lesson with its sources open and tick "I\'ve checked this" at the end of the lesson once you trust it.'
+              : m.origin === 'builtin'
+                ? 'This pack ships with the app. Each lesson lists where its facts come from, so you can check them yourself.'
+                : 'Each lesson lists where its facts come from. Mark it as checked once you have confirmed it against its sources.'}
+          </p>
+          <p>
+            {trust.sources} source link{trust.sources === 1 ? '' : 's'}.
+            {trust.unreachable > 0 && ` ${trust.unreachable} could not be reached.`}
+            {trust.unchecked > 0 && ` ${trust.unchecked} ${trust.unchecked === 1 ? 'has' : 'have'} never been tested.`}
+            {trust.unsourced > 0 && ` ${trust.unsourced} lesson${trust.unsourced === 1 ? ' has' : 's have'} no sources.`}
+          </p>
+          <Button size="sm" icon={<RefreshCw size={13} />} loading={checking || !!verifyJob} disabled={trust.sources === 0} onClick={() => void checkSources()}>Check sources</Button>
+        </details>
       )}
     </div>
   )

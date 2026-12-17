@@ -1,138 +1,102 @@
-import { AlertTriangle, ArrowRight, Clock, Download, Flame, Layers, Loader2, Plus, RotateCcw, Sparkles } from 'lucide-react'
+import { AlertTriangle, Download, Layers, Loader2, Plus, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import type { PackSummary, StudioJob } from '../../../shared/pack'
+import type { Pack, PackSummary, StudioJob } from '../../../shared/pack'
 import { errMsg } from '../lib/format'
 import { PackIcon } from '../lib/icons'
-import { link, navigate, paths } from '../lib/router'
-import { invalidate, useJobs, usePacks, useStats } from '../lib/study'
-import { Badge, Bar, Button, Card, EmptyState, PageHeader, Ring, Skeleton, Tag, useToast } from '../ui'
+import { packPlace, placeTime, studyPlace } from '../lib/place'
+import { link, navigate, parseRoute, paths } from '../lib/router'
+import { invalidate, useJobs, usePack, usePacks, useStats } from '../lib/study'
+import { Bar, Button, EmptyState, Kolam, PageHeader, Skeleton, useToast } from '../ui'
+import { orderedLessons } from './pack/learn/util'
 
-function greeting(): string {
-  const h = new Date().getHours()
-  return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+const TAB_LABEL: Record<string, string> = { learn: 'Lessons', practise: 'Practice', review: 'Review', interview: 'Mock interview', reference: 'Reference', notes: 'Your notes', sandbox: 'SQL sandbox' }
+
+/** The pack studied last: by the screen it was on, else by recorded study time. */
+function latest(packs: PackSummary[]): PackSummary | null {
+  const seen = packs.filter((p) => placeTime(p.manifest.id) > 0 || p.progress.lastStudiedAt)
+  const time = (p: PackSummary): number => Math.max(placeTime(p.manifest.id), Date.parse(p.progress.lastStudiedAt ?? '') || 0)
+  return seen.sort((a, b) => time(b) - time(a))[0] ?? null
 }
 
-function TodayStrip({ packs }: { packs: PackSummary[] | null }): JSX.Element {
-  const stats = useStats()
-  const s = stats.data
-  const due = (packs ?? []).reduce((n, p) => n + p.progress.dueNow, 0)
-  const goal = s?.dailyGoalMinutes ?? 30
-  const mins = s?.today.minutes ?? 0
-  const next = useMemo(() => {
-    if (!packs?.length) return null
-    const byRecent = [...packs].sort((a, b) => (b.progress.lastStudiedAt ?? '').localeCompare(a.progress.lastStudiedAt ?? ''))
-    const p = byRecent[0]
-    return { pack: p, to: p.progress.dueNow > 0 ? paths.pack(p.manifest.id, 'review') : paths.pack(p.manifest.id, 'learn') }
-  }, [packs])
+/** Where to go on, and what to call it: the open lesson or item, else the next unread lesson. */
+function resume(p: PackSummary, pack: Pack | null): { to: string; title: string } {
+  const to = studyPlace(p.manifest.id)
+  const r = parseRoute(to)
+  const name = r.tab === 'learn' ? pack?.lessons.find((l) => l.id === r.subId)?.title : r.tab === 'practise' ? pack?.items.find((i) => i.id === r.subId)?.title : undefined
+  if (name) return { to, title: name }
+  if (r.tab === 'learn') {
+    const first = pack && p.progress.lessonsRead === 0 ? orderedLessons(pack)[0] : undefined
+    return first ? { to: paths.pack(p.manifest.id, 'learn', first.id), title: first.title } : { to: paths.pack(p.manifest.id, 'learn'), title: TAB_LABEL.learn }
+  }
+  return { to, title: TAB_LABEL[r.tab ?? 'learn'] ?? p.manifest.title }
+}
+
+function Continue({ p }: { p: PackSummary }): JSX.Element {
+  const m = p.manifest
+  const pack = usePack(m.id)
+  const pr = p.progress
+  const r = resume(p, pack.data)
   return (
-    <div className="today">
-      <div className="today-cell">
-        <span className="today-icon is-flame"><Flame size={18} /></span>
-        <div>
-          <div className="today-num">{s ? s.streakDays : <Skeleton width={28} height={22} />}<span className="today-unit"> day streak</span></div>
-          <div className="today-sub">{s && s.streakDays > 0 ? 'Keep it going today' : 'Study today to start a streak'}</div>
-        </div>
+    <section className="resume" aria-label="Continue" style={{ ['--pack-accent' as string]: m.accent }}>
+      <p className="resume-pack">{m.title}</p>
+      <h2 className="resume-title">{pack.data ? r.title : <Skeleton width={320} height={32} />}</h2>
+      <Kolam done={pr.lessonsRead} total={pr.lessonsTotal} size={16} label={`${pr.lessonsRead} of ${pr.lessonsTotal} lessons read`} />
+      <div className="resume-actions">
+        <Button variant="primary" size="lg" onClick={() => navigate(r.to)}>Continue</Button>
+        {pr.dueNow > 0 && <Button size="lg" variant="ghost" onClick={() => navigate(paths.pack(m.id, 'review'))}>Review {pr.dueNow} due</Button>}
       </div>
-      <div className="today-cell">
-        <span className="today-icon"><Clock size={18} /></span>
-        <div className="today-grow">
-          <div className="today-num">{s ? mins : <Skeleton width={28} height={22} />}<span className="today-unit"> / {goal} min today</span></div>
-          <Bar value={goal ? mins / goal : 0} color="var(--accent)" height={5} label="Minutes studied today" />
-        </div>
-      </div>
-      <div className="today-cell">
-        <span className="today-icon"><RotateCcw size={18} /></span>
-        <div>
-          <div className="today-num">{packs ? due : <Skeleton width={28} height={22} />}<span className="today-unit"> due for review</span></div>
-          <div className="today-sub">{due > 0 ? 'Spaced review is waiting' : 'Nothing due right now'}</div>
-        </div>
-      </div>
-      <div className="today-cta">
-        {next ? (
-          <>
-            <span className="today-next" title={next.pack.manifest.title}>Up next · {next.pack.manifest.title}</span>
-            <Button variant="primary" size="lg" icon={<ArrowRight size={16} />} onClick={() => navigate(next.to)}>
-              {next.pack.progress.dueNow > 0 ? `Review ${next.pack.progress.dueNow} due` : 'Continue learning'}
-            </Button>
-          </>
-        ) : (
-          <Button variant="primary" size="lg" icon={<Sparkles size={16} />} onClick={() => navigate(paths.studio())}>Create your first pack</Button>
-        )}
-      </div>
-    </div>
+    </section>
   )
 }
 
-function PackCard({ p, job }: { p: PackSummary; job?: StudioJob }): JSX.Element {
+function PackRow({ p, job }: { p: PackSummary; job?: StudioJob }): JSX.Element {
   const m = p.manifest
-  const generating = !!job
   const pr = p.progress
   return (
-    <a href={link(paths.pack(m.id))} className="pack-card-link" style={{ ['--pack-accent' as string]: m.accent }}>
-      <Card interactive accent={m.accent} padding="none" className={'pack-card' + (generating ? ' is-generating' : '')}>
-        <div className="pack-card-body">
-          <div className="pack-card-head">
-            <span className="pack-card-icon"><PackIcon name={m.icon} size={20} /></span>
-            <div className="pack-card-titles">
-              <h3 className="pack-card-title">{m.title}</h3>
-              <p className="pack-card-sub">{m.subtitle}</p>
-            </div>
-            {generating ? (
-              <span className="pack-card-gen"><Loader2 size={18} className="ui-spin" /></span>
-            ) : (
-              <Ring value={pr.readiness} size={54} stroke={5} label={`Readiness ${Math.round(pr.readiness * 100)} percent`}>{Math.round(pr.readiness * 100)}%</Ring>
-            )}
-          </div>
-          {generating ? (
-            <div className="pack-card-genbox">
-              <div className="pack-card-genrow"><span>Generating</span><span>{Math.round(job.progress * 100)}%</span></div>
-              <Bar value={job.progress} height={5} active />
-              <div className="pack-card-gensub">{job.steps.find((s) => s.state === 'running')?.label ?? 'Starting'}</div>
-            </div>
-          ) : (
-            <div className="pack-card-meta">
-              <span>{p.counts.lessons} {p.counts.lessons === 1 ? 'lesson' : 'lessons'}</span>
-              <i />
-              <span>{p.counts.items} {p.counts.items === 1 ? 'item' : 'items'}</span>
-              <span className="u-spacer" />
-              {pr.dueNow > 0 ? <Badge tone="accent" dot>{pr.dueNow} due</Badge> : pr.itemsSeen > 0 ? <Badge tone="ok">Up to date</Badge> : <Badge>New</Badge>}
-            </div>
-          )}
-        </div>
-        <div className="pack-card-foot">
-          <Tag>{m.origin === 'builtin' ? 'Built-in' : m.origin === 'generated' ? 'AI-generated' : m.origin === 'imported' ? 'Imported' : 'Manual'}</Tag>
-          {m.capabilities.includes('sql') && <Tag>SQL sandbox</Tag>}
-          <span className="u-spacer" />
-          <span className="pack-card-open">{generating ? 'Building…' : 'Open'}<ArrowRight size={13} /></span>
-        </div>
-      </Card>
+    <a href={link(packPlace(m.id))} className="pack-card-link" style={{ ['--pack-accent' as string]: m.accent }}>
+      <span className="pack-row-icon"><PackIcon name={m.icon} size={20} /></span>
+      <span className="pack-row-text">
+        <span className="pack-row-title">{m.title}</span>
+        <span className="pack-row-sub">{m.subtitle}</span>
+      </span>
+      {job ? (
+        <span className="pack-row-job">
+          <span><Loader2 size={13} className="ui-spin" /> {job.steps.find((s) => s.state === 'running')?.label ?? 'Starting'}</span>
+          <Bar value={job.progress} height={4} color="var(--accent)" active />
+        </span>
+      ) : (
+        <span className="pack-row-progress">
+          <Kolam done={pr.lessonsRead} total={p.counts.lessons} size={9} label={`${pr.lessonsRead} of ${p.counts.lessons} lessons read`} />
+          <span className="pack-row-counts">
+            <span>{p.counts.lessons} {p.counts.lessons === 1 ? 'lesson' : 'lessons'}</span>
+            <span>{p.counts.items} {p.counts.items === 1 ? 'item' : 'items'}</span>
+            {pr.dueNow > 0 && <span className="is-due">{pr.dueNow} due</span>}
+          </span>
+        </span>
+      )}
     </a>
   )
 }
 
 function Activity(): JSX.Element | null {
   const stats = useStats()
-  const days = stats.data?.last30
-  if (!days) return null
+  const s = stats.data
+  if (!s) return null
+  const days = s.last30
   const max = Math.max(30, ...days.map((d) => d.minutes))
-  const goal = stats.data?.dailyGoalMinutes ?? 30
-  const total = days.reduce((a, d) => a + d.minutes, 0)
-  const active = days.filter((d) => d.minutes > 0).length
+  const today = Math.round(s.today.minutes)
   return (
-    <Card padding="md" className="activity">
-      <div className="activity-head">
-        <h2 className="t-h2">Last 30 days</h2>
-        <span className="t-muted t-small">{total} {total === 1 ? 'minute' : 'minutes'} over {active} study {active === 1 ? 'day' : 'days'}</span>
-      </div>
+    <section className="activity" aria-label="Study time">
+      <p>
+        <b>{today} of {s.dailyGoalMinutes} minutes today</b>
+        {s.streakDays > 0 && <span>{s.streakDays}-day streak</span>}
+      </p>
       <div className="activity-bars" role="img" aria-label="Minutes studied per day for the last 30 days">
         {days.map((d, i) => (
-          <div key={d.date} className="activity-col" title={`${d.date}: ${d.minutes} min`}>
-            <div className={'activity-bar' + (d.minutes >= goal ? ' is-goal' : '') + (i === days.length - 1 ? ' is-today' : '')} style={{ height: `${Math.max(d.minutes ? 6 : 2, (d.minutes / max) * 100)}%` }} />
-          </div>
+          <i key={d.date} title={`${d.date}: ${Math.round(d.minutes)} min`} className={(d.minutes > 0 ? 'is-on' : '') + (i === days.length - 1 ? ' is-today' : '')} style={{ height: `${Math.max(d.minutes ? 12 : 6, (d.minutes / max) * 100)}%` }} />
         ))}
       </div>
-      <div className="activity-axis"><span>30 days ago</span><span>Today</span></div>
-    </Card>
+    </section>
   )
 }
 
@@ -142,6 +106,8 @@ export function Library(): JSX.Element {
   const toast = useToast()
   const [importing, setImporting] = useState(false)
   const jobByPack = useMemo(() => new Map(running.filter((j) => j.packId).map((j) => [j.packId as string, j])), [running])
+
+  const last = useMemo(() => latest(packs.data ?? []), [packs.data])
 
   const doImport = async (): Promise<void> => {
     setImporting(true)
@@ -161,26 +127,17 @@ export function Library(): JSX.Element {
   return (
     <div className="page-wide library">
       <PageHeader
-        eyebrow={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
-        title={`${greeting()}.`}
-        actions={<><Button icon={<Download size={15} />} onClick={() => void doImport()} loading={importing}>Import</Button><Button variant="primary" icon={<Plus size={15} />} onClick={() => navigate(paths.studio())}>New pack</Button></>}
+        title="Library"
+        actions={<><Button variant="ghost" icon={<Download size={15} />} onClick={() => void doImport()} loading={importing}>Import</Button><Button icon={<Plus size={15} />} onClick={() => navigate(paths.studio())}>New pack</Button></>}
       />
 
-      <TodayStrip packs={packs.data} />
-
-      <div className="library-section-head">
-        <h2 className="t-h2">Your packs</h2>
-        {packs.data && packs.data.length > 0 && <span className="t-muted t-small">{packs.data.length} pack{packs.data.length === 1 ? '' : 's'}</span>}
-      </div>
+      {last && <Continue key={last.manifest.id} p={last} />}
 
       {packs.error ? (
         <EmptyState tone="error" icon={<AlertTriangle size={22} />} title="Could not load your packs" description={packs.error} action={<Button onClick={packs.reload}>Try again</Button>} />
       ) : packs.loading && !packs.data ? (
-        <div className="u-grid-cards">
-          {[0, 1, 2].map((i) => <Skeleton key={i} height={170} radius={12} />)}
-        </div>
+        <div className="u-stack">{[0, 1, 2].map((i) => <Skeleton key={i} height={64} radius={8} />)}</div>
       ) : packs.data && packs.data.length === 0 ? (
-        <Card padding="lg">
           <EmptyState
             icon={<Layers size={24} />}
             title="No packs yet"
@@ -192,21 +149,13 @@ export function Library(): JSX.Element {
               </>
             }
           />
-        </Card>
       ) : (
-        <div className="u-grid-cards">
-          {packs.data?.map((p) => <PackCard key={p.manifest.id} p={p} job={jobByPack.get(p.manifest.id)} />)}
+        <div className="pack-rows">
+          {packs.data?.map((p) => <PackRow key={p.manifest.id} p={p} job={jobByPack.get(p.manifest.id)} />)}
         </div>
       )}
 
-      {packs.data && packs.data.length > 0 && (
-        <>
-          <div className="library-section-head" style={{ marginTop: 'var(--s-7)' }}>
-            <h2 className="t-h2">Activity</h2>
-          </div>
-          <Activity />
-        </>
-      )}
+      {packs.data && packs.data.length > 0 && <Activity />}
     </div>
   )
 }

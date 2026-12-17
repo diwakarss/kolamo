@@ -1,46 +1,43 @@
-import { ChevronRight, PanelRight, Search } from 'lucide-react'
-import { PackIcon } from '../lib/icons'
-import { link, type Route } from '../lib/router'
+import { PanelRight } from 'lucide-react'
+import { PackActions } from '../pages/pack/learn/PackActions'
+import { tabPlace } from '../lib/place'
+import { navigate, paths, type PackTab, type Route } from '../lib/router'
 import { usePacks } from '../lib/study'
-import { Badge, IconButton, Kbd, Ring } from '../ui'
+import { IconButton, Tabs, type TabItem } from '../ui'
 
-const TITLES: Record<string, string> = { library: 'Library', studio: 'Pack Studio', settings: 'Settings', notfound: 'Not found' }
-
-export function AppBar(props: { route: Route; tutorOpen: boolean; onToggleTutor: () => void; onPalette: () => void }): JSX.Element {
-  const { route, tutorOpen, onToggleTutor, onPalette } = props
+/** The one bar above a pack: its name, its tabs, the tutor and the pack menu. Screens outside a pack have no bar. */
+export function AppBar(props: { route: Route; tutorOpen: boolean; onToggleTutor: () => void }): JSX.Element | null {
+  const { route, tutorOpen, onToggleTutor } = props
   const packs = usePacks()
-  const pack = route.name === 'pack' || (route.name === 'studio' && route.packId) ? packs.data?.find((p) => p.manifest.id === route.packId) : undefined
-  const isPack = route.name === 'pack'
+  const pack = packs.data?.find((p) => p.manifest.id === route.packId)
+  if (route.name !== 'pack') return null
+  const packId = route.packId as string
+  const tab = route.tab ?? 'overview'
+  const due = pack?.progress.dueNow ?? 0
+  const items: TabItem[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'learn', label: 'Learn' },
+    { id: 'practise', label: 'Practise' },
+    { id: 'review', label: 'Review', badge: due > 0 ? due : undefined },
+    { id: 'interview', label: 'Interview' },
+    { id: 'reference', label: 'Reference' },
+    { id: 'notes', label: 'Notes' },
+    { id: 'sandbox', label: 'Sandbox', hidden: !pack?.manifest.capabilities.includes('sql') },
+    // The editor lives in the pack menu; its tab shows only while it is open.
+    { id: 'edit', label: 'Edit', hidden: tab !== 'edit' }
+  ]
+  // A tab opens where it was left. Clicking the tab you are on goes to its front page.
+  const open = (id: string): void => {
+    const t = id as PackTab
+    navigate(t === tab ? paths.pack(packId, t) : tabPlace(packId, t))
+  }
   return (
-    <header className="appbar">
-      <div className="appbar-title">
-        {pack ? (
-          <>
-            <a href={link('/')} className="crumb">Library</a>
-            <ChevronRight size={14} className="crumb-sep" />
-            <span className="appbar-pack-icon" style={{ ['--pack-accent' as string]: pack.manifest.accent }}>
-              <PackIcon name={pack.manifest.icon} size={14} />
-            </span>
-            <span className="appbar-pack-title">{pack.manifest.title}</span>
-            {isPack && (
-              <span className="appbar-ready" title="Readiness: 30% lessons read, 70% mastery of practice items">
-                <Ring value={pack.progress.readiness} size={26} stroke={3.5} color={pack.manifest.accent}>{false}</Ring>
-                <span className="appbar-ready-text"><strong>{Math.round(pack.progress.readiness * 100)}%</strong> ready</span>
-                {pack.progress.dueNow > 0 && <Badge tone="accent">{pack.progress.dueNow} due</Badge>}
-              </span>
-            )}
-          </>
-        ) : (
-          <span className="appbar-page-title">{TITLES[route.name] ?? ''}</span>
-        )}
-      </div>
+    <header className="appbar" style={{ ['--pack-accent' as string]: pack?.manifest.accent }}>
+      <span className="appbar-pack-title" title={pack?.manifest.title}>{pack?.manifest.title}</span>
+      <Tabs items={items} value={tab} onChange={open} ariaLabel="Pack sections" />
       <span className="u-spacer" />
-      <button className="palette-trigger" onClick={onPalette} aria-label="Open command palette">
-        <Search size={14} />
-        <span>Search or jump to…</span>
-        <Kbd keys="Ctrl K" />
-      </button>
-      {isPack && <IconButton icon={<PanelRight size={17} />} label="Toggle tutor (Ctrl /)" active={tutorOpen} onClick={onToggleTutor} />}
+      <IconButton icon={<PanelRight size={17} />} label="Toggle tutor (Ctrl /)" active={tutorOpen} onClick={onToggleTutor} />
+      {pack && <PackActions pack={pack} />}
     </header>
   )
 }

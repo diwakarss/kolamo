@@ -4,6 +4,7 @@ import type { Pack, PackProgress } from '../../../../shared/pack'
 import { itemTypeShort } from '../../components/items/itemMeta'
 import { onActivatable, useKeys } from '../../components/items/shared'
 import { errMsg } from '../../lib/format'
+import { clearSession, loadSession, newSession, saveSession } from '../../lib/place'
 import { navigate, paths } from '../../lib/router'
 import { invalidate, useProgress } from '../../lib/study'
 import { useStudyTimer } from '../../lib/useStudyTimer'
@@ -13,6 +14,7 @@ import { SessionRunner, type SessionSummaryInfo } from './practise/SessionRunner
 import './practise.css'
 
 const DAY = 86_400_000
+const NEW_TITLE = 'Learn new items'
 const dayName = (d: Date): string => d.toLocaleDateString(undefined, { weekday: 'short' })
 
 /** Counts of items due per day for today (including overdue) and the next 6 days. */
@@ -46,7 +48,10 @@ export function Review({ pack }: { pack: Pack }): JSX.Element {
   const packId = pack.manifest.id
   useStudyTimer(packId)
   const progress = useProgress(packId)
-  const [queue, setQueue] = useState<{ ids: string[]; title: string; kind: 'due' | 'new' } | null>(null)
+  const [queue, setQueue] = useState<{ ids: string[]; title: string; kind: 'due' | 'new' } | null>(() => {
+    const s = loadSession(packId, 'review', (id) => pack.items.some((i) => i.id === id))
+    return s ? { ids: s.ids, title: s.title, kind: s.title === NEW_TITLE ? 'new' : 'due' } : null
+  })
   const [fetched, setFetched] = useState<{ due: string[]; fresh: string[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [nonce, setNonce] = useState(0)
@@ -77,12 +82,16 @@ export function Review({ pack }: { pack: Pack }): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [packId, nonce, !!progress.data, !!queue])
 
+  const begin = useCallback((q: { ids: string[]; title: string; kind: 'due' | 'new' }): void => {
+    saveSession(packId, 'review', newSession(q.ids, q.title))
+    setQueue(q)
+  }, [packId])
   const startDue = useCallback((): void => {
-    if (fetched?.due.length) setQueue({ ids: fetched.due, title: 'Spaced review', kind: 'due' })
-  }, [fetched])
+    if (fetched?.due.length) begin({ ids: fetched.due, title: 'Spaced review', kind: 'due' })
+  }, [fetched, begin])
   const startNew = useCallback((): void => {
-    if (fetched?.fresh.length) setQueue({ ids: fetched.fresh.slice(0, 10), title: 'Learn new items', kind: 'new' })
-  }, [fetched])
+    if (fetched?.fresh.length) begin({ ids: fetched.fresh.slice(0, 10), title: NEW_TITLE, kind: 'new' })
+  }, [fetched, begin])
 
   // Palette "Start spaced review" asks for an immediate start.
   useEffect(() => {
@@ -110,6 +119,7 @@ export function Review({ pack }: { pack: Pack }): JSX.Element {
 
   const exit = (): void => {
     invalidate(`progress:${packId}`)
+    clearSession(packId, 'review')
     setQueue(null)
     setFetched(null)
     setNonce((n) => n + 1)
@@ -139,6 +149,7 @@ export function Review({ pack }: { pack: Pack }): JSX.Element {
           ids={queue.ids}
           title={queue.title}
           requeueFailed
+          slot="review"
           onExit={exit}
           exitLabel={queue.kind === 'due' ? 'Done' : 'Back to review'}
           summaryExtra={(info) => <NextDue info={info} progress={progress.data} validIds={validIds} />}
@@ -194,7 +205,7 @@ export function Review({ pack }: { pack: Pack }): JSX.Element {
           />
         </Card>
       )}
-      <WeekChart days={days} />
+      {days.some((d) => d.n > 0) && <WeekChart days={days} />}
       {fetched.fresh.length > 0 && due.length > 0 && (
         <p className="t-small t-muted pr-review-foot"><Sparkles size={13} /> You also have unseen items waiting in <a className="ir-link" href={`#${paths.pack(packId, 'practise')}`}>Practise</a>.</p>
       )}

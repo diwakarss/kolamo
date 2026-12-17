@@ -51,7 +51,7 @@ export function InterviewReport(props: { pack: Pack; session: InterviewSession; 
       <Card padding="lg" className="iv-report-hero">
         <ScoreRing score={r.overall} size={112} stroke={9} />
         <div className="u-grow">
-          <div className="t-eyebrow">{personaTitle(session.config.persona)} · {new Date(session.startedAt).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+          <div className="t-eyebrow">{personaTitle(session.config.persona)}, {new Date(session.startedAt).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
           <h1 className="pr-h1 iv-report-title">{r.overall >= 0.8 ? 'Interview ready' : r.overall >= 0.7 ? 'A passing interview' : r.overall >= 0.5 ? 'Getting there' : 'Needs more practice'}</h1>
           <div className="pr-stats">
             <span>{answered.length} of {session.turns.length} answered</span>

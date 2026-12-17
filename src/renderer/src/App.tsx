@@ -10,6 +10,7 @@ import { TutorPanel } from './components/TutorPanel'
 import { useCommands } from './lib/commands'
 import { storeGet, storeSet } from './lib/format'
 import { PackIcon } from './lib/icons'
+import { packPlace, useScrollMemory } from './lib/place'
 import { navigate, paths, useRoute } from './lib/router'
 import { saveSettings, usePack, usePacks, useSettings } from './lib/study'
 import { setThemeMode, useTheme } from './lib/theme'
@@ -119,7 +120,7 @@ function Shell(): JSX.Element {
       { id: 'go:studio', title: 'New pack with Pack Studio', group: 'Actions', icon: <Sparkles size={15} />, keywords: 'create generate', run: () => navigate(paths.studio()) },
       { id: 'act:theme', title: theme.dark ? 'Switch to light theme' : 'Switch to dark theme', group: 'Actions', icon: theme.dark ? <Sun size={15} /> : <Moon size={15} />, run: () => { const m = theme.dark ? 'light' : 'dark'; setThemeMode(m); void saveSettings({ theme: m }) } },
       ...(packs.data ?? []).flatMap((p) => [
-        { id: `pack:${p.manifest.id}`, title: p.manifest.title, subtitle: 'Open pack', group: 'Packs', icon: <PackIcon name={p.manifest.icon} size={15} />, run: () => navigate(paths.pack(p.manifest.id)) },
+        { id: `pack:${p.manifest.id}`, title: p.manifest.title, subtitle: 'Open pack', group: 'Packs', icon: <PackIcon name={p.manifest.icon} size={15} />, run: () => navigate(packPlace(p.manifest.id)) },
         { id: `review:${p.manifest.id}`, title: `Review: ${p.manifest.title}`, subtitle: `${p.progress.dueNow} due`, group: 'Actions', icon: <RotateCcw size={15} />, keywords: 'spaced review due', run: () => navigate(paths.pack(p.manifest.id, 'review')) }
       ])
     ],
@@ -131,13 +132,16 @@ function Shell(): JSX.Element {
       cp
         ? [
             ...(['overview', 'learn', 'practise', 'review', 'interview', 'reference', 'notes'] as const).map((t) => ({ id: `tab:${t}`, title: `${cp.manifest.title}: ${t[0].toUpperCase() + t.slice(1)}`, group: 'Navigate', run: () => navigate(paths.pack(cp.manifest.id, t)) })),
-            ...cp.lessons.map((l) => ({ id: `lesson:${l.id}`, title: l.title, subtitle: `Lesson · ${cp.manifest.title}`, group: 'Lessons', run: () => navigate(paths.pack(cp.manifest.id, 'learn', l.id)) })),
-            ...cp.items.map((i) => ({ id: `item:${i.id}`, title: i.title, subtitle: `${i.type} · ${cp.manifest.title}`, group: 'Practice items', run: () => navigate(paths.pack(cp.manifest.id, 'practise', i.id)) })),
+            ...cp.lessons.map((l) => ({ id: `lesson:${l.id}`, title: l.title, subtitle: 'Lesson', group: 'Lessons', run: () => navigate(paths.pack(cp.manifest.id, 'learn', l.id)) })),
+            ...cp.items.map((i) => ({ id: `item:${i.id}`, title: i.title, subtitle: i.type, group: 'Practice items', run: () => navigate(paths.pack(cp.manifest.id, 'practise', i.id)) })),
             { id: 'act:tutor', title: 'Toggle tutor panel', group: 'Actions', icon: <PanelRight size={15} />, shortcut: 'Ctrl /', run: toggleTutor }
           ]
         : [],
     [cp]
   )
+  // Packs scroll inside their own body; every other page scrolls the view.
+  const viewRef = useRef<HTMLElement>(null)
+  useScrollMemory(viewRef, route.name === 'pack' ? null : route.path)
   const content = useMemo(() => {
     switch (route.name) {
       case 'library':
@@ -157,10 +161,10 @@ function Shell(): JSX.Element {
 
   return (
     <div className="shell">
-      <Rail route={route} collapsed={collapsed} onToggle={toggleRail} reviewPackId={reviewPackId} />
+      <Rail route={route} collapsed={collapsed} onToggle={toggleRail} onPalette={() => setPalette(true)} />
       <div className="main-col">
-        <AppBar route={route} tutorOpen={tutorOpen && route.name === 'pack'} onToggleTutor={toggleTutor} onPalette={() => setPalette(true)} />
-        <main className="view" id="main">
+        <AppBar route={route} tutorOpen={tutorOpen && route.name === 'pack'} onToggleTutor={toggleTutor} />
+        <main className="view" id="main" ref={viewRef}>
           <ErrorBoundary resetKey={route.path}>{content}</ErrorBoundary>
         </main>
       </div>

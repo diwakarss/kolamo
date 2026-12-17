@@ -15,7 +15,7 @@
 
 /* lesson embeds */
 .in-embed { margin: var(--s-5) 0; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); padding: var(--s-4) var(--s-5); display: flex; flex-direction: column; gap: var(--s-3); font-family: var(--font-ui); font-size: var(--fs-base); line-height: 1.5; }
-.in-embed-head { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-xs); font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.in-embed-head { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-xs); font-weight: 650; color: var(--muted); }
 .in-embed-head svg { color: var(--pack-accent, var(--accent)); }
 .in-embed-caption { font-size: var(--fs-sm); color: var(--muted); font-family: var(--font-ui); }
 .in-embed.is-error { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 6%, var(--surface)); }
@@ -30,7 +30,7 @@
 .in-num-cell { border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--s-3) var(--s-4); background: var(--surface); }
 .in-num-cell.is-ok { border-color: var(--ok); }
 .in-num-cell.is-bad { border-color: var(--danger); }
-.in-num-cell small { display: block; font-size: var(--fs-xs); color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px; }
+.in-num-cell small { display: block; font-size: var(--fs-xs); color: var(--muted); font-weight: 600; margin-bottom: 2px; }
 .in-num-cell b { font-size: var(--fs-xl, 1.35rem); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .in-num-cell span { font-size: var(--fs-sm); color: var(--muted); margin-left: 4px; }
 .in-embed-verdict { font-size: var(--fs-sm); display: flex; align-items: center; gap: 6px; }

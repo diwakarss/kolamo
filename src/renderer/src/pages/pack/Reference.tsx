@@ -2,6 +2,7 @@ import { Check, Copy, Printer, Search, Sparkles, Table2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CheatEntry, Pack } from '../../../../shared/pack'
 import { copyText } from '../../lib/format'
+import { useStored } from '../../lib/place'
 import { navigate, paths } from '../../lib/router'
 import { useStudyTimer } from '../../lib/useStudyTimer'
 import { Button, EmptyState, Input, Kbd, MarkdownView, PageHeader } from '../../ui'
@@ -35,8 +36,9 @@ function CopyButton({ text }: { text: string }): JSX.Element {
 export function Reference({ pack }: { pack: Pack }): JSX.Element {
   const m = pack.manifest
   const entries = pack.cheatsheet
-  const [q, setQ] = useState('')
-  const [section, setSection] = useState<string | null>(null)
+  const [q, setQ] = useStored(`${m.id}/reference-q`, '')
+  const [savedSection, setSection] = useStored<string | null>(`${m.id}/reference-section`, null)
+  const section = savedSection && entries.some((e) => e.section === savedSection) ? savedSection : null
   const search = useRef<HTMLInputElement>(null)
   useStudyTimer(m.id)
   usePackCommands(m.id, m.title)
@@ -86,7 +88,7 @@ export function Reference({ pack }: { pack: Pack }): JSX.Element {
   return (
     <div className="lc lc-ref">
       <div className="ref-wrap">
-        <PageHeader className="ref-head" title="Reference" lead={`Short definitions and examples for ${m.title}.`} actions={<Button icon={<Printer size={15} />} onClick={() => window.print()} className="ref-print-btn">Print / save as PDF</Button>} />
+        <PageHeader className="ref-head" title="Reference" actions={<Button variant="ghost" icon={<Printer size={15} />} onClick={() => window.print()} className="ref-print-btn">Print / save as PDF</Button>} />
 
         <div className="ref-tools">
           <div className="ref-search">
@@ -100,7 +102,7 @@ export function Reference({ pack }: { pack: Pack }): JSX.Element {
           </div>
         </div>
 
-        <p className="ref-count t-muted t-small" aria-live="polite">{filtered.length === entries.length ? `${entries.length} entries` : `${filtered.length} of ${entries.length} entries`}</p>
+        <p className="sr-only" aria-live="polite">{filtered.length} of {entries.length} entries</p>
 
         {filtered.length === 0 ? (
           <EmptyState compact icon={<Search size={20} />} title="Nothing matches" description={`No entry contains "${q}"${section ? ` in ${section}` : ''}.`} action={<Button onClick={() => { setQ(''); setSection(null) }}>Clear filters</Button>} />

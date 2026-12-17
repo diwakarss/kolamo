@@ -2,6 +2,7 @@ import { Bot, ClipboardCheck, RotateCcw, Sparkles, Timer } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { AnswerPayload, DiagnoseItem, ExplainItem, GradeOutcome, PointVerdict, RubricPoint } from '../../../../shared/pack'
 import { errMsg, storeGet, storeSet } from '../../lib/format'
+import { readDraft, writeDraft } from '../../lib/place'
 import { Button, Checkbox, Kbd, MarkdownView, Textarea } from '../../ui'
 import { wordCount } from './itemMeta'
 import { Artifact, NoAiNotice, Notice, PointList, ScoreRing, SelfCheck, SoftTimer, useAiReady, useCtrlEnter, useElapsed } from './shared'
@@ -12,16 +13,21 @@ const TIMER_SECONDS = 180
 
 interface Props {
   item: ExplainItem | DiagnoseItem
+  /** Where an unsubmitted answer is kept. */
+  draftKey: string
   submit: (p: AnswerPayload) => Promise<GradeOutcome>
   onFollowUp: (question: string, context: string) => void
 }
 
-export function OpenRunner({ item, submit, onFollowUp }: Props): JSX.Element {
+export function OpenRunner({ item, draftKey, submit, onFollowUp }: Props): JSX.Element {
   const diag = item.type === 'diagnose'
   const rubric: RubricPoint[] = diag ? item.expectedFindings : item.rubric
   const ai = useAiReady()
-  const [text, setText] = useState('')
-  const [ask, setAsk] = useState('')
+  const [text, setTextState] = useState(() => readDraft(draftKey))
+  const [ask, setAskState] = useState(() => readDraft(`${draftKey}/ask`))
+  const setText = (v: string): void => { setTextState(v); writeDraft(draftKey, v) }
+  const setAsk = (v: string): void => { setAskState(v); writeDraft(`${draftKey}/ask`, v) }
+  const submitted = (): void => { writeDraft(draftKey, ''); writeDraft(`${draftKey}/ask`, '') }
   const [phase, setPhase] = useState<Phase>('write')
   const [outcome, setOutcome] = useState<GradeOutcome | null>(null)
   const [selfPoints, setSelfPoints] = useState<PointVerdict[] | null>(null)
@@ -58,6 +64,7 @@ export function OpenRunner({ item, submit, onFollowUp }: Props): JSX.Element {
         setOutcome(null)
         setPhase('selfcheck')
       } else {
+        submitted()
         setOutcome(o)
         setPhase('result')
       }
@@ -73,6 +80,7 @@ export function OpenRunner({ item, submit, onFollowUp }: Props): JSX.Element {
     setErr(null)
     try {
       const o = await submit(payload(score))
+      submitted()
       setSelfPoints(points)
       setOutcome(o)
       setPhase('result')

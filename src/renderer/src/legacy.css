@@ -124,8 +124,6 @@ button.pill:hover {
 }
 .side-title {
   font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--muted);
   font-weight: 600;
   margin: 14px 4px 6px;

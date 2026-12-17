@@ -2,7 +2,17 @@
 
 The project was built in four phases. Dates are not recorded per phase; the order is. `git log --oneline` has the detail.
 
-## Phase 4c: integration (this release)
+## Calmer design, and the app remembers where you left off
+
+- **Where you left off** (`lib/place.ts`, localStorage): every pack and every tab reopens on its last screen at the same scroll position, also after a restart. Practise keeps its filters, sort and search; a running set or review continues at the same question; answers typed but not submitted are kept as drafts; Reference and Notes keep their view. Clicking the tab you are on goes to its front page.
+- **One bar** above a pack (title, tabs, tutor, menu) instead of two, and none outside a pack. Search is in the sidebar.
+- **Library** opens with the lesson to continue, then one row per pack. **Overview** lists modules; tools and trust details fold away. **Learn** opens one module at a time. **Practise** has one list with a filter button instead of rows of controls.
+- **Kolam** (`ui/Kolam.tsx`): progress is a row of dots with a line woven round the finished ones, in place of rings and bars.
+- New colours: slate and chalk with turmeric as the only accent; boxes, badges, icon tiles and capitals removed where they carried nothing. `--accent` is for text and lines, `--accent-fill` with `--on-accent` for filled controls.
+- Minutes studied today are whole numbers.
+- `test/place.test.ts`, `scripts/verify-left-off.cjs` (real app, including a restart).
+
+## Phase 4c: integration
 
 Four builders added instruments in parallel; this phase made them one product.
 

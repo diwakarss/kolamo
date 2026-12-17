@@ -2,7 +2,7 @@
 
 Import everything from the barrel: `import { Button, Card, useToast } from '../../ui'` (path relative to your file).
 The barrel also loads `tokens.css` and `ui.css`. Browser preview of every component: `npm run dev:web`, open `#/_kit`.
-All colours, spacing and radii are CSS variables from `tokens.css` (light and dark via `:root[data-theme]`): use `var(--surface)`, `var(--text)`, `var(--muted)`, `var(--accent)`, `var(--border)`, `var(--ok|warn|danger|info)`, spacing `--s-1..--s-9` (4px base), radii `--r-sm|md|lg|xl`, `--font-ui|mono` (one typeface throughout; mono is for code only). A pack page sets `--pack-accent` on its wrapper (PackLayout does it): use `var(--pack-accent)` for pack-coloured bits.
+All colours, spacing and radii are CSS variables from `tokens.css` (light and dark via `:root[data-theme]`): use `var(--surface)`, `var(--text)`, `var(--muted)`, `var(--accent)` (text and lines), `var(--accent-fill)` with `var(--on-accent)` (filled controls), `var(--border)`, `var(--ok|warn|danger|info)`, spacing `--s-1..--s-9` (4px base), radii `--r-sm|md|lg|xl`, `--font-ui|mono` (one typeface throughout; mono is for code only). A pack page sets `--pack-accent` on its wrapper (PackLayout does it): use `var(--pack-accent)` for pack-coloured bits.
 Never use the legacy classes (`.card`, `.btn`, `.pill`, `.md`, `.row` ...) in new code.
 
 ## Layout and text utility classes
@@ -17,6 +17,7 @@ All props are typed; every component accepts `className` unless noted.
 - **Badge** `tone?: 'neutral'|'accent'|'ok'|'warn'|'danger'|'info'`, `dot?`, `icon?`. `<Badge tone="warn">Unverified</Badge>`
 - **Tag** `color?: cssColour`, `icon?`, `onRemove?`. `<Tag color="#0d9488">rag</Tag>`
 - **Kbd** `keys?: string` (space separated caps) or children. `<Kbd keys="Ctrl Enter"/>`
+- **Kolam** `done`, `total`, `label`, `size?`. Lesson progress: one dot per lesson, a line woven round the read ones, closed when complete. Use it instead of a ring or bar for lessons.
 - **Ring** `value: 0..1`, `size?=56`, `stroke?=5`, `color?` (pack accent), `label?`, children = centre content (default percentage; `{false}` = empty). `<Ring value={0.46}>46%</Ring>`
 - **Bar** `value: 0..1`, `color?`, `height?=6`, `label?`, `active?` (shimmer). `<Bar value={p.progress} />`
 - **Tabs** `items: {id,label,icon?,badge?,disabled?,hidden?}[]`, `value`, `onChange(id)`, `accent?`, `ariaLabel?`. `<Tabs items={t} value={tab} onChange={setTab}/>`
@@ -29,7 +30,7 @@ All props are typed; every component accepts `className` unless noted.
 - **Modal** `open`, `onClose`, `title?`, `description?`, `footer?`, `size?: 'sm'|'md'|'lg'`, `locked?` (no Esc/backdrop close). `<Modal open={o} onClose={close} title="Delete?" footer={<Button>OK</Button>}>...</Modal>`
 - **Drawer** `open`, `onClose`, `title?`, `side?: 'right'|'left'`, `width?=440`, `footer?`.
 - **ToastProvider / useToast()** provider is already in App. `const t = useToast(); t.success('Saved', 'detail'); t.error(...); t.info(...); t.toast({title, message?, tone?, duration?, action?: {label,onClick}})`
-- **PageHeader** `eyebrow?`, `title`, `lead?`, `actions?`. The one page header: every top-level page and pack tab uses it so titles, spacing and right-aligned actions line up. Do not write `<h1>` by hand.
+- **PageHeader** `title`, `lead?`, `actions?`. The one page header: every top-level page and pack tab uses it so titles, spacing and right-aligned actions line up. Do not write `<h1>` by hand.
 - **Menu** `label`, `items: (MenuItem | 'sep')[]`, `trigger({ open, toggle, ref })`, `align?`. Popover menu with outside-click, Esc and arrow-key handling. Use it instead of ad-hoc popovers.
 - **EmptyState** `icon?`, `title`, `description?`, `action?`, `compact?`, `tone?: 'neutral'|'error'`. Use for empty, error and "connect an AI engine" states.
 - **Skeleton** `width?`, `height?`, `radius?`, `lines?` (stacked text lines). `<Skeleton lines={3}/>`

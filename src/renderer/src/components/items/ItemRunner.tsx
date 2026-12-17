@@ -5,7 +5,7 @@ import '../../pages/pack/practise.css'
 import { link, paths } from '../../lib/router'
 import { invalidateProgress, useProgress } from '../../lib/study'
 import { useTutorContext } from '../../lib/tutorContext'
-import { Badge, Button, EmptyState, Skeleton, Tag } from '../../ui'
+import { Button, EmptyState, Skeleton } from '../../ui'
 import { openTutor } from '../../lib/tutorContext'
 import { DIFF_LABEL, itemPrompt, itemTypeLabel, pct } from './itemMeta'
 import { InstrumentRunner } from './InstrumentRunner'
@@ -82,10 +82,10 @@ function Runner({ pack, item, onDone, onSkip }: ItemRunnerProps): JSX.Element {
     case 'mcq': body = <McqRunner item={item} submit={submit} />; break
     case 'sequence': body = <SequenceRunner item={item} submit={submit} />; break
     case 'explain':
-    case 'diagnose': body = <OpenRunner item={item} submit={submit} onFollowUp={followUp} />; break
+    case 'diagnose': body = <OpenRunner item={item} draftKey={`${packId}/${item.id}`} submit={submit} onFollowUp={followUp} />; break
     case 'sql':
       body = pack.manifest.capabilities.includes('sql')
-        ? <Suspense fallback={<Skeleton height={180} radius={10} />}><SqlRunner item={item} submit={submit} /></Suspense>
+        ? <Suspense fallback={<Skeleton height={180} radius={10} />}><SqlRunner item={item} draftKey={`${packId}/${item.id}`} submit={submit} /></Suspense>
         : <EmptyState compact tone="error" title="This item needs the SQL sandbox" description="The pack does not declare the sql capability, so this item cannot be run." />
       break
  case 'instrument': body = <InstrumentRunner pack={pack} item={item} previous={prior ?? undefined} submit={submit} />; break
@@ -99,18 +99,15 @@ function Runner({ pack, item, onDone, onSkip }: ItemRunnerProps): JSX.Element {
     <article className="ir" aria-label={item.title} tabIndex={-1} ref={articleRef}>
       <header className="ir-head">
         <div className="ir-badges">
-          {module && <Badge tone="accent">{module.title}</Badge>}
-          <Badge>{DIFF_LABEL[item.difficulty]}</Badge>
-          <Badge tone="info">{itemTypeLabel(item, pack)}</Badge>
+          <span>{itemTypeLabel(item, pack)}</span>
+          <span>{DIFF_LABEL[item.difficulty]}</span>
+          {module && <span>{module.title}</span>}
           <span className="u-spacer" />
           {prev === undefined ? null : prev && prev.bestScore != null ? (
-            <span className="ir-best" title={`${prev.attempts} attempt${prev.attempts === 1 ? '' : 's'}`}>Previous best <strong>{pct(prev.bestScore)}</strong> · {prev.attempts} {prev.attempts === 1 ? 'attempt' : 'attempts'}</span>
-          ) : (
-            <span className="ir-best">First time</span>
-          )}
+            <span className="ir-best" title={`${prev.attempts} attempt${prev.attempts === 1 ? '' : 's'}`}>Previous best <strong>{pct(prev.bestScore)}</strong></span>
+          ) : null}
         </div>
         <h2 className="ir-title">{item.title}</h2>
-        {item.tags.length > 0 && <div className="ir-tags">{item.tags.map((t) => <Tag key={t}>{t}</Tag>)}</div>}
       </header>
       <div className="ir-body">{body}</div>
       <footer className="ir-foot">
@@ -118,7 +115,7 @@ function Runner({ pack, item, onDone, onSkip }: ItemRunnerProps): JSX.Element {
         {onSkip && !answered && <Button size="sm" variant="ghost" icon={<SkipForward size={14} />} onClick={onSkip}>Skip</Button>}
         <span className="u-spacer" />
         {editable && (
-          <a className="ir-report" href={link(paths.pack(packId, 'edit', 'items', item.id))}><Flag size={13} /> Report a problem with this item</a>
+          <a className="ir-report" href={link(paths.pack(packId, 'edit', 'items', item.id))}><Flag size={13} /> Fix this item</a>
         )}
       </footer>
     </article>

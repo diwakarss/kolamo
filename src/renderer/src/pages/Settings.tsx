@@ -1,4 +1,4 @@
-import { Bot, Database, FolderOpen, Info, Monitor, Moon, Palette, Sun, Target } from 'lucide-react'
+import { FolderOpen, Monitor, Moon, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { DbStatus } from '../../../shared/ipc'
 import { APP_NAME } from '../../../shared/pack'
@@ -9,11 +9,10 @@ import { saveSettings, useAiStatus, usePacks, useSettings } from '../lib/study'
 import { setThemeMode, type ThemeMode } from '../lib/theme'
 import { Button, Card, Field, Input, PageHeader, SegmentedControl, Skeleton, useToast } from '../ui'
 
-function Section(props: { icon: JSX.Element; title: string; desc?: string; children: React.ReactNode }): JSX.Element {
+function Section(props: { title: string; desc?: string; children: React.ReactNode }): JSX.Element {
   return (
     <section className="settings-section">
       <div className="settings-section-head">
-        <span className="settings-icon">{props.icon}</span>
         <div>
           <h2 className="t-h2">{props.title}</h2>
           {props.desc && <p className="t-muted t-small settings-desc">{props.desc}</p>}
@@ -55,11 +54,11 @@ export function Settings(): JSX.Element {
     <div className="page settings">
       <PageHeader title="Settings" lead="Everything here is stored on this computer." />
 
-      <Section icon={<Bot size={18} />} title="AI engines" desc="Powers grading, the tutor, mock interviews and Pack Studio. Everything else works without one.">
+      <Section title="AI engines" desc="Powers grading, the tutor, mock interviews and Pack Studio. Everything else works without one.">
         <AiConnect ai={ai.data} onAi={ai.set} />
       </Section>
 
-      <Section icon={<Palette size={18} />} title="Appearance">
+      <Section title="Appearance">
         {s ? (
           <SegmentedControl<ThemeMode>
             ariaLabel="Theme"
@@ -73,7 +72,7 @@ export function Settings(): JSX.Element {
         ) : <Skeleton width={240} height={34} />}
       </Section>
 
-      <Section icon={<Target size={18} />} title="Daily goal" desc="Minutes of study that fill the bar on your Library. The streak counts any day you study.">
+      <Section title="Daily goal" desc="Minutes of study to aim for, shown in your Library. The streak counts any day you study.">
         <div className="u-row">
           <div style={{ width: 140 }}>
             <Field label="Minutes per day">
@@ -83,17 +82,17 @@ export function Settings(): JSX.Element {
         </div>
       </Section>
 
-      <Section icon={<FolderOpen size={18} />} title="Your data" desc="Packs, progress, notes and interview history are plain JSON files in this folder. Back it up by copying it.">
+      <Section title="Your data" desc="Packs, progress, notes and interview history are plain JSON files in this folder. Back it up by copying it.">
         <div className="u-row">
           <Button icon={<FolderOpen size={15} />} onClick={() => void window.study.revealDataFolder().catch((e) => toast.error('Could not open the folder', errMsg(e)))}>Open data folder</Button>
         </div>
       </Section>
 
-      <Section icon={<Database size={18} />} title="SQL sandbox connection" desc="Used by packs with the SQL capability. The built-in practice engine needs no setup; connect your own SQL Server for real T-SQL behaviour.">
+      <Section title="SQL sandbox connection" desc="Used by packs with the SQL capability. The built-in practice engine needs no setup; connect your own SQL Server for real T-SQL behaviour.">
         <DbConnect db={db} onDb={setDb} />
       </Section>
 
-      <Section icon={<Info size={18} />} title="About">
+      <Section title="About">
         <Card padding="md">
           <dl className="about">
             <div><dt>App</dt><dd>{APP_NAME}</dd></div>

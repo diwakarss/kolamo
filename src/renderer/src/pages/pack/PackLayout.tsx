@@ -1,10 +1,11 @@
-import { AlertTriangle, BookOpen, ClipboardList, Database, GraduationCap, LayoutDashboard, Mic, NotebookPen, PenLine, RotateCcw, Table2 } from 'lucide-react'
-import { Suspense, lazy, useEffect } from 'react'
+import { AlertTriangle } from 'lucide-react'
+import { Suspense, lazy, useEffect, useRef } from 'react'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
+import { forgetTab, rememberPlace, useScrollMemory } from '../../lib/place'
 import { navigate, paths, type PackTab } from '../../lib/router'
 import { InstrumentPackProvider } from '../../instruments/PackContext'
 import { usePack, usePacks } from '../../lib/study'
-import { Badge, Button, EmptyState, Skeleton, Tabs, type TabItem } from '../../ui'
+import { Button, EmptyState, Skeleton } from '../../ui'
 import { Interview } from './Interview'
 import { Learn } from './Learn'
 import { Notes } from './Notes'
@@ -20,7 +21,10 @@ function PageSkeleton(): JSX.Element {
   return <div className="page"><div className="u-stack-lg"><Skeleton height={34} width="46%" /><Skeleton lines={4} /><Skeleton height={140} radius={12} /></div></div>
 }
 
-/** Loads one pack and renders the tab bar plus the active tab. Route: #/pack/:packId/:tab?/:rest... */
+/** Tabs whose page scrolls in the pack body. Learn and Practise scroll their own panes. */
+const BODY_SCROLL: PackTab[] = ['overview', 'review', 'interview', 'reference', 'notes', 'edit']
+
+/** Loads one pack, remembers the screen it is on and renders the active tab (the tab bar is in AppBar). Route: #/pack/:packId/:tab?/:rest... */
 export function PackLayout(props: { packId: string; tab: PackTab; rest: string[]; query: Record<string, string> }): JSX.Element {
   const { packId, tab, rest, query } = props
   const pack = usePack(packId)
@@ -36,6 +40,21 @@ export function PackLayout(props: { packId: string; tab: PackTab; rest: string[]
     if (p && ((tab === 'sandbox' && !hasSql) || (tab === 'edit' && builtin))) navigate(paths.pack(packId))
   }, [p, tab, hasSql, builtin, packId])
 
+  // Remember this screen, so its tab and its pack come back to it. A lesson or item that is gone is forgotten instead.
+  const sub = rest[0]
+  const search = JSON.stringify(query)
+  useEffect(() => {
+    if (!p || (tab === 'sandbox' && !hasSql) || (tab === 'edit' && builtin)) return
+    const gone = !!sub && ((tab === 'learn' && !p.lessons.some((l) => l.id === sub)) || (tab === 'practise' && !p.items.some((i) => i.id === sub)))
+    if (gone) forgetTab(packId, tab)
+    else if (tab === 'edit') rememberPlace(packId, tab, paths.pack(packId, 'edit', ...rest.slice(0, 1)))
+    else rememberPlace(packId, tab, paths.pack(packId, tab, ...rest) + (Object.keys(query).length ? `?${new URLSearchParams(query)}` : ''))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p, packId, tab, sub, search, hasSql, builtin])
+
+  const bodyRef = useRef<HTMLDivElement>(null)
+  useScrollMemory(bodyRef, p && summary && BODY_SCROLL.includes(tab) ? `${packId}/${tab}/${rest.join('/')}` : null)
+
   if (pack.error) {
     return (
       <div className="page">
@@ -46,24 +65,10 @@ export function PackLayout(props: { packId: string; tab: PackTab; rest: string[]
   if (!p || !summary) {
     return (
       <div className="pack-layout">
-        <div className="pack-tabbar"><Skeleton width={420} height={22} /></div>
         <div className="page"><div className="u-stack-lg"><Skeleton height={34} width="46%" /><Skeleton lines={4} /><Skeleton height={140} radius={12} /></div></div>
       </div>
     )
   }
-
-  const due = summary.dueNow
-  const items: TabItem[] = [
-    { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={15} /> },
-    { id: 'learn', label: 'Learn', icon: <BookOpen size={15} /> },
-    { id: 'practise', label: 'Practise', icon: <ClipboardList size={15} /> },
-    { id: 'review', label: 'Review', icon: <RotateCcw size={15} />, badge: due > 0 ? due : undefined },
-    { id: 'interview', label: 'Interview', icon: <Mic size={15} /> },
-    { id: 'reference', label: 'Reference', icon: <Table2 size={15} /> },
-    { id: 'notes', label: 'Notes', icon: <NotebookPen size={15} /> },
-    { id: 'sandbox', label: 'Sandbox', icon: <Database size={15} />, hidden: !hasSql },
-    { id: 'edit', label: 'Edit', icon: <PenLine size={15} />, hidden: !!builtin }
-  ]
 
   let body: JSX.Element
   switch (tab) {
@@ -81,12 +86,7 @@ export function PackLayout(props: { packId: string; tab: PackTab; rest: string[]
 
   return (
     <div className="pack-layout" style={{ ['--pack-accent' as string]: p.manifest.accent }}>
-      <div className="pack-tabbar">
-        <Tabs items={items} value={tab} accent={p.manifest.accent} onChange={(t) => navigate(paths.pack(packId, t as PackTab))} ariaLabel="Pack sections" />
-        <span className="u-spacer" />
-        {p.manifest.origin === 'builtin' && <Badge icon={<GraduationCap size={11} />}>Built-in · read-only</Badge>}
-      </div>
-      <div className={'pack-body' + (fullBleed ? ' is-bleed' : '')}>
+      <div ref={bodyRef} className={'pack-body' + (fullBleed ? ' is-bleed' : '')}>
         <InstrumentPackProvider pack={p}><ErrorBoundary resetKey={`${packId}/${tab}/${rest.join('/')}`}><Suspense fallback={<PageSkeleton />}>{body}</Suspense></ErrorBoundary></InstrumentPackProvider>
       </div>
     </div>

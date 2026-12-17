@@ -1,4 +1,4 @@
-import { AlertTriangle, Briefcase, Code2, MessageCircle, Mic, Play } from 'lucide-react'
+import { AlertTriangle, Mic, Play } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { InterviewConfig, InterviewSession, Pack } from '../../../../../shared/pack'
 import { OPEN_TYPES, pct, scoreTone } from '../../../components/items/itemMeta'
@@ -8,7 +8,6 @@ import { link, navigate, paths } from '../../../lib/router'
 import { Button, Card, Checkbox, EmptyState, PageHeader, SegmentedControl, Skeleton } from '../../../ui'
 import { PERSONAS, personaTitle } from './interviewStore'
 
-const PERSONA_ICON = { recruiter: <MessageCircle size={18} />, technical: <Code2 size={18} />, 'hiring-manager': <Briefcase size={18} /> }
 
 export function InterviewSetup({ pack, initial }: { pack: Pack; initial?: InterviewConfig }): JSX.Element {
   const packId = pack.manifest.id
@@ -73,17 +72,15 @@ export function InterviewSetup({ pack, initial }: { pack: Pack; initial?: Interv
         <div className="iv-personas" role="radiogroup" aria-label="Interviewer persona">
           {PERSONAS.map((p) => (
             <button key={p.id} type="button" role="radio" aria-checked={cfg.persona === p.id} className={'iv-persona' + (cfg.persona === p.id ? ' is-on' : '')} onClick={() => set({ persona: p.id })}>
-              <span className="iv-persona-icon">{PERSONA_ICON[p.id]}</span>
               <span className="iv-persona-title">{p.title}</span>
               <span className="iv-persona-blurb">{p.blurb}</span>
-              <span className="iv-persona-focus">Looks for: {p.focus}</span>
             </button>
           ))}
         </div>
       </section>
 
       <section aria-label="Topics">
-        <div className="pr-h2-row"><h2 className="pr-h2">Topics</h2><span className="t-small t-muted">{cfg.moduleIds.length ? `${pool} questions in ${cfg.moduleIds.length} module${cfg.moduleIds.length === 1 ? '' : 's'}` : `All modules · ${pool} questions`}</span></div>
+        <div className="pr-h2-row"><h2 className="pr-h2">Topics</h2><span className="t-small t-muted">{cfg.moduleIds.length ? `${pool} questions in ${cfg.moduleIds.length} module${cfg.moduleIds.length === 1 ? '' : 's'}` : `${pool} questions`}</span></div>
         <div className="iv-modules">
           <button type="button" className={'iv-chip' + (cfg.moduleIds.length === 0 ? ' is-on' : '')} aria-pressed={cfg.moduleIds.length === 0} onClick={() => set({ moduleIds: [] })}>All modules</button>
           {pack.manifest.modules.map((m) => {
@@ -122,7 +119,7 @@ export function InterviewSetup({ pack, initial }: { pack: Pack; initial?: Interv
       {err && <div className="ir-error" role="alert">{err}</div>}
       <div className="iv-start">
         <Button variant="primary" size="lg" icon={<Play size={16} />} loading={starting} disabled={pool === 0} onClick={() => void start()}>Start interview</Button>
-        <span className="t-small t-muted">{personaTitle(cfg.persona)} · {Math.min(cfg.questionCount, Math.max(1, max))} questions · about {Math.min(cfg.questionCount, Math.max(1, max)) * cfg.minutesPerQuestion} min</span>
+        <span className="t-small t-muted">About {Math.min(cfg.questionCount, Math.max(1, max)) * cfg.minutesPerQuestion} min</span>
       </div>
 
       <section aria-label="Past interviews" className="iv-history">
@@ -143,7 +140,7 @@ export function InterviewSetup({ pack, initial }: { pack: Pack; initial?: Interv
                     <ScoreRing score={sc} size={40} stroke={4} />
                     <span className="u-grow">
                       <span className="iv-hist-title">{personaTitle(h.config.persona)}</span>
-                      <span className="t-xs t-muted">{new Date(h.startedAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · {h.turns.filter((t) => t.answer).length} answered of {h.turns.length}</span>
+                      <span className="t-xs t-muted">{new Date(h.startedAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}, {h.turns.filter((t) => t.answer).length} answered of {h.turns.length}</span>
                     </span>
                     <span className={`pr-score is-${scoreTone(sc)}`}>{pct(sc)}</span>
                   </a>
