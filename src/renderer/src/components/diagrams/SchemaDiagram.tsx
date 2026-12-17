@@ -324,7 +324,7 @@ export default function SchemaDiagram({ onPickTable }: { onPickTable?: (name: st
       </svg>
       <figcaption className="diagram-caption">
         PK marks a primary key, FK a foreign key; 1 and N show one-to-many relationships (the N side holds the foreign key).
-        Hover or focus a table to highlight its relationships{onPickTable ? '; click it to pick it' : ''}.
+        Hover or focus a table to highlight its relationships{onPickTable ? '; click it for a query that lists its rows' : ''}.
       </figcaption>
     </figure>
   )

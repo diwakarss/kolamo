@@ -105,6 +105,12 @@
 .ref-sec { margin-bottom: var(--s-7); }
 .ref-sec-h { position: sticky; top: 96px; z-index: 4; display: flex; align-items: baseline; gap: var(--s-2); margin: 0; padding: var(--s-2) 0; font-size: var(--fs-lg); font-weight: 600; background: var(--bg); border-bottom: 1px solid var(--border-strong); }
 .ref-sec-h em { font-style: normal; font-size: var(--fs-sm); font-weight: 400; color: var(--faint); }
+.ref-drawn .ref-sec-h { margin-bottom: var(--s-4); }
+.ref-note { margin: var(--s-3) 0 0; max-width: 78ch; color: var(--muted); line-height: 1.55; }
+.ref-note code { padding: 1px 5px; border-radius: var(--r-xs); background: var(--code-bg); color: var(--code-text); font-family: var(--font-mono); font-size: 12.5px; }
+.ref-talk { margin: var(--s-3) 0 0; padding-left: 1.4em; max-width: 78ch; color: var(--text-2); line-height: 1.55; }
+.ref-talk li { margin-bottom: var(--s-2); }
+.ref-talk b { color: var(--text); font-weight: 600; }
 .ref-row { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: var(--s-5); padding: var(--s-3) 0; }
 .ref-row + .ref-row { border-top: 1px solid var(--border); }
 .ref-term { font-size: var(--fs-base); font-weight: 600; color: var(--text); line-height: 1.5; padding-top: 1px; overflow-wrap: anywhere; }
@@ -180,6 +186,8 @@
   .lc-ref { padding: 0; }
   .ref-wrap { max-width: none; }
   .ref-sec { break-inside: auto; }
+  .ref-drawn { break-inside: avoid; --text: #000; --muted: #444; --border: #999; --panel: #fff; --surface: #fff; --bg: #fff; --accent: #7d5300; --accent-soft: #f2ead8; --warn: #a8431a; color: #000; }
+  .ref-note, .ref-talk, .ref-talk b { color: #000; }
   .ref-sec-h { position: static; background: #eee !important; color: #000 !important; break-after: avoid; }
   .ref-row { break-inside: avoid; padding: 6px 10px; grid-template-columns: 150px 1fr; }
   .ref-ex { background: #f4f4f4 !important; border-color: #ccc; }

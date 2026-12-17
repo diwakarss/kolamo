@@ -6,6 +6,7 @@ import { useStored } from '../../lib/place'
 import { navigate, paths } from '../../lib/router'
 import { useStudyTimer } from '../../lib/useStudyTimer'
 import { Button, EmptyState, Input, Kbd, MarkdownView, PageHeader } from '../../ui'
+import { SQL_SECTIONS } from './SqlReference'
 import { isTypingTarget } from './learn/util'
 import { usePackCommands } from './learn/usePackCommands'
 import './learn.css'
@@ -38,7 +39,8 @@ export function Reference({ pack }: { pack: Pack }): JSX.Element {
   const entries = pack.cheatsheet
   const [q, setQ] = useStored(`${m.id}/reference-q`, '')
   const [savedSection, setSection] = useStored<string | null>(`${m.id}/reference-section`, null)
-  const section = savedSection && entries.some((e) => e.section === savedSection) ? savedSection : null
+  const extras = m.capabilities.includes('sql') ? SQL_SECTIONS : []
+  const section = savedSection && (entries.some((e) => e.section === savedSection) || extras.some((x) => x.name === savedSection)) ? savedSection : null
   const search = useRef<HTMLInputElement>(null)
   useStudyTimer(m.id)
   usePackCommands(m.id, m.title)
@@ -72,7 +74,17 @@ export function Reference({ pack }: { pack: Pack }): JSX.Element {
     return [...map.entries()]
   }, [filtered])
 
-  if (entries.length === 0) {
+  const needle = norm(q.trim())
+  const shownExtras = extras.filter((x) => (!section || x.name === section) && (!needle || norm(`${x.name} ${x.words}`).includes(needle)))
+  const extraSections = (after: boolean): JSX.Element[] =>
+    shownExtras.filter((x) => !!x.after === after).map(({ name, Body }) => (
+      <section key={name} className="ref-sec ref-drawn">
+        <h2 className="ref-sec-h"><span>{name}</span></h2>
+        <Body />
+      </section>
+    ))
+
+  if (entries.length === 0 && extras.length === 0) {
     return (
       <div className="page">
         <EmptyState
@@ -95,7 +107,10 @@ export function Reference({ pack }: { pack: Pack }): JSX.Element {
             <Input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter terms, meanings and examples" icon={<Search size={14} />} aria-label="Filter reference" suffix={q ? undefined : <Kbd keys="/" />} onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); (e.target as HTMLElement).blur() } }} />
           </div>
           <div className="ref-chips" role="group" aria-label="Sections">
-            <button type="button" className={'ref-chip' + (section === null ? ' is-on' : '')} aria-pressed={section === null} onClick={() => setSection(null)}>All <em>{entries.length}</em></button>
+            <button type="button" className={'ref-chip' + (section === null ? ' is-on' : '')} aria-pressed={section === null} onClick={() => setSection(null)}>All</button>
+            {extras.map((x) => (
+              <button key={x.name} type="button" className={'ref-chip' + (section === x.name ? ' is-on' : '')} aria-pressed={section === x.name} onClick={() => setSection(section === x.name ? null : x.name)}>{x.name}</button>
+            ))}
             {sections.map((s) => (
               <button key={s} type="button" className={'ref-chip' + (section === s ? ' is-on' : '')} aria-pressed={section === s} onClick={() => setSection(section === s ? null : s)}>{s} <em>{entries.filter((e) => e.section === s).length}</em></button>
             ))}
@@ -104,7 +119,8 @@ export function Reference({ pack }: { pack: Pack }): JSX.Element {
 
         <p className="sr-only" aria-live="polite">{filtered.length} of {entries.length} entries</p>
 
-        {filtered.length === 0 ? (
+        {extraSections(false)}
+        {filtered.length === 0 && shownExtras.length === 0 ? (
           <EmptyState compact icon={<Search size={20} />} title="Nothing matches" description={`No entry contains "${q}"${section ? ` in ${section}` : ''}.`} action={<Button onClick={() => { setQ(''); setSection(null) }}>Clear filters</Button>} />
         ) : (
           groups.map(([name, list]) => (
@@ -126,6 +142,7 @@ export function Reference({ pack }: { pack: Pack }): JSX.Element {
             </section>
           ))
         )}
+        {extraSections(true)}
       </div>
     </div>
   )

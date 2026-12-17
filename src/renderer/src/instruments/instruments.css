@@ -61,12 +61,12 @@
 /* pack tools list (editor details, overview) */
 .in-tools { display: flex; flex-direction: column; gap: var(--s-3); }
 .in-tool { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
-.in-tool-icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--r-md); background: color-mix(in srgb, var(--pack-accent, var(--accent)) 14%, var(--surface)); color: var(--pack-accent, var(--accent)); }
+.in-tool-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; color: color-mix(in srgb, var(--pack-accent) var(--pack-accent-share), white); }
 .in-tool-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); }
 .in-tool-title { font-weight: 650; display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
 .in-tool-sub { font-size: var(--fs-sm); color: var(--muted); }
 .in-ov-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-3); }
 .in-ov-list li { display: flex; gap: var(--s-3); align-items: flex-start; }
 .in-ov-list b { display: block; font-size: var(--fs-sm); font-weight: 650; }
-.in-ov-list span { display: block; font-size: var(--fs-sm); color: var(--muted); line-height: 1.4; }
+.in-ov-list li > div > span { display: block; font-size: var(--fs-sm); color: var(--muted); line-height: 1.4; }
 .in-ov-n { margin-left: auto; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
