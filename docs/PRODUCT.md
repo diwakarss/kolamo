@@ -89,6 +89,19 @@ Jobs run one at a time from a queue, publish progress on `study:job`, can be can
 
 Prompts live in `src/main/studio/prompts.ts`. They must: state the learner's level and goal; require concrete, checkable content; require rubrics that name specific points; forbid filler and invented facts or URLs; ask for realistic artifacts in diagnose items; and for `personal: true` explain items when the brief is interview prep ("tell me about a time ...").
 
+## AI engines
+
+Four engines, chosen in Settings; none is needed for the parts that work without AI. All AI calls go through `getLlm()` with the same timeouts.
+
+| Engine | id | Needs |
+|---|---|---|
+| Claude Code CLI | `agent-cli:claude` | a Claude subscription, `claude` installed and signed in |
+| ChatGPT subscription (Codex CLI) | `agent-cli:codex` | `npm install -g @openai/codex`, then `codex login` with *Sign in with ChatGPT* |
+| Anthropic API | `api:anthropic` | an API key (encrypted with `safeStorage`) |
+| Ollama | `local:ollama` | a local model on `127.0.0.1:11434` |
+
+The Codex engine reports three states in Settings: *not installed* (with the install command), *installed but not signed in* (with `codex login`) and *ready*. Each call runs `codex exec` read-only with its shell tool off in an empty temporary folder (see `docs/SECURITY.md`). A sign-in that has expired mid-use is reported as such when a call fails, because `codex login status` can still say "logged in". It cannot read photos yet, so the practice log asks the learner to assess by hand. The adapter also accepts an abort signal and a per-event callback; the registry does not pass them today.
+
 ## Storage (Electron `userData`)
 
 ```

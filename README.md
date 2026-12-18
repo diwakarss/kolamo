@@ -81,6 +81,7 @@ You can also extend an existing pack (new module, more items of one type, rewrit
 Everything except grading open answers, the tutor, interviews and Pack Studio works with no AI engine. To use those, connect one in **Settings**:
 
 - **Claude Code CLI** (your Claude subscription): install Claude Code and sign in once; the app runs `claude -p`.
+- **ChatGPT subscription (Codex CLI)**: install OpenAI's Codex CLI (`npm install -g @openai/codex`), run `codex login` and choose *Sign in with ChatGPT*. The app runs `codex exec` read-only in an empty temporary folder with its shell tool switched off, so the model cannot read or change your files or run commands. Settings shows *not installed*, *not signed in* or *ready*.
 - **Anthropic API key**: stored encrypted with the operating system's keychain (Electron `safeStorage`).
 - **Ollama**: a local model on `127.0.0.1:11434`; nothing leaves the machine.
 

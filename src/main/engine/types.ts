@@ -1,4 +1,4 @@
-// Minimal engine interface behind the three AI adapters (Claude Code CLI, Anthropic API, Ollama).
+// Minimal engine interface behind the AI adapters (Claude Code CLI, Codex CLI, Anthropic API, Ollama).
 
 export interface EngineHealth {
   available: boolean

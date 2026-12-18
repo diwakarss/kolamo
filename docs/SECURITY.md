@@ -11,7 +11,7 @@ Packs are data. The app never runs anything from a pack in its main process or w
 ## What the app protects
 
 - Your **progress, notes, stories, practice log and photos** (they live in the app's data folder, outside every pack, and are never exported).
-- Your **AI credentials**: an Anthropic API key (encrypted with the operating system's key store through Electron `safeStorage`) and your Claude Code subscription login (the app only runs the `claude` program you installed; it never reads its login files).
+- Your **AI credentials**: an Anthropic API key (encrypted with the operating system's key store through Electron `safeStorage`) your Claude Code subscription login and your ChatGPT login for the Codex CLI (the app only runs the `claude` or `codex` program you installed; it never reads their login files, and sign-in happens in the CLI itself).
 - Your **files and computer**: the app reads a file only when you pick it in an import dialog and writes one only when you pick a place in an export dialog.
 - Your **network**: the only requests the app makes itself are to the AI engine you connected and, when you ask Pack Studio to read a web page, to that page.
 
@@ -35,7 +35,7 @@ Packs are data. The app never runs anything from a pack in its main process or w
 
 **4. Code exercises run in a worker.** Python runs in Pyodide (a Python built for the browser, shipped inside the app, about 13 MB, no network needed) in a Web Worker; JavaScript runs in a fresh Worker per test. A worker has no DOM and no `window.study`. The JavaScript worker also replaces `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `importScripts`, nested workers, `indexedDB` and `postMessage` with stubs before the learner's code runs. A runaway program is stopped after the time limit (5 seconds by default) by terminating the worker. Results carry a random per-run token, so code that pretends to be the test harness is ignored. **The learner's code and a tool never run in the main process.** The main process only receives a list of "test name, passed or not" and recomputes the score from the item's own test list.
 
-**5. The main process never runs pack content.** There is no `eval`, `vm` or dynamic code in it. It starts exactly one kind of child process: the AI program you configured (`claude`, with arguments the app builds, never with text from a pack in the command line).
+**5. The main process never runs pack content.** There is no `eval`, `vm` or dynamic code in it. It starts exactly one kind of child process: the AI program you configured (`claude` or `codex`, with arguments the app builds, never with text from a pack in the command line).
 
 ## What a malicious pack could and could not do
 
@@ -88,3 +88,9 @@ To re-run: `npm run build:web`, serve `out/web` (`python3 -m http.server 5301 --
 ## Reporting a problem
 
 This is a personal project. If you find a way out of the sandbox, the most useful report is the smallest pack file that shows it.
+
+## The ChatGPT engine (Codex CLI)
+
+What is sent: the same text any engine gets (the grading or generation prompt, with learner and fetched text wrapped as data), piped to `codex exec` on stdin, never on the command line. The CLI sends it to OpenAI under your ChatGPT account.
+
+How it is contained: every call runs `codex exec --json --ephemeral -s read-only -c approval_policy="never" -c web_search="disabled" --disable shell_tool --ignore-user-config --ignore-rules` in a fresh empty temporary folder that is deleted afterwards. The model gets no shell, no web search and a read-only sandbox, and nothing is saved as a session. The app never reads `~/.codex/auth.json` and never stores or logs ChatGPT credentials. `test/engine-codex.test.ts` pins these arguments. Limit: the CLI itself is OpenAI's program; if a future version changes what these flags do, the sandbox is the second layer (an unknown flag makes the CLI refuse to run rather than run unprotected).

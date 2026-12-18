@@ -1,6 +1,7 @@
 import type { AiStatus } from '../../shared/ipc'
 import type { Engine, EngineImage } from './types'
 import { agentCliEngine } from './agentCli'
+import { codexEngine } from './codex'
 import { anthropicApiEngine } from './apiAnthropic'
 import { ollamaEngine } from './ollama'
 import { getSettings, setSettings, saveApiKey } from '../services/store'
@@ -8,7 +9,7 @@ import { fakeComplete, fakeLlmEnabled } from '../study/fakeLlm'
 
 export type { EngineImage }
 
-export const ALL_ENGINES: Engine[] = [agentCliEngine, anthropicApiEngine, ollamaEngine]
+export const ALL_ENGINES: Engine[] = [agentCliEngine, codexEngine, anthropicApiEngine, ollamaEngine]
 
 export async function aiStatus(): Promise<AiStatus> {
   if (fakeLlmEnabled()) return { activeId: 'fake', engines: [{ id: 'fake', label: 'Test engine (fake)', available: true, detail: 'STUDY_FAKE_LLM=1' }] }
