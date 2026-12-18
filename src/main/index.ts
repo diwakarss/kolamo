@@ -72,6 +72,8 @@ function createWindow(): void {
     show: false,
     autoHideMenuBar: true,
     title: APP_NAME,
+    // Packaged builds carry the icon themselves; when run from source Electron would show its own.
+    ...(app.isPackaged ? {} : { icon: join(__dirname, '../../build', process.platform === 'win32' ? 'icon.ico' : 'icon.png') }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       sandbox: true,

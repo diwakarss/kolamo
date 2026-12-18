@@ -4,7 +4,7 @@ appId: com.diwakar.sql-server-guide
 productName: Kolamo
 directories:
   output: dist-installers
-  buildResources: build
+  buildResources: build # icon.ico and icon.png, drawn by scripts/build-icons.cjs
 
 # Plain directory layout (no asar): PGLite loads its WASM/data files from node_modules at
 # runtime and mssql/tedious are required from node_modules, so keep them as real files.
